@@ -609,6 +609,13 @@ struct MapboxDriveMap: View {
     }
 
     var body: some View {
+        GeometryReader { screen in
+            mapContent(insets: screen.safeAreaInsets)
+                .ignoresSafeArea(.container, edges: carDisplay == nil ? [] : .all)
+        }
+    }
+
+    private func mapContent(insets: EdgeInsets) -> some View {
         GeometryReader { geometry in
             let top = min(driving ? 190.0 : 90.0, geometry.size.height * 0.32)
             let bounds = geometry.frame(in: .global)
@@ -616,13 +623,13 @@ struct MapboxDriveMap: View {
             let panel: CGFloat = carDisplay == nil ? max(phoneInset, plannerInsets.bottom) : min(65, geometry.size.height * 0.24)
             let headerInset = max(8, headerBottom - bounds.minY + 2)
             let rtl = layoutDirection == .rightToLeft
-            let carFrame = CGRect(x: rtl ? geometry.safeAreaInsets.trailing : geometry.safeAreaInsets.leading, y: 0,
-                                  width: max(0, bounds.width - geometry.safeAreaInsets.leading - geometry.safeAreaInsets.trailing),
+            let carFrame = CGRect(x: rtl ? insets.trailing : insets.leading, y: 0,
+                                  width: max(0, bounds.width - insets.leading - insets.trailing),
                                   height: bounds.height)
             let anchor = CGPoint(
                 x: carDisplay == nil ? (tripFrame.isEmpty ? bounds.width / 2 : min(bounds.width * 0.9, max(bounds.width * 0.1, tripFrame.midX - bounds.minX))) :
                     CarDisplayMapOptions.followX(in: carFrame, dashboard: carDisplay?.dashboard == true, rightToLeft: rtl),
-                y: carDisplay.map { CarDisplayMapOptions.followY(height: bounds.height, bottomInset: geometry.safeAreaInsets.bottom, dashboard: $0.dashboard) }
+                y: carDisplay.map { CarDisplayMapOptions.followY(height: bounds.height, bottomInset: insets.bottom, dashboard: $0.dashboard) }
                     ?? max(bounds.height * 0.35, bounds.height - panel - DrivePositionMarker.barClearance - DrivePositionMarker.diameter / 2))
             let dx = 2 * anchor.x - bounds.width, dy = 2 * anchor.y - bounds.height
             let padding = driving ? EdgeInsets(top: max(0, dy), leading: max(0, dx), bottom: max(0, -dy), trailing: max(0, -dx))
@@ -674,7 +681,7 @@ struct MapboxDriveMap: View {
                 .mapStyle(basemap == .studio ? MapboxMaps.MapStyle(uri: GalaxyBasemap.studioURI(studioStyle) ?? .standard) : styleOptions.style(basemap: basemap, dark: colorScheme == .dark, labels: labels, places: showPlaces, driving: driving))
                 .frameRate(range: carDisplay.map { min(30, $0.maximumFPS)...$0.maximumFPS }, preferred: carDisplay?.maximumFPS)
                 .usesSafeAreaInsetsAsPadding(!anchored)
-                .ornamentOptions(mapOrnaments(headerInset: headerInset, panel: panel))
+                .ornamentOptions(mapOrnaments(headerInset: headerInset, panel: panel, trailingInset: insets.trailing))
                 .onCameraChanged { event in
                     if carDisplay == nil && driving && following { markerPerspective.update(Double(event.cameraState.pitch)) }
                 }
@@ -740,18 +747,18 @@ struct MapboxDriveMap: View {
         }
     }
 
-    private func mapOrnaments(headerInset: CGFloat, panel: CGFloat) -> OrnamentOptions {
+    private func mapOrnaments(headerInset: CGFloat, panel: CGFloat, trailingInset: CGFloat) -> OrnamentOptions {
         var options = OrnamentOptions()
         options.scaleBar.visibility = .hidden
         if let carDisplay {
             // Leave the screen edges for CarPlay’s dock and zoom buttons.
-            let inset: CGFloat = carDisplay.dashboard ? 8 : 52
+            let inset: CGFloat = carDisplay.dashboard ? 8 : max(8, 52 - trailingInset)
             let edge: OrnamentPosition = carDisplay.dashboard ? .bottomTrailing : .topTrailing
             let y: CGFloat = carDisplay.dashboard ? panel + 6 : 8
             options.attributionButton.position = edge
             options.attributionButton.margins = CGPoint(x: inset, y: y)
             options.logo.position = edge
-            options.logo.margins = CGPoint(x: inset + 28, y: y)
+            options.logo.margins = CGPoint(x: inset + 34, y: y)
         } else {
             options.compass.margins = CGPoint(x: 12, y: headerInset)
             options.logo.margins = CGPoint(x: plannerInsets.leading + 8, y: panel + 6)
