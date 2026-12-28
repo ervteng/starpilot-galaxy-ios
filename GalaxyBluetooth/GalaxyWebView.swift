@@ -15,6 +15,7 @@ struct GalaxyBarItem: Decodable, Identifiable, Equatable {
         case "navigation": return "signpost.right.and.left"
         case "updates": return "arrow.triangle.2.circlepath"
         case "routes": return "film.stack"
+        case "store": return "square.stack.3d.up"
         case "back": return "chevron.backward"
         case "search": return "magnifyingglass"
         case "theme": return "circle.lefthalf.filled"
@@ -397,15 +398,18 @@ private struct GalaxyPage: UIViewRepresentable {
               background-image: linear-gradient(to bottom, var(--toolbar-edge), color-mix(in srgb, var(--toolbar-edge) 85%, transparent) 22px,
                 color-mix(in srgb, var(--toolbar-edge) 35%, transparent) 76px, transparent 148px) !important;
             }
-            html.native-galaxy-pill { --bottomnav-height: 0px; --bottomnav-clearance: env(safe-area-inset-bottom, 0px); }
-            html.native-galaxy-pill .gx-app > .blur-nav { display: none !important; }
+            html.native-galaxy-pill:not(.native-galaxy-sections) { --bottomnav-height: 0px; --bottomnav-clearance: env(safe-area-inset-bottom, 0px); }
+            html.native-galaxy-pill .gx-app > .blur-nav,
+            html.native-galaxy-pill:not(.native-galaxy-sections) .gx-app > .gx-bottom-bar,
+            html.native-galaxy-pill .gx-bottom-bar__home { display: none !important; }
             html.native-galaxy-pill:not(.native-layout-editor) .gx-app > .gx-appbar:not(:has(.gx-searchbox.open)) { display: none !important; }
             html.native-galaxy-pill:not(.native-layout-editor) .gx-appbar:has(.gx-searchbox.open) { padding-top: 0; }
             html.native-galaxy-pill .gx-appbar:has(.gx-searchbox.open) :is(.gx-appbar__back, .gx-appbar__home, .gx-appbar__right, .gx-appbar__menu, .gx-theme-toggle) { display: none !important; }
-            html.native-galaxy-pill .gx-content { padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom, 0px)) !important; }
-            html.native-galaxy-pill .gx-category-picker { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+            html.native-galaxy-pill:not(.native-galaxy-sections) .gx-content { padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom, 0px)) !important; }
+            html.native-galaxy-pill body > .gx-category-picker { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
             html.native-galaxy-pill body:has(> .gx-category-picker) .gx-content { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important; }
             html.native-layout-editor .blur-nav,
+            html.native-layout-editor .gx-bottom-bar,
             html.native-layout-editor .gx-appbar__pill,
             html.native-layout-editor .gx-appbar__menu,
             html.native-layout-editor .gx-layout > .gx-page-header { display: none !important; }
@@ -446,16 +450,32 @@ private struct GalaxyPage: UIViewRepresentable {
           };
           // BEGIN GALAXY PILL
           const primaryIcons = {'bi-house-fill':'home', 'bi-toggle-on':'toggles', 'bi-tools':'tools',
-            'bi-signpost-split':'navigation', 'bi-arrow-repeat':'updates', 'bi-camera-reels':'routes'};
+            'bi-signpost-split':'navigation', 'bi-arrow-repeat':'updates', 'bi-camera-reels':'routes', 'bi-layers':'store'};
+          const wideScreen = matchMedia('(min-width: 768px)');
           const headerSelectors = {back:'.gx-appbar__back', search:'.gx-search-toggle', theme:'.gx-theme-toggle', menu:'.gx-appbar__menu', signout:'.gx-appbar__right > button'};
           let buttons = new Map();
           let lastBar = '';
+          const isBlocked = el => el.disabled || !!el.closest(el.closest('.gx-drawer') ? '.gx-app[inert]' : '[inert]');
           const syncBar = () => {
             const header = document.querySelector('.gx-app > .gx-appbar');
-            const nav = document.querySelector('.gx-app > nav.blur-nav');
+            const oldNav = document.querySelector('.gx-app > nav.blur-nav');
+            const bottomBar = document.querySelector('.gx-app > nav.gx-bottom-bar');
+            const drawer = document.querySelector('.gx-app > .gx-drawer');
             const next = new Map();
-            let compatible = !!header && !!nav;
-            for (const button of nav?.querySelectorAll('button') || []) {
+            let compatible = !!header && !!(oldNav || bottomBar && drawer);
+            let sections = null;
+            if (bottomBar && drawer) {
+              const home = bottomBar.querySelector('.gx-bottom-bar__home');
+              if (home) next.set('home', home);
+              sections = drawer.querySelector('.gx-nav-section--controls');
+              const section = sections?.querySelector('button.active') || sections?.querySelector('button');
+              if (section) next.set('toggles', section);
+              for (const button of drawer.querySelectorAll('.gx-nav-section:not(.gx-nav-section--controls) .gx-nav-item')) {
+                const icon = Object.keys(primaryIcons).find(name => button.querySelector('.' + name));
+                if (icon && !next.has(primaryIcons[icon])) next.set(primaryIcons[icon], button);
+              }
+            }
+            for (const button of oldNav?.querySelectorAll('button') || []) {
               const icon = Object.keys(primaryIcons).find(name => button.querySelector('.' + name));
               const id = icon ? primaryIcons[icon] : 'tab-' + next.size;
               if (next.has(id)) { compatible = false; break; }
@@ -463,17 +483,22 @@ private struct GalaxyPage: UIViewRepresentable {
             }
             compatible &&= next.has('home') && next.size >= 3 && next.size <= 7;
             if (compatible) {
+              const supported = new Set([header.querySelector('.gx-appbar__home')]);
               for (const [id, selector] of Object.entries(headerSelectors)) {
                 const button = header.querySelector(selector);
-                if (button) next.set(id, button);
+                if (!button) continue;
+                supported.add(button);
+                if (id !== 'menu' || !bottomBar || wideScreen.matches) next.set(id, button);
               }
-              const supported = new Set([...next.values(), header.querySelector('.gx-appbar__home')]);
               compatible = [...header.querySelectorAll('button, a[href], input, select')].every(el => supported.has(el) || el.matches('input.gx-appbar__search'));
             }
             buttons = compatible ? next : new Map();
-            const items = [...buttons].map(([id, el]) => ({id, label:(el.getAttribute('aria-label') || el.textContent || id).trim(),
+            const sectionTitle = sections?.querySelector('.gx-nav-section__title')?.textContent.trim();
+            const inSections = compatible && !!sections?.querySelector('button.active');
+            document.documentElement.classList.toggle('native-galaxy-sections', inSections && !wideScreen.matches);
+            const items = [...buttons].map(([id, el]) => ({id, label:(id === 'toggles' && sectionTitle || el.getAttribute('aria-label') || el.textContent || id).trim(),
               selected:el.getAttribute('aria-current') === 'page' || el.classList.contains('active'),
-              disabled:el.disabled || !!el.closest('[inert]')}));
+              disabled:isBlocked(el)}));
             const device = header?.querySelector('.gx-appbar__right .gx-status-pill');
             const status = device?.getAttribute('aria-label') || device?.textContent.trim() || '';
             const payload = JSON.stringify({items,status});
@@ -484,7 +509,7 @@ private struct GalaxyPage: UIViewRepresentable {
           };
           window.__galaxyBarSelect = id => {
             const el = buttons.get(id);
-            if (el?.isConnected && !el.disabled && !el.closest('[inert]')) el.click();
+            if (el?.isConnected && !isBlocked(el)) el.click();
           };
           window.__galaxyBarReady = expanded => document.documentElement.classList.toggle('native-galaxy-pill', expanded && buttons.size > 0);
           const startBar = () => {
@@ -493,7 +518,7 @@ private struct GalaxyPage: UIViewRepresentable {
             const schedule = () => {
               if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; syncBar(); }); }
             };
-            const controls = '.gx-appbar, nav.blur-nav';
+            const controls = '.gx-appbar, nav.blur-nav, .gx-bottom-bar, .gx-drawer';
             const touchesBar = change => {
               const target = change.target.nodeType === 1 ? change.target : change.target.parentElement;
               if (target?.closest(controls) || target?.matches('.gx-app')) return true;
@@ -502,6 +527,7 @@ private struct GalaxyPage: UIViewRepresentable {
             };
             new MutationObserver(changes => { if (changes.some(touchesBar)) schedule(); }).observe(document.body, {subtree:true, childList:true, characterData:true,
               attributes:true, attributeFilter:['class','aria-current','aria-label','aria-expanded','disabled','inert']});
+            wideScreen.addEventListener('change', schedule);
             syncBar();
           };
           // END GALAXY PILL
