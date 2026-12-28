@@ -40,7 +40,9 @@ struct GalaxyRootView: View {
     private var galaxyBarReady: Bool {
         page == .galaxy && !galaxyPage.barItems.isEmpty && !galaxyPage.stalled && !editorFocused
     }
-    private var showsBottomBar: Bool { !usesAdaptiveChrome && !editorFocused && !keyboardVisible }
+    @State private var screenInsets = EdgeInsets()
+    private var sideStrip: (edge: HorizontalEdge, width: CGFloat)? { DuoLayout.sideStrip(screenInsets) }
+    private var showsBottomBar: Bool { sideStrip == nil && !editorFocused && !keyboardVisible }
     private var currentBarItem: AppBarItem { AppBarItem.current(page: page, galaxy: galaxyPage.barItems) }
     private var editorFocused: Bool { page == .galaxy && galaxyPage.landscapeEditor }
     @Environment(\.openURL) private var openURL
@@ -69,18 +71,20 @@ struct GalaxyRootView: View {
             }
             .preferredColorScheme(appearance.scheme)
     }
-    @ViewBuilder private var chrome: some View {
-        if #available(iOS 27.1, *), DuoLayout.isEnabled {
-            AdaptiveCompanionChrome(model: model, current: currentBarItem, select: selectBarItem) {
-                rootContent
+    private var chrome: some View {
+        rootContent
+            .environment(\.companionVerticalBar, sideStrip != nil)
+            .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { screenInsets = $0 }
+            .overlay {
+                if let sideStrip, !editorFocused {
+                    AppBottomBar(page: galaxyPage, items: AppBarItem.visible(navigation: model.navigationEnabled), current: currentBarItem,
+                                 vertical: true, select: selectBarItem)
+                        .frame(width: sideStrip.width)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: sideStrip.edge == .trailing ? .bottomTrailing : .bottomLeading)
+                        .ignoresSafeArea(.container, edges: .horizontal)
+                        .ignoresSafeArea(.keyboard)
+                }
             }
-        } else {
-            rootContent
-        }
-    }
-    private var usesAdaptiveChrome: Bool {
-        if #available(iOS 27.1, *) { return DuoLayout.isEnabled }
-        return false
     }
     private var rootContent: some View {
         VStack(spacing: 0) {
@@ -88,7 +92,8 @@ struct GalaxyRootView: View {
                 if model.opened, let url = server.url {
                     GalaxyWebView(url: url, requestKey: server.localSecret, diagnostics: model.galaxyPage,
                                   isActive: model.tab == .galaxy && scenePhase == .active,
-                                  localWiFi: model.transport.usesLAN, bluetooth: model.transport.label == "Bluetooth") {
+                                  localWiFi: model.transport.usesLAN, bluetooth: model.transport.label == "Bluetooth",
+                                  barFloats: sideStrip == nil) {
                         model.galaxyPage.report(server: server, connection: model.transport.label)
                     }
                         .modifier(CompanionWebSafeArea(fillsBottom: !showsBottomBar || galaxyBarReady))
@@ -127,7 +132,7 @@ struct GalaxyRootView: View {
                 }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if !usesAdaptiveChrome && page == .car {
+            if sideStrip == nil && page == .car {
                 Color.clear.frame(height: 0).background(alignment: .top) { GalaxyTopFade() }
             }
         }

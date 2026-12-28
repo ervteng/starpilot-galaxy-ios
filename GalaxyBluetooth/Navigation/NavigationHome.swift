@@ -166,18 +166,13 @@ struct NavigationHome: View {
                            headerBottom: headerBottom, tripFrame: navigation.navigating ? tripFrame : .zero)
     }
 
-    private var hasSystemRail: Bool {
-        if #available(iOS 27.1, *) { return DuoLayout.isEnabled }
-        return false
-    }
-
     private var connectionStatus: some View {
         CompactConnectionStatus(model: connection.app, openSettings: openSettings)
     }
 
     private var mapButtons: some View {
         HStack(spacing: 8) {
-            if !hasSystemRail { connectionStatus }
+            connectionStatus
             Spacer(minLength: 0)
             mapViewButton
         }

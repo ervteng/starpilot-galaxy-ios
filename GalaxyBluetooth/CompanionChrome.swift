@@ -88,6 +88,7 @@ struct AppBottomBar: View {
     @ObservedObject var page: GalaxyPageDiagnostics
     let items: [AppBarItem]
     let current: AppBarItem
+    var vertical = false
     let select: (AppBarItem) -> Void
     @Environment(\.reduceGalacticalMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSize
@@ -99,7 +100,8 @@ struct AppBottomBar: View {
     }
 
     var body: some View {
-        HStack(spacing: 2) {
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
+        layout {
             ForEach(items) { item in
                 let opensSections = item == .settings && item == current && !page.sections.isEmpty
                 Group {
@@ -119,7 +121,7 @@ struct AppBottomBar: View {
         .padding(4)
         .modifier(FloatingGalaxyGlass())
         .frame(maxWidth: 560)
-        .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, bottomPadding)
+        .padding(.horizontal, vertical ? 6 : 14).padding(.top, 4).padding(.bottom, vertical ? 4 : bottomPadding)
         .frame(maxWidth: .infinity)
     }
 
@@ -163,12 +165,10 @@ struct CompactConnectionStatus: View {
     @ObservedObject private var tunnel: TunnelTransport
     let openSettings: () -> Void
     var compact: Bool
-    var nativeToolbar: Bool
 
-    init(model: AppModel, compact: Bool = false, nativeToolbar: Bool = false, openSettings: @escaping () -> Void) {
+    init(model: AppModel, compact: Bool = false, openSettings: @escaping () -> Void) {
         self.model = model
         self.compact = compact
-        self.nativeToolbar = nativeToolbar
         bluetooth = model.bluetooth
         lan = model.lan
         tunnel = model.tunnel
@@ -188,34 +188,24 @@ struct CompactConnectionStatus: View {
         model.transport.connected ? .green : bluetooth.connecting || bluetooth.isScanning ? .orange : .secondary
     }
     var body: some View {
-        if nativeToolbar {
-            Button(action: openSettings) {
-                Label("Connection: " + label, systemImage: "circle.fill")
+        Button(action: openSettings) {
+            HStack(spacing: compact ? 0 : 7) {
+                Circle().fill(tint).frame(width: 7, height: 7)
+                Text(label).font(.system(size: 13, weight: .medium))
+                    .monospacedDigit().lineLimit(1).truncationMode(.middle)
+                    .frame(width: compact ? 0 : nil).opacity(compact ? 0 : 1)
+                    .clipped()
             }
-            .tint(tint)
-            .accessibilityLabel("Connection settings")
-            .accessibilityValue(model.transport.connected ? "Connected via " + label : label)
-            .accessibilityIdentifier("bluetooth-connection-status")
-        } else {
-            Button(action: openSettings) {
-                HStack(spacing: compact ? 0 : 7) {
-                    Circle().fill(tint).frame(width: 7, height: 7)
-                    Text(label).font(.system(size: 13, weight: .medium))
-                        .monospacedDigit().lineLimit(1).truncationMode(.middle)
-                        .frame(width: compact ? 0 : nil).opacity(compact ? 0 : 1)
-                        .clipped()
-                }
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 12).frame(height: 44)
-                .background {
-                    Capsule().fill(.regularMaterial).opacity(compact ? 0 : 1)
-                }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 12).frame(height: 44)
+            .background {
+                Capsule().fill(.regularMaterial).opacity(compact ? 0 : 1)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Connection settings")
-            .accessibilityValue(model.transport.connected ? "Connected via " + label : label)
-            .accessibilityIdentifier("bluetooth-connection-status")
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Connection settings")
+        .accessibilityValue(model.transport.connected ? "Connected via " + label : label)
+        .accessibilityIdentifier("bluetooth-connection-status")
     }
 }
 
@@ -248,21 +238,6 @@ struct FloatingGalaxyGlass: ViewModifier {
     }
 }
 
-
-/// The system owns placement and safe-area reservation, including Duo's side rail.
-@available(iOS 27.1, *)
-struct AdaptiveCompanionChrome<Content: View>: View {
-    @ObservedObject var model: AppModel
-    let current: AppBarItem
-    let select: (AppBarItem) -> Void
-    @ViewBuilder var content: () -> Content
-    var body: some View {
-        NavigationStack {
-            AdaptiveCompanionLayout(model: model, current: current, select: select, content: content)
-        }
-    }
-}
-
 struct CompanionWebSafeArea: ViewModifier {
     let fillsBottom: Bool
     @Environment(\.companionVerticalBar) private var verticalBar
@@ -274,128 +249,19 @@ struct CompanionWebSafeArea: ViewModifier {
 private struct CompanionVerticalBarKey: EnvironmentKey {
     static let defaultValue = false
 }
-private extension EnvironmentValues {
+extension EnvironmentValues {
     var companionVerticalBar: Bool {
         get { self[CompanionVerticalBarKey.self] }
         set { self[CompanionVerticalBarKey.self] = newValue }
     }
 }
-/// The selection is part of the identity because the system rail can keep a reused button's old tint.
-private struct AdaptiveBarEntry: Identifiable {
-    let item: AppBarItem
-    let selected: Bool
-    var id: String { item.rawValue + (selected ? "-selected" : "") }
-}
-
-private struct AdaptiveBarButton: View {
-    @ObservedObject var page: GalaxyPageDiagnostics
-    let entry: AdaptiveBarEntry
-    let select: (AppBarItem) -> Void
-    @State private var showingSections = false
-
-    var body: some View {
-        Button {
-            if entry.item == .settings && entry.selected && !page.sections.isEmpty { showingSections = true }
-            else { select(entry.item) }
-        } label: {
-            Label(LocalizedStringKey(entry.item.title), systemImage: entry.item.icon)
-        }
-        .tint(entry.selected ? .purple : .primary)
-        .accessibilityLabel(Text(LocalizedStringKey(entry.item.title)))
-        .accessibilityIdentifier("main-tab-" + entry.item.rawValue)
-        .accessibilityAddTraits(entry.selected ? .isSelected : [])
-        .popover(isPresented: $showingSections) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(page.sections) { section in
-                        Button {
-                            showingSections = false
-                            page.activate(section)
-                        } label: {
-                            HStack(spacing: 10) {
-                                Image(systemName: "checkmark").opacity(section.selected ? 1 : 0).accessibilityHidden(true)
-                                Text(verbatim: section.label)
-                                Spacer(minLength: 0)
-                            }
-                            .frame(minHeight: 44).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain).disabled(section.disabled)
-                        .accessibilityAddTraits(section.selected ? .isSelected : [])
-                        .accessibilityIdentifier("galaxy-" + section.id)
-                    }
-                }
-                .padding(.horizontal, 16).padding(.vertical, 8)
-            }
-            .frame(width: 250)
-            .frame(idealHeight: CGFloat(page.sections.count) * 44 + 16, maxHeight: 520)
-            .presentationCompactAdaptation(.popover)
-        }
-    }
-}
-
-
-@available(iOS 27.1, *)
-private struct AdaptiveCompanionLayout<Content: View>: View {
-    @ObservedObject private var galaxyPage = AppModel.shared.galaxyPage
-    @Environment(\.toolbarVerticalEdge) private var verticalEdge
-    @ObservedObject var model: AppModel
-    let current: AppBarItem
-    let select: (AppBarItem) -> Void
-    @ViewBuilder var content: () -> Content
-    private var railItems: [AdaptiveBarEntry] {
-        AppBarItem.visible(navigation: model.navigationEnabled).map { AdaptiveBarEntry(item: $0, selected: $0 == current) }
-    }
-    var body: some View {
-        content()
-            .environment(\.companionVerticalBar, verticalEdge != nil)
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarLeading) {
-                    ForEach(railItems) { entry in
-                        AdaptiveBarButton(page: galaxyPage, entry: entry, select: select)
-                    }
-                }.axisBehavior(.verticalPreferred)
-                ToolbarItem(placement: .topBarTrailing) {
-                    AdaptiveConnectionStatus(model: model, openSettings: { select(.more) })
-                }.axisBehavior(.verticalPreferred)
-            }
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbar(.visible, for: .navigationBar)
-            .toolbarVerticalBehavior(.automatic)
-    }
-
-}
-
-@available(iOS 27.1, *)
-private struct AdaptiveConnectionStatus: View {
-    @ObservedObject var model: AppModel
-    let openSettings: () -> Void
-    @State private var showingConnection = false
-    var body: some View {
-        CompactConnectionStatus(model: model, nativeToolbar: true) {
-            showingConnection = true
-        }
-        .popover(isPresented: $showingConnection) {
-            VStack(spacing: 12) {
-                Text("Connection").font(.headline)
-                CompactConnectionStatus(model: model) {
-                    showingConnection = false
-                    openSettings()
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                Button("Connection settings") {
-                    showingConnection = false
-                    openSettings()
-                }
-            }
-            .padding(20)
-            .fixedSize()
-            .presentationCompactAdaptation(.popover)
-        }
-    }
-}
-
 /// Fail closed: only the identified Duo hardware/simulator uses the experimental layout.
 enum DuoLayout {
+    /// The strip iOS keeps clear beside the content for the Duo's clock and camera, when there is one.
+    static func sideStrip(_ insets: EdgeInsets) -> (edge: HorizontalEdge, width: CGFloat)? {
+        guard isEnabled, max(insets.leading, insets.trailing) >= 60 else { return nil }
+        return insets.trailing >= insets.leading ? (.trailing, insets.trailing) : (.leading, insets.leading)
+    }
     static let isEnabled: Bool = {
         #if targetEnvironment(simulator)
         return ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] == "iPhone19,4"

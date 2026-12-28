@@ -185,10 +185,11 @@ struct GalaxyWebView: View {
     var isActive = true
     var localWiFi = false
     var bluetooth = false
+    var barFloats = true
     let report: () -> String
     var body: some View {
         ZStack {
-            GalaxyPage(url: url, requestKey: requestKey, diagnostics: diagnostics, isActive: isActive, localWiFi: localWiFi, bluetooth: bluetooth, followGalaxyLanguage: followGalaxyLanguage)
+            GalaxyPage(url: url, requestKey: requestKey, diagnostics: diagnostics, isActive: isActive, localWiFi: localWiFi, bluetooth: bluetooth, barFloats: barFloats, followGalaxyLanguage: followGalaxyLanguage)
                 .id(url.absoluteString + diagnostics.reloadID.uuidString)
             if diagnostics.stalled {
                 VStack(spacing: 16) {
@@ -238,11 +239,13 @@ private struct GalaxyPage: UIViewRepresentable {
     let isActive: Bool
     let localWiFi: Bool
     let bluetooth: Bool
+    let barFloats: Bool
     let followGalaxyLanguage: Bool
     func makeCoordinator() -> Coordinator {
         let coordinator = Coordinator(origin: url, requestKey: requestKey, diagnostics: diagnostics)
         coordinator.isVisible = isActive
         coordinator.localWiFi = localWiFi
+        coordinator.barFloats = barFloats
         return coordinator
     }
 
@@ -704,6 +707,10 @@ private struct GalaxyPage: UIViewRepresentable {
         if isActive, let startup = diagnostics.takeStartupURL(url) { uiView.load(URLRequest(url: startup)) }
         context.coordinator.isVisible = isActive
         context.coordinator.localWiFi = localWiFi
+        if context.coordinator.barFloats != barFloats {
+            context.coordinator.barFloats = barFloats
+            if !diagnostics.barItems.isEmpty { context.coordinator.syncBar(uiView) }
+        }
         context.coordinator.syncVisibility(uiView)
         context.coordinator.syncPush(uiView)
         context.coordinator.syncShare(uiView)
@@ -721,11 +728,12 @@ private struct GalaxyPage: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
         var localWiFi = false
+        var barFloats = true
         private var replayExport: Task<Void, Never>?
         private var downloads: [ObjectIdentifier: (WKDownload, URL?)] = [:]
         var isVisible = true
         func syncBar(_ webView: WKWebView) {
-            webView.evaluateJavaScript("window.__galaxyBarReady?.(true, \(!DuoLayout.isEnabled))", completionHandler: nil)
+            webView.evaluateJavaScript("window.__galaxyBarReady?.(true, \(barFloats))", completionHandler: nil)
         }
         var wasFollowingLanguage = false
         func syncVisibility(_ webView: WKWebView) {
