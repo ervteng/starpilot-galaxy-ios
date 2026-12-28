@@ -71,7 +71,7 @@ struct GalaxyRootView: View {
     }
     @ViewBuilder private var chrome: some View {
         if #available(iOS 27.1, *), DuoLayout.isEnabled {
-            AdaptiveCompanionChrome(model: model, current: currentBarItem, showsBack: galaxyBarReady, select: selectBarItem) {
+            AdaptiveCompanionChrome(model: model, current: currentBarItem, select: selectBarItem) {
                 rootContent
             }
         } else {

@@ -155,19 +155,6 @@ struct GalaxySectionItems: View {
     }
 }
 
-struct GalaxyBackButton: View {
-    @ObservedObject var page: GalaxyPageDiagnostics
-
-    var body: some View {
-        if let back = page.barItems.first(where: { $0.id == "back" }) {
-            Button { page.activate(back) } label: {
-                Image(systemName: "chevron.backward").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .disabled(back.disabled).accessibilityLabel("Back").accessibilityIdentifier("galaxy-back")
-        }
-    }
-}
-
 /// Displays the selected verified transport, not Wi-Fi availability or a saved address.
 struct CompactConnectionStatus: View {
     @ObservedObject var model: AppModel
@@ -267,12 +254,11 @@ struct FloatingGalaxyGlass: ViewModifier {
 struct AdaptiveCompanionChrome<Content: View>: View {
     @ObservedObject var model: AppModel
     let current: AppBarItem
-    let showsBack: Bool
     let select: (AppBarItem) -> Void
     @ViewBuilder var content: () -> Content
     var body: some View {
         NavigationStack {
-            AdaptiveCompanionLayout(model: model, current: current, showsBack: showsBack, select: select, content: content)
+            AdaptiveCompanionLayout(model: model, current: current, select: select, content: content)
         }
     }
 }
@@ -294,6 +280,59 @@ private extension EnvironmentValues {
         set { self[CompanionVerticalBarKey.self] = newValue }
     }
 }
+/// The selection is part of the identity because the system rail can keep a reused button's old tint.
+private struct AdaptiveBarEntry: Identifiable {
+    let item: AppBarItem
+    let selected: Bool
+    var id: String { item.rawValue + (selected ? "-selected" : "") }
+}
+
+private struct AdaptiveBarButton: View {
+    @ObservedObject var page: GalaxyPageDiagnostics
+    let entry: AdaptiveBarEntry
+    let select: (AppBarItem) -> Void
+    @State private var showingSections = false
+
+    var body: some View {
+        Button {
+            if entry.item == .settings && entry.selected && !page.sections.isEmpty { showingSections = true }
+            else { select(entry.item) }
+        } label: {
+            Label(LocalizedStringKey(entry.item.title), systemImage: entry.item.icon)
+        }
+        .tint(entry.selected ? .purple : .primary)
+        .accessibilityLabel(Text(LocalizedStringKey(entry.item.title)))
+        .accessibilityIdentifier("main-tab-" + entry.item.rawValue)
+        .accessibilityAddTraits(entry.selected ? .isSelected : [])
+        .popover(isPresented: $showingSections) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(page.sections) { section in
+                        Button {
+                            showingSections = false
+                            page.activate(section)
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "checkmark").opacity(section.selected ? 1 : 0).accessibilityHidden(true)
+                                Text(verbatim: section.label)
+                                Spacer(minLength: 0)
+                            }
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).disabled(section.disabled)
+                        .accessibilityAddTraits(section.selected ? .isSelected : [])
+                        .accessibilityIdentifier("galaxy-" + section.id)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 8)
+            }
+            .frame(width: 250)
+            .frame(idealHeight: CGFloat(page.sections.count) * 44 + 16, maxHeight: 520)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+}
+
 
 @available(iOS 27.1, *)
 private struct AdaptiveCompanionLayout<Content: View>: View {
@@ -301,32 +340,19 @@ private struct AdaptiveCompanionLayout<Content: View>: View {
     @Environment(\.toolbarVerticalEdge) private var verticalEdge
     @ObservedObject var model: AppModel
     let current: AppBarItem
-    let showsBack: Bool
     let select: (AppBarItem) -> Void
     @ViewBuilder var content: () -> Content
+    private var railItems: [AdaptiveBarEntry] {
+        AppBarItem.visible(navigation: model.navigationEnabled).map { AdaptiveBarEntry(item: $0, selected: $0 == current) }
+    }
     var body: some View {
         content()
             .environment(\.companionVerticalBar, verticalEdge != nil)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarLeading) {
-                    ForEach(AppBarItem.visible(navigation: model.navigationEnabled)) { item in
-                        Group {
-                            if item == .settings && item == current && !galaxyPage.sections.isEmpty {
-                                Menu { GalaxySectionItems(page: galaxyPage) } label: {
-                                    Label(LocalizedStringKey(item.title), systemImage: item.icon)
-                                }.menuOrder(.fixed)
-                            } else {
-                                Button { select(item) } label: {
-                                    Label(LocalizedStringKey(item.title), systemImage: item.icon)
-                                }
-                            }
-                        }
-                        .tint(item == current ? .purple : .primary)
-                        .accessibilityLabel(Text(LocalizedStringKey(item.title)))
-                        .accessibilityIdentifier("main-tab-" + item.rawValue)
-                        .accessibilityAddTraits(item == current ? .isSelected : [])
+                    ForEach(railItems) { entry in
+                        AdaptiveBarButton(page: galaxyPage, entry: entry, select: select)
                     }
-                    if showsBack { GalaxyBackButton(page: galaxyPage) }
                 }.axisBehavior(.verticalPreferred)
                 ToolbarItem(placement: .topBarTrailing) {
                     AdaptiveConnectionStatus(model: model, openSettings: { select(.more) })
