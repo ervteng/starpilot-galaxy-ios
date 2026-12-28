@@ -54,7 +54,7 @@ final class IntegrationUITests: XCTestCase {
             XCUIDevice.shared.orientation = orientation
             Thread.sleep(forTimeInterval: 0.8)
             let controls = ["home","map","settings","routes","more"].map { app.buttons["main-tab-" + $0] }
-            XCTAssertTrue(app.buttons["galaxy-back"].waitForExistence(timeout: 30), app.debugDescription)
+            XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
             for (index, control) in controls.enumerated() {
                 XCTAssertTrue(control.isHittable, control.debugDescription)
                 XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(control.frame), control.debugDescription)
@@ -129,7 +129,7 @@ final class IntegrationUITests: XCTestCase {
         launchGalaxyFixture(app)
         let settings = app.buttons["main-tab-settings"]
         let routes = app.buttons["main-tab-routes"]
-        XCTAssertTrue(app.buttons["galaxy-back"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 30))
         if #available(iOS 26.0, *) {
             let options = XCTMeasureOptions()
             options.iterationCount = 3

@@ -37,7 +37,7 @@ struct GalaxyRootView: View {
         let farEdge = dark ? Color(red: 0.13, green: 0.07, blue: 0.22) : Color(red: 0.87, green: 0.81, blue: 0.96)
         return LinearGradient(colors: [edge, farEdge], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
-    private var showsGalaxyHeader: Bool {
+    private var galaxyBarReady: Bool {
         page == .galaxy && !galaxyPage.barItems.isEmpty && !galaxyPage.stalled && !editorFocused
     }
     private var showsBottomBar: Bool { !usesAdaptiveChrome && !editorFocused && !keyboardVisible }
@@ -55,6 +55,10 @@ struct GalaxyRootView: View {
             .background {
                 AppPageEdgeSwipes(enabled: !editorFocused && scenePhase == .active) { fromLeft in
                     let forward = layoutDirection == .rightToLeft ? fromLeft : !fromLeft
+                    if !forward, page == .galaxy, let back = galaxyPage.barItems.first(where: { $0.id == "back" && !$0.disabled }) {
+                        galaxyPage.activate(back)
+                        return
+                    }
                     let pages: [CompanionTab] = CompanionTab.main(navigation: true).filter {
                         ($0 != .galaxy || model.opened) && ($0 != .navigation || model.navigationEnabled)
                     }
@@ -67,7 +71,7 @@ struct GalaxyRootView: View {
     }
     @ViewBuilder private var chrome: some View {
         if #available(iOS 27.1, *), DuoLayout.isEnabled {
-            AdaptiveCompanionChrome(model: model, current: currentBarItem, showsGalaxyHeader: showsGalaxyHeader, select: selectBarItem) {
+            AdaptiveCompanionChrome(model: model, current: currentBarItem, showsBack: galaxyBarReady, select: selectBarItem) {
                 rootContent
             }
         } else {
@@ -87,7 +91,7 @@ struct GalaxyRootView: View {
                                   localWiFi: model.transport.usesLAN, bluetooth: model.transport.label == "Bluetooth") {
                         model.galaxyPage.report(server: server, connection: model.transport.label)
                     }
-                        .modifier(CompanionWebSafeArea(fillsBottom: !showsBottomBar || showsGalaxyHeader))
+                        .modifier(CompanionWebSafeArea(fillsBottom: !showsBottomBar || galaxyBarReady))
                         .overlay(alignment: .top) {
                             if !DuoLayout.isEnabled && !editorFocused && galaxyPage.barItems.isEmpty {
                                 let dark = systemColorScheme == .dark
@@ -122,21 +126,14 @@ struct GalaxyRootView: View {
                     HomeOfferBanner(hidden: page == .car || editorFocused).animation(motionDisabled ? nil : .snappy, value: homeLink.offer?.id)
                 }
         }
-        .overlay(alignment: .top) {
-            if showsGalaxyHeader && !usesAdaptiveChrome {
-                GalaxyPageHeader(page: galaxyPage, model: model) { select(.connections) }
-            }
-        }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if usesAdaptiveChrome {
-                if showsGalaxyHeader { GalaxySectionMenu(page: galaxyPage).modifier(FloatingGalaxyGlass()) }
-            } else if page == .car {
+            if !usesAdaptiveChrome && page == .car {
                 Color.clear.frame(height: 0).background(alignment: .top) { GalaxyTopFade() }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsBottomBar {
-                AppBottomBar(items: AppBarItem.visible(navigation: model.navigationEnabled), current: currentBarItem, select: selectBarItem)
+                AppBottomBar(page: galaxyPage, items: AppBarItem.visible(navigation: model.navigationEnabled), current: currentBarItem, select: selectBarItem)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }

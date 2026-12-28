@@ -381,10 +381,9 @@ private struct GalaxyPage: UIViewRepresentable {
             html.native-galaxy-pill:not(.native-layout-editor) .gx-appbar:has(.gx-searchbox.open) { padding-top: 0; }
             html.native-galaxy-pill .gx-appbar:has(.gx-searchbox.open) :is(.gx-appbar__back, .gx-appbar__home, .gx-appbar__right, .gx-appbar__menu, .gx-theme-toggle) { display: none !important; }
             html.native-galaxy-pill .gx-content { padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom, 0px)) !important; }
-            html.native-galaxy-floating:not(.native-layout-editor) { --bottomnav-clearance: 88px; scroll-padding: 50px 0 88px; }
-            html.native-galaxy-floating:not(.native-layout-editor) .gx-content { padding-top: 50px !important; padding-bottom: 96px !important; }
-            html.native-galaxy-floating:not(.native-layout-editor) .gx-breadcrumbs { display: none !important; }
-            html.native-galaxy-floating:not(.native-layout-editor) .gx-appbar:has(.gx-searchbox.open) { padding-top: 50px; }
+            html.native-galaxy-floating:not(.native-layout-editor) { --bottomnav-clearance: 88px; scroll-padding: 8px 0 88px; }
+            html.native-galaxy-floating:not(.native-layout-editor) .gx-content { padding-top: 8px !important; padding-bottom: 96px !important; }
+            html.native-galaxy-pill .gx-breadcrumbs:not(:has(li:nth-child(3))) { display: none !important; }
             html.native-galaxy-pill body > .gx-category-picker { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
             html.native-galaxy-pill body:has(> .gx-category-picker) .gx-content { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important; }
             html.native-layout-editor .blur-nav,

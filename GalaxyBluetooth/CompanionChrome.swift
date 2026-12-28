@@ -85,6 +85,7 @@ enum AppBarItem: String, CaseIterable, Identifiable {
 
 struct AppBottomBar: View {
     @Namespace private var selection
+    @ObservedObject var page: GalaxyPageDiagnostics
     let items: [AppBarItem]
     let current: AppBarItem
     let select: (AppBarItem) -> Void
@@ -100,19 +101,13 @@ struct AppBottomBar: View {
     var body: some View {
         HStack(spacing: 2) {
             ForEach(items) { item in
-                Button { select(item) } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: item.icon).font(.system(size: 17, weight: .semibold)).frame(height: 20)
-                        if showsLabels {
-                            Text(LocalizedStringKey(item.title)).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                        }
+                let opensSections = item == .settings && item == current && !page.sections.isEmpty
+                Group {
+                    if opensSections {
+                        Menu { GalaxySectionItems(page: page) } label: { label(item, opensSections: true) }.menuOrder(.fixed)
+                    } else {
+                        Button { select(item) } label: { label(item, opensSections: false) }
                     }
-                    .foregroundStyle(item == current ? Color.white : Color.primary.opacity(0.75))
-                    .frame(maxWidth: .infinity, minHeight: showsLabels ? 46 : 44)
-                    .background {
-                        if item == current { TabSelectionCapsule().matchedGeometryEffect(id: "activeTab", in: selection) }
-                    }
-                    .contentShape(Rectangle())
                 }
                 .buttonStyle(CompanionPressStyle())
                 .accessibilityLabel(Text(LocalizedStringKey(item.title)))
@@ -127,29 +122,35 @@ struct AppBottomBar: View {
         .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, bottomPadding)
         .frame(maxWidth: .infinity)
     }
+
+    private func label(_ item: AppBarItem, opensSections: Bool) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: item.icon).font(.system(size: 17, weight: .semibold)).frame(height: 20)
+            if showsLabels {
+                HStack(spacing: 3) {
+                    Text(LocalizedStringKey(item.title)).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                    if opensSections { Image(systemName: "chevron.up").font(.system(size: 8, weight: .bold)).accessibilityHidden(true) }
+                }
+            }
+        }
+        .foregroundStyle(item == current ? Color.white : Color.primary.opacity(0.75))
+        .frame(maxWidth: .infinity, minHeight: showsLabels ? 46 : 44)
+        .background {
+            if item == current { TabSelectionCapsule().matchedGeometryEffect(id: "activeTab", in: selection) }
+        }
+        .contentShape(Rectangle())
+    }
 }
 
-struct GalaxySectionMenu: View {
+struct GalaxySectionItems: View {
     @ObservedObject var page: GalaxyPageDiagnostics
 
     var body: some View {
-        if let current = page.sections.first(where: { $0.selected }) {
-            Menu {
-                ForEach(page.sections) { section in
-                    Button { page.activate(section) } label: {
-                        if section.selected { Label { Text(verbatim: section.label) } icon: { Image(systemName: "checkmark") } }
-                        else { Text(verbatim: section.label) }
-                    }.disabled(section.disabled)
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(verbatim: current.label).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
-                }
-                .foregroundStyle(Color.primary).padding(.horizontal, 14).frame(minHeight: 44).contentShape(Rectangle())
-            }
-            .accessibilityLabel("Settings section").accessibilityValue(Text(verbatim: current.label))
-            .accessibilityIdentifier("galaxy-sections")
+        ForEach(page.sections) { section in
+            Button { page.activate(section) } label: {
+                if section.selected { Label { Text(verbatim: section.label) } icon: { Image(systemName: "checkmark") } }
+                else { Text(verbatim: section.label) }
+            }.disabled(section.disabled).accessibilityIdentifier("galaxy-" + section.id)
         }
     }
 }
@@ -164,21 +165,6 @@ struct GalaxyBackButton: View {
             }
             .disabled(back.disabled).accessibilityLabel("Back").accessibilityIdentifier("galaxy-back")
         }
-    }
-}
-
-struct GalaxyPageHeader: View {
-    @ObservedObject var page: GalaxyPageDiagnostics
-    @ObservedObject var model: AppModel
-    let openConnection: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            GalaxyBackButton(page: page).buttonStyle(CompanionPressStyle()).modifier(FloatingGalaxyGlass())
-            if page.sections.contains(where: { $0.selected }) { GalaxySectionMenu(page: page).modifier(FloatingGalaxyGlass()) }
-            Spacer(minLength: 0)
-            CompactConnectionStatus(model: model, compact: true, openSettings: openConnection).modifier(FloatingGalaxyGlass())
-        }.padding(.horizontal, 14).frame(height: 46)
     }
 }
 
@@ -281,12 +267,12 @@ struct FloatingGalaxyGlass: ViewModifier {
 struct AdaptiveCompanionChrome<Content: View>: View {
     @ObservedObject var model: AppModel
     let current: AppBarItem
-    let showsGalaxyHeader: Bool
+    let showsBack: Bool
     let select: (AppBarItem) -> Void
     @ViewBuilder var content: () -> Content
     var body: some View {
         NavigationStack {
-            AdaptiveCompanionLayout(model: model, current: current, showsGalaxyHeader: showsGalaxyHeader, select: select, content: content)
+            AdaptiveCompanionLayout(model: model, current: current, showsBack: showsBack, select: select, content: content)
         }
     }
 }
@@ -315,7 +301,7 @@ private struct AdaptiveCompanionLayout<Content: View>: View {
     @Environment(\.toolbarVerticalEdge) private var verticalEdge
     @ObservedObject var model: AppModel
     let current: AppBarItem
-    let showsGalaxyHeader: Bool
+    let showsBack: Bool
     let select: (AppBarItem) -> Void
     @ViewBuilder var content: () -> Content
     var body: some View {
@@ -324,15 +310,23 @@ private struct AdaptiveCompanionLayout<Content: View>: View {
             .toolbar {
                 ToolbarItemGroup(placement: .topBarLeading) {
                     ForEach(AppBarItem.visible(navigation: model.navigationEnabled)) { item in
-                        Button { select(item) } label: {
-                            Label(LocalizedStringKey(item.title), systemImage: item.icon)
+                        Group {
+                            if item == .settings && item == current && !galaxyPage.sections.isEmpty {
+                                Menu { GalaxySectionItems(page: galaxyPage) } label: {
+                                    Label(LocalizedStringKey(item.title), systemImage: item.icon)
+                                }.menuOrder(.fixed)
+                            } else {
+                                Button { select(item) } label: {
+                                    Label(LocalizedStringKey(item.title), systemImage: item.icon)
+                                }
+                            }
                         }
                         .tint(item == current ? .purple : .primary)
                         .accessibilityLabel(Text(LocalizedStringKey(item.title)))
                         .accessibilityIdentifier("main-tab-" + item.rawValue)
                         .accessibilityAddTraits(item == current ? .isSelected : [])
                     }
-                    if showsGalaxyHeader { GalaxyBackButton(page: galaxyPage) }
+                    if showsBack { GalaxyBackButton(page: galaxyPage) }
                 }.axisBehavior(.verticalPreferred)
                 ToolbarItem(placement: .topBarTrailing) {
                     AdaptiveConnectionStatus(model: model, openSettings: { select(.more) })

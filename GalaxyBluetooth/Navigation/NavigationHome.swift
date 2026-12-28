@@ -484,7 +484,6 @@ struct NavigationHome: View {
         map.ignoresSafeArea(.container)
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 6) {
-                    if !hasSystemRail { connectionStatus }
                     HStack(alignment: .top, spacing: 8) {
                         maneuver.frame(maxWidth: 450)
                         Spacer(minLength: 0)
