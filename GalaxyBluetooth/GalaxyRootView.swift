@@ -87,7 +87,7 @@ struct GalaxyRootView: View {
                                   localWiFi: model.transport.usesLAN, bluetooth: model.transport.label == "Bluetooth") {
                         model.galaxyPage.report(server: server, connection: model.transport.label)
                     }
-                        .modifier(CompanionWebSafeArea(fillsBottom: !showsBottomBar))
+                        .modifier(CompanionWebSafeArea(fillsBottom: !showsBottomBar || showsGalaxyHeader))
                         .overlay(alignment: .top) {
                             if !DuoLayout.isEnabled && !editorFocused && galaxyPage.barItems.isEmpty {
                                 let dark = systemColorScheme == .dark
@@ -122,11 +122,14 @@ struct GalaxyRootView: View {
                     HomeOfferBanner(hidden: page == .car || editorFocused).animation(motionDisabled ? nil : .snappy, value: homeLink.offer?.id)
                 }
         }
+        .overlay(alignment: .top) {
+            if showsGalaxyHeader && !usesAdaptiveChrome {
+                GalaxyPageHeader(page: galaxyPage, model: model) { select(.connections) }
+            }
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
             if usesAdaptiveChrome {
                 if showsGalaxyHeader { GalaxySectionMenu(page: galaxyPage).modifier(FloatingGalaxyGlass()) }
-            } else if showsGalaxyHeader {
-                GalaxyPageHeader(page: galaxyPage, model: model) { select(.connections) }
             } else if page == .car {
                 Color.clear.frame(height: 0).background(alignment: .top) { GalaxyTopFade() }
             }

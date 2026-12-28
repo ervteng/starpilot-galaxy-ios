@@ -381,6 +381,10 @@ private struct GalaxyPage: UIViewRepresentable {
             html.native-galaxy-pill:not(.native-layout-editor) .gx-appbar:has(.gx-searchbox.open) { padding-top: 0; }
             html.native-galaxy-pill .gx-appbar:has(.gx-searchbox.open) :is(.gx-appbar__back, .gx-appbar__home, .gx-appbar__right, .gx-appbar__menu, .gx-theme-toggle) { display: none !important; }
             html.native-galaxy-pill .gx-content { padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom, 0px)) !important; }
+            html.native-galaxy-floating:not(.native-layout-editor) { --bottomnav-clearance: 88px; scroll-padding: 50px 0 88px; }
+            html.native-galaxy-floating:not(.native-layout-editor) .gx-content { padding-top: 50px !important; padding-bottom: 96px !important; }
+            html.native-galaxy-floating:not(.native-layout-editor) .gx-breadcrumbs { display: none !important; }
+            html.native-galaxy-floating:not(.native-layout-editor) .gx-appbar:has(.gx-searchbox.open) { padding-top: 50px; }
             html.native-galaxy-pill body > .gx-category-picker { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
             html.native-galaxy-pill body:has(> .gx-category-picker) .gx-content { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important; }
             html.native-layout-editor .blur-nav,
@@ -484,7 +488,7 @@ private struct GalaxyPage: UIViewRepresentable {
             const payload = JSON.stringify({items,status,sections:sectionItems});
             if (payload === lastBar) return;
             lastBar = payload;
-            if (!compatible) document.documentElement.classList.remove('native-galaxy-pill');
+            if (!compatible) document.documentElement.classList.remove('native-galaxy-pill', 'native-galaxy-floating');
             window.webkit.messageHandlers.galaxyDiagnostics.postMessage({kind:'bar',items,status,sections:sectionItems});
           };
           const atHome = () => ['', '#', '#/'].includes(location.hash);
@@ -506,7 +510,10 @@ private struct GalaxyPage: UIViewRepresentable {
             }
             el.click();
           };
-          window.__galaxyBarReady = expanded => document.documentElement.classList.toggle('native-galaxy-pill', expanded && buttons.size > 0);
+          window.__galaxyBarReady = (expanded, floating = false) => {
+            document.documentElement.classList.toggle('native-galaxy-pill', expanded && buttons.size > 0);
+            document.documentElement.classList.toggle('native-galaxy-floating', expanded && floating && buttons.size > 0);
+          };
           const startBar = () => {
             if (window !== window.top) return;
             let queued = false;
@@ -719,7 +726,7 @@ private struct GalaxyPage: UIViewRepresentable {
         private var downloads: [ObjectIdentifier: (WKDownload, URL?)] = [:]
         var isVisible = true
         func syncBar(_ webView: WKWebView) {
-            webView.evaluateJavaScript("window.__galaxyBarReady?.(true)", completionHandler: nil)
+            webView.evaluateJavaScript("window.__galaxyBarReady?.(true, \(!DuoLayout.isEnabled))", completionHandler: nil)
         }
         var wasFollowingLanguage = false
         func syncVisibility(_ webView: WKWebView) {

@@ -92,6 +92,10 @@ struct AppBottomBar: View {
     @Environment(\.verticalSizeClass) private var verticalSize
     @Environment(\.dynamicTypeSize) private var typeSize
     private var showsLabels: Bool { verticalSize != .compact && !typeSize.isAccessibilitySize }
+    private var bottomPadding: CGFloat {
+        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+        return (windows.first?.safeAreaInsets.bottom ?? 0) > 30 ? -8 : 4
+    }
 
     var body: some View {
         HStack(spacing: 2) {
@@ -104,7 +108,7 @@ struct AppBottomBar: View {
                         }
                     }
                     .foregroundStyle(item == current ? Color.white : Color.primary.opacity(0.75))
-                    .frame(maxWidth: .infinity, minHeight: showsLabels ? 50 : 44)
+                    .frame(maxWidth: .infinity, minHeight: showsLabels ? 46 : 44)
                     .background {
                         if item == current { TabSelectionCapsule().matchedGeometryEffect(id: "activeTab", in: selection) }
                     }
@@ -120,7 +124,7 @@ struct AppBottomBar: View {
         .padding(4)
         .modifier(FloatingGalaxyGlass())
         .frame(maxWidth: 560)
-        .padding(.horizontal, 14).padding(.vertical, 4)
+        .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, bottomPadding)
         .frame(maxWidth: .infinity)
     }
 }
@@ -173,7 +177,7 @@ struct GalaxyPageHeader: View {
             GalaxyBackButton(page: page).buttonStyle(CompanionPressStyle()).modifier(FloatingGalaxyGlass())
             if page.sections.contains(where: { $0.selected }) { GalaxySectionMenu(page: page).modifier(FloatingGalaxyGlass()) }
             Spacer(minLength: 0)
-            CompactConnectionStatus(model: model, compact: true, openSettings: openConnection)
+            CompactConnectionStatus(model: model, compact: true, openSettings: openConnection).modifier(FloatingGalaxyGlass())
         }.padding(.horizontal, 14).frame(height: 46)
     }
 }
