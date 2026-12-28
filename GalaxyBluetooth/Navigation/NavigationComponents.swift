@@ -104,7 +104,7 @@ struct RouteStartAction: View {
                 let samePlace = queued != nil && queued?.latitude == navigation.destination?.coordinate.latitude
                     && queued?.longitude == navigation.destination?.coordinate.longitude
                 Text("Your comma calculates route options after it receives this destination.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(StarPilotTheme.readableSecondary)
                 Button {
                     if connection.connected {
                         if let pending = inbox.waiting { inbox.cancelQueuedPlace(pending.id) }
@@ -142,13 +142,13 @@ struct RouteStartAction: View {
                 Button("Get directions") { Task { await navigation.calculateRoutes(refresh: false) } }
             } else if navigation.plannedStart == nil, let route = navigation.route {
                 Text(route.startSummary(sharing: false))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(StarPilotTheme.readableSecondary)
                 Button("Start Route") {
                     Task { await navigation.start(connection: connection) }
                 }
             } else {
                 Text("Preview from your chosen starting point. Use your current location to start guidance.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(StarPilotTheme.readableSecondary)
             }
         }
     }

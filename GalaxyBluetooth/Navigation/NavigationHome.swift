@@ -63,7 +63,7 @@ struct NavigationHome: View {
                 }
             }
         }
-        .tint(StarPilotTheme.guidance)
+        .tint(StarPilotTheme.readable)
         .onChange(of: query) { _, text in
             if searchingPlaces { navigation.suggest(text, choosingStart: false) }
         }
@@ -270,14 +270,14 @@ struct NavigationHome: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(StarPilotTheme.guidance)
-                TextField("Where to?", text: $query)
+                Image(systemName: "magnifyingglass").foregroundStyle(StarPilotTheme.readable)
+                TextField("Where to?", text: $query, prompt: Text("Where to?").foregroundStyle(StarPilotTheme.readableSecondary))
                     .font(.headline).focused($searchFocused).submitLabel(.search)
                     .accessibilityLabel("Search places or addresses").accessibilityIdentifier("map-search")
                     .onSubmit { searchFocused = false }
                 if !query.isEmpty {
                     Button { query = ""; searchFocused = true } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 32, minHeight: 44)
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(StarPilotTheme.readableSecondary).frame(minWidth: 32, minHeight: 44)
                     }.accessibilityLabel("Clear search")
                 }
             }
@@ -301,18 +301,18 @@ struct NavigationHome: View {
                 .accessibilityIdentifier("place-search-result")
         }
         if navigation.searching { ProgressView("Searching…") }
-        if !navigation.searchMessage.isEmpty { Text(navigation.searchMessage).font(.subheadline).foregroundStyle(.secondary) }
+        if !navigation.searchMessage.isEmpty { Text(navigation.searchMessage).font(.subheadline).foregroundStyle(StarPilotTheme.readableSecondary) }
     }
 
     private func placeRow(_ title: String, subtitle: String, symbol: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol).accessibilityHidden(true).frame(width: 28).foregroundStyle(StarPilotTheme.guidance)
+            Image(systemName: symbol).accessibilityHidden(true).frame(width: 28).foregroundStyle(StarPilotTheme.readable)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline).foregroundStyle(.primary).lineLimit(2)
-                if !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                Text(title).font(.headline).foregroundStyle(Color.primary).lineLimit(2)
+                if !subtitle.isEmpty { Text(subtitle).font(.subheadline).foregroundStyle(StarPilotTheme.readableSecondary).lineLimit(2) }
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(StarPilotTheme.readableSecondary)
         }.frame(minHeight: 44).contentShape(Rectangle())
     }
 
@@ -332,12 +332,12 @@ struct NavigationHome: View {
                     placeRow("Suggest places from your calendar", subtitle: "See today’s events and when to leave", symbol: "calendar.badge.plus")
                 }.accessibilityIdentifier("calendar-enable")
                 Button { calendarPromptHidden = true } label: {
-                    Image(systemName: "xmark").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 44, height: 44)
+                    Image(systemName: "xmark").font(.caption.bold()).foregroundStyle(StarPilotTheme.readableSecondary).frame(width: 44, height: 44)
                 }.accessibilityLabel("Hide calendar suggestion")
             }
         }
         if !calendar.message.isEmpty {
-            Text(LocalizedStringKey(calendar.message)).font(.footnote).foregroundStyle(.secondary)
+            Text(LocalizedStringKey(calendar.message)).font(.footnote).foregroundStyle(StarPilotTheme.readableSecondary)
         }
     }
 
@@ -370,7 +370,7 @@ struct NavigationHome: View {
             }
             if saved.recentDestinations.isEmpty {
                 Text("Recent").font(.headline)
-                Text("Destinations you choose will appear here.").font(.subheadline).foregroundStyle(.secondary)
+                Text("Destinations you choose will appear here.").font(.subheadline).foregroundStyle(StarPilotTheme.readableSecondary)
             } else {
                 HStack {
                     Text("Recent").font(.headline)
@@ -391,7 +391,7 @@ struct NavigationHome: View {
 
     private func chip(_ title: String, symbol: String) -> some View {
         Label(title, systemImage: symbol).font(.subheadline.weight(.semibold))
-            .foregroundStyle(StarPilotTheme.guidance).padding(.horizontal, 12).frame(minHeight: 44)
+            .foregroundStyle(StarPilotTheme.readable).padding(.horizontal, 12).frame(minHeight: 44)
             .background(StarPilotTheme.accent.opacity(0.11), in: RoundedRectangle(cornerRadius: 13))
     }
 
@@ -415,7 +415,7 @@ struct NavigationHome: View {
                 .background(StarPilotTheme.guidance.gradient, in: RoundedRectangle(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 2) {
                 Text(place.name).font(StarPilotTheme.title(21)).lineLimit(2)
-                if !place.address.isEmpty { Text(place.address).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                if !place.address.isEmpty { Text(place.address).font(.caption).foregroundStyle(StarPilotTheme.readableSecondary).lineLimit(1) }
             }
             Spacer(minLength: 0)
             options
@@ -457,18 +457,18 @@ struct NavigationHome: View {
                 Button { navigation.chooseRoute(index) } label: {
                     HStack(spacing: 12) {
                         Image(systemName: selected ? "checkmark.circle.fill" : "circle").accessibilityHidden(true)
-                            .foregroundStyle(selected ? StarPilotTheme.guidance : Color.secondary)
+                            .foregroundStyle(selected ? StarPilotTheme.readable : Color.secondary)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(NavigationDuration.text(route.expectedTravelTime)).font(.title3.bold()).monospacedDigit()
                             Text([units.text(route.distance), route.name].filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.subheadline).foregroundStyle(.secondary)
+                                .font(.subheadline).foregroundStyle(StarPilotTheme.readableSecondary)
                         }
                         Spacer(minLength: 0)
                     }
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(selected ? StarPilotTheme.accent.opacity(0.12) : Color(uiColor: .secondarySystemBackground),
+                    .background(selected ? StarPilotTheme.readable.opacity(0.16) : Color(uiColor: .secondarySystemBackground).opacity(0.7),
                                 in: RoundedRectangle(cornerRadius: 14))
-                    .overlay { if selected { RoundedRectangle(cornerRadius: 14).strokeBorder(StarPilotTheme.guidance, lineWidth: 1.5) } }
+                    .overlay { if selected { RoundedRectangle(cornerRadius: 14).strokeBorder(StarPilotTheme.readable, lineWidth: 1.5) } }
                 }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("phone-route-\(index)")
             }
@@ -519,7 +519,6 @@ struct NavigationHome: View {
                     messages
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: 440)
-                .background(Color(uiColor: .systemBackground).opacity(0.09), in: RoundedRectangle(cornerRadius: 24))
                 .modifier(NavigationMapGlass(radius: 24))
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tripFrame = $0 }
                 .overlay(alignment: .top) { TripBarFollowMarker(markerPerspective: markerPerspective, navigation: navigation) }
@@ -583,7 +582,8 @@ struct NavigationHome: View {
             Button("Reset navigation", systemImage: "arrow.counterclockwise", role: .destructive) {
                 Task { await connection.app.navigationServices.resetNavigation() }
             }
-        } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+        } label: { Image(systemName: "ellipsis").foregroundStyle(StarPilotTheme.readable).frame(width: 44, height: 44) }
+        .tint(Color.primary)
         .accessibilityLabel("Navigation options")
     }
 
@@ -614,7 +614,7 @@ struct NavigationHome: View {
             if !connection.connected { Button("Reconnect to comma", action: openSettings).font(.footnote.weight(.semibold)) }
         }
         if !navigation.navigating, !saved.message.isEmpty {
-            Text(LocalizedStringKey(saved.message)).font(.footnote).foregroundStyle(.secondary)
+            Text(LocalizedStringKey(saved.message)).font(.footnote).foregroundStyle(StarPilotTheme.readableSecondary)
         }
     }
 
@@ -659,9 +659,11 @@ private struct NavigationMapGlass: ViewModifier {
         if reduceTransparency {
             content.background(Color(uiColor: .secondarySystemBackground), in: shape)
         } else if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: shape)
+            content.background(Color(uiColor: .systemBackground).opacity(0.5), in: shape)
+                .glassEffect(.regular.tint(Color(uiColor: .systemBackground).opacity(0.35)), in: shape)
         } else {
-            content.background(.thinMaterial, in: shape)
+            content.background(Color(uiColor: .systemBackground).opacity(0.7), in: shape)
+                .background(.regularMaterial, in: shape)
         }
     }
 }
