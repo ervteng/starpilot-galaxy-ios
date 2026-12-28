@@ -33,7 +33,7 @@ struct CarView: View {
                     if model.navigationEnabled { nextCard(at: clock.date) }
                     if house.linked { HouseSection() }
                     if let drive { DriveCard(drive: drive, metric: metric) }
-                    GalaxyLabel("Galaxy", large: true).padding(.top, 14)
+                    GalaxyLabel("Shortcuts", large: true).padding(.top, 14)
                     shortcuts
                 }
                 .frame(maxWidth: 640).padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 32).frame(maxWidth: .infinity)
@@ -69,7 +69,7 @@ struct CarView: View {
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
                     }
                 }.frame(minHeight: 44).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityHint("Opens the App tab").accessibilityIdentifier("car-connection")
+            }.buttonStyle(.plain).accessibilityHint("Opens More").accessibilityIdentifier("car-connection")
             if !model.transport.connected && model.hasSavedComma {
                 if connecting { ProgressView().controlSize(.small).tint(GalaxyStyle.primary) }
                 else { Button("Connect") { model.connect() }.font(.subheadline.weight(.semibold)).buttonStyle(GalaxyButton(tonal: true)) }
@@ -239,10 +239,10 @@ struct CarView: View {
 
     private var shortcuts: some View {
         HStack(spacing: 8) {
-            shortcut(model.galaxyPage.newMenu ? "Controls" : "Toggles", "switch.2", "/settings")
-            shortcut("Routes", "film.stack", "/recordings")
+            shortcut("Drive stats", "chart.bar.fill", "/")
             shortcut("Cameras", "camera", "/cameras/live")
-            shortcut("Tools", "wrench.and.screwdriver", "/tools")
+            shortcut("Models", "cpu", "/manage_models")
+            shortcut("Updates", "arrow.triangle.2.circlepath", "/system")
         }.disabled(!model.opened).opacity(model.opened ? 1 : 0.45)
     }
 

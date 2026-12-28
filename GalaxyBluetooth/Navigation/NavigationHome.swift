@@ -6,7 +6,6 @@ struct NavigationHome: View {
     @ObservedObject var navigation: NavigationModel
     @ObservedObject var saved: SavedPlacesStore
     @ObservedObject private var calendar = CalendarPlaces.shared
-    let selectAppTab: (CompanionTab) -> Void
     let submitReport: () -> Void
     let openSettings: () -> Void
 
@@ -36,7 +35,6 @@ struct NavigationHome: View {
     @State private var markerPerspective = DriveMarkerPerspective()
     @State private var headerBottom: CGFloat = 0
     @State private var tripFrame = CGRect.zero
-    @State private var tabsExpanded = false
 
     var body: some View {
         GeometryReader { geo in
@@ -173,15 +171,14 @@ struct NavigationHome: View {
         return false
     }
 
-    private var appTabs: some View {
-        CompanionNavigationBar(tab: .navigation, developerMode: connection.app.developerMode,
-                               navigation: navigation, expanded: $tabsExpanded, compactIconOnly: true,
-                               statusModel: connection.app, select: selectAppTab)
+    private var connectionStatus: some View {
+        CompactConnectionStatus(model: connection.app, openSettings: openSettings)
     }
 
     private var mapButtons: some View {
         HStack(spacing: 8) {
-            if hasSystemRail { Spacer() } else { appTabs }
+            if !hasSystemRail { connectionStatus }
+            Spacer(minLength: 0)
             mapViewButton
         }
         .padding(10)
@@ -487,7 +484,7 @@ struct NavigationHome: View {
         map.ignoresSafeArea(.container)
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 6) {
-                    if !hasSystemRail { appTabs }
+                    if !hasSystemRail { connectionStatus }
                     HStack(alignment: .top, spacing: 8) {
                         maneuver.frame(maxWidth: 450)
                         Spacer(minLength: 0)

@@ -23,11 +23,7 @@ struct GalaxyRootView: View {
     @ObservedObject var galaxyPage: GalaxyPageDiagnostics
     @ObservedObject private var navigation: NavigationModel
     @ObservedObject private var homeLink = HomeLinkStore.shared
-    @State private var hasVisitedGalaxy = false
-    @State private var appTabsExpanded = true
-    @State private var showingAppTabsInGalaxy = false
-    @AppStorage(AppPreference.expandedGalaxyView) private var expandedGalaxyView = true
-    @AppStorage(GalaxyToolbar.orderKey) private var galaxyToolbarOrder = ""
+    @State private var keyboardVisible = false
     private var motionDisabled: Bool { reduceMotion || !galacticalAnimations || scenePhase != .active }
     @AppStorage("galaxy.galacticalAnimations") private var galacticalAnimations = true
     private var page: CompanionTab { model.tab == .galaxy && !model.opened ? .connections : model.tab }
@@ -41,9 +37,11 @@ struct GalaxyRootView: View {
         let farEdge = dark ? Color(red: 0.13, green: 0.07, blue: 0.22) : Color(red: 0.87, green: 0.81, blue: 0.96)
         return LinearGradient(colors: [edge, farEdge], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
-    private var showsGalaxyPill: Bool {
-        expandedGalaxyView && page == .galaxy && !showingAppTabsInGalaxy && !galaxyPage.barItems.isEmpty && !galaxyPage.stalled && !editorFocused
+    private var showsGalaxyHeader: Bool {
+        page == .galaxy && !galaxyPage.barItems.isEmpty && !galaxyPage.stalled && !editorFocused
     }
+    private var showsBottomBar: Bool { !usesAdaptiveChrome && !editorFocused && !keyboardVisible }
+    private var currentBarItem: AppBarItem { AppBarItem.current(page: page, galaxy: galaxyPage.barItems) }
     private var editorFocused: Bool { page == .galaxy && galaxyPage.landscapeEditor }
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -69,7 +67,7 @@ struct GalaxyRootView: View {
     }
     @ViewBuilder private var chrome: some View {
         if #available(iOS 27.1, *), DuoLayout.isEnabled {
-            AdaptiveCompanionChrome(model: model, tab: page, select: select, showsGalaxyPill: showsGalaxyPill, showAppTabs: showAppTabs) {
+            AdaptiveCompanionChrome(model: model, current: currentBarItem, showsGalaxyHeader: showsGalaxyHeader, select: selectBarItem) {
                 rootContent
             }
         } else {
@@ -86,10 +84,10 @@ struct GalaxyRootView: View {
                 if model.opened, let url = server.url {
                     GalaxyWebView(url: url, requestKey: server.localSecret, diagnostics: model.galaxyPage,
                                   isActive: model.tab == .galaxy && scenePhase == .active,
-                                  expandedView: expandedGalaxyView, localWiFi: model.transport.usesLAN, bluetooth: model.transport.label == "Bluetooth") {
+                                  localWiFi: model.transport.usesLAN, bluetooth: model.transport.label == "Bluetooth") {
                         model.galaxyPage.report(server: server, connection: model.transport.label)
                     }
-                        .modifier(CompanionWebSafeArea())
+                        .modifier(CompanionWebSafeArea(fillsBottom: !showsBottomBar))
                         .overlay(alignment: .top) {
                             if !DuoLayout.isEnabled && !editorFocused && galaxyPage.barItems.isEmpty {
                                 let dark = systemColorScheme == .dark
@@ -109,7 +107,7 @@ struct GalaxyRootView: View {
                     }.padding(24)
                 }
                 if model.navigationEnabled && page == .navigation {
-                    NavigationHome(connection: model.navigationServices.connection, navigation: model.navigationServices.navigation, saved: model.navigationServices.saved, selectAppTab: select, submitReport: presentReport) { select(.connections) }
+                    NavigationHome(connection: model.navigationServices.connection, navigation: model.navigationServices.navigation, saved: model.navigationServices.saved, submitReport: presentReport) { select(.connections) }
                 } else if page == .car {
                     CarView(model: model, select: select)
                 } else if page == .logs {
@@ -117,7 +115,7 @@ struct GalaxyRootView: View {
                 } else if model.developerMode && (page == .live || page == .diagnostics) {
                     CompanionView(diagnostics: model.diagnostics)
                 } else if page == .connections || !model.opened && page != .car {
-                    ConnectionSettingsView(model: model, returningFromGalaxy: hasVisitedGalaxy, select: select, submitReport: presentReport)
+                    ConnectionSettingsView(model: model, select: select, submitReport: presentReport)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .bottom) {
@@ -125,39 +123,24 @@ struct GalaxyRootView: View {
                 }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if !usesAdaptiveChrome && !editorFocused && page != .navigation {
-                Group {
-                    if showsGalaxyPill {
-                        HStack(spacing: 0) {
-                            if let back = galaxyPage.barItems.first(where: { $0.id == "back" && !$0.disabled }) {
-                                GalaxyPillButton(page: galaxyPage, item: back)
-                            } else {
-                                Button(action: showAppTabs) { Image(systemName: "chevron.backward").frame(width: 44, height: 48) }
-                                    .buttonStyle(.plain).accessibilityLabel("Show app tabs")
-                            }
-                            ForEach(GalaxyToolbar.visible(galaxyToolbarOrder, items: galaxyPage.barItems)) { item in
-                                GalaxyPillButton(page: galaxyPage, item: item)
-                            }
-                            GalaxyPillMenu(page: galaxyPage, model: model, compact: true, showAppTabs: showAppTabs, select: select)
-                        }
-                        .padding(.horizontal, 3)
-                        .modifier(FloatingGalaxyGlass())
-                    } else {
-                        CompanionNavigationBar(tab: page, developerMode: model.developerMode,
-                            navigation: model.navigationServices.navigation, expanded: $appTabsExpanded,
-                            compactIconOnly: true, statusModel: model, keepsExpanded: showingAppTabsInGalaxy, select: select)
-                    }
-                }.padding(.horizontal, 14)
-                .background(alignment: .top) { if page == .car { GalaxyTopFade() } }
+            if usesAdaptiveChrome {
+                if showsGalaxyHeader { GalaxySectionMenu(page: galaxyPage).modifier(FloatingGalaxyGlass()) }
+            } else if showsGalaxyHeader {
+                GalaxyPageHeader(page: galaxyPage, model: model) { select(.connections) }
+            } else if page == .car {
+                Color.clear.frame(height: 0).background(alignment: .top) { GalaxyTopFade() }
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if showsBottomBar {
+                AppBottomBar(items: AppBarItem.visible(navigation: model.navigationEnabled), current: currentBarItem, select: selectBarItem)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
         .background {
             if DuoLayout.isEnabled && page == .navigation { Color.clear }
             else { chromeBackground.ignoresSafeArea() }
-        }
-        .onChange(of: page) { _, current in
-            showingAppTabsInGalaxy = false
-            if current == .galaxy { hasVisitedGalaxy = true }
         }
         .ignoresSafeArea(.container, edges: editorFocused ? .all : [])
         .statusBarHidden(editorFocused)
@@ -252,19 +235,25 @@ struct GalaxyRootView: View {
         discordReport = ReportCapture(logs: captureReportLogs())
     }
     private func captureReportLogs() -> String { model.supportReport() }
-    private func showAppTabs() {
+    private func selectBarItem(_ item: AppBarItem) {
         model.autoOpenGalaxyPending = false
-        appTabsExpanded = true
-        showingAppTabsInGalaxy = true
+        switch item {
+        case .home: select(.car)
+        case .map: select(.navigation)
+        case .settings: openGalaxy("toggles", path: "/settings")
+        case .routes: openGalaxy("routes", path: "/recordings")
+        case .more: select(.connections)
+        }
+    }
+    private func openGalaxy(_ id: String, path: String) {
+        select(.galaxy)
+        if model.opened { galaxyPage.open(id, path: path) }
     }
     private func select(_ requestedTab: CompanionTab) {
-        showingAppTabsInGalaxy = false
         let tab = (requestedTab.isDeveloperPage && !model.developerMode) || (requestedTab == .navigation && !model.navigationEnabled) ? (model.opened ? CompanionTab.galaxy : .connections) : requestedTab
-        if tab == .connections { appTabsExpanded = true }
         if tab != .connections { discovery.stop() }
         model.connectionLog.record("UI tab selected: \(model.tab.rawValue) → \(tab.rawValue)")
         model.tab = tab
-        if tab == .galaxy { hasVisitedGalaxy = true }
         model.diagnostics.live = tab == .live
     }
     private let brandPurple = Color(red: 139.0 / 255, green: 92.0 / 255, blue: 246.0 / 255)

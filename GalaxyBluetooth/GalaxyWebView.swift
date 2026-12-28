@@ -24,31 +24,6 @@ struct GalaxyBarItem: Decodable, Identifiable, Equatable {
         default: return "square.grid.2x2"
         }
     }
-    var primary: Bool { ["home", "toggles", "tools", "navigation", "updates", "routes"].contains(id) }
-}
-
-enum GalaxyToolbar {
-    static let orderKey = "galaxy.app.toolbarOrder"
-    static let defaults = ["home", "toggles", "tools", "navigation", "updates", "routes", "search", "theme", "menu"]
-    static let labels = ["home": "Home", "toggles": "Toggles", "tools": "Tools", "navigation": "Navigation", "updates": "Updates", "routes": "Routes",
-                         "search": "Search", "theme": "Theme", "menu": "Galaxy menu"]
-
-    static func order(_ stored: String) -> [String] {
-        var result: [String] = []
-        for id in stored.split(separator: ",").map(String.init) where defaults.contains(id) && !result.contains(id) {
-            result.append(id)
-        }
-        for (index, id) in defaults.enumerated() where !result.contains(id) {
-            let previous = defaults[..<index].last { result.contains($0) }
-            result.insert(id, at: previous.flatMap { result.firstIndex(of: $0) }.map { $0 + 1 } ?? 0)
-        }
-        return result
-    }
-
-    static func visible(_ stored: String, items: [GalaxyBarItem]) -> [GalaxyBarItem] {
-        let count = min(5, max(4, items.filter(\.primary).count))
-        return Array(order(stored).compactMap { id in items.first { $0.id == id } }.prefix(count))
-    }
 }
 
 struct StartupPage: Codable, Identifiable {
@@ -106,6 +81,7 @@ final class GalaxyPageDiagnostics: ObservableObject {
     @Published var darkAppearance: Bool?
     @Published var landscapeEditor = false
     @Published var barItems: [GalaxyBarItem] = []
+    @Published var sections: [GalaxyBarItem] = []
     @Published var deviceStatus = ""
     fileprivate weak var barWebView: WKWebView?
     var pendingStartupPage: String?
@@ -129,16 +105,18 @@ final class GalaxyPageDiagnostics: ObservableObject {
         return StartupPage.url(base, for: id)
     }
 
-    var newMenu: Bool { barItems.contains { $0.id == "updates" } }
-
     func show(_ path: String) {
         guard StartupPage.valid(path), path.hasPrefix("/") else { return }
         guard mounted, let web = barWebView else { pendingStartupPage = path; return }
         web.callAsyncJavaScript("location.hash = path", arguments: ["path": path], in: nil, in: .page, completionHandler: nil)
     }
 
+    func open(_ id: String, path: String) {
+        if mounted, let item = barItems.first(where: { $0.id == id }) { activate(item) } else { show(path) }
+    }
+
     func activate(_ item: GalaxyBarItem) {
-        guard barItems.contains(item), !item.disabled else { return }
+        guard barItems.contains(item) || sections.contains(item), !item.disabled else { return }
         if item.id == "theme", let dark = darkAppearance {
             UserDefaults.standard.set((dark ? AppAppearance.light : AppAppearance.dark).rawValue, forKey: AppAppearance.key)
             return
@@ -161,6 +139,7 @@ final class GalaxyPageDiagnostics: ObservableObject {
     func begin() {
         deadline?.cancel()
         barItems = []
+        sections = []
         deviceStatus = ""
         started = Date(); mounted = false; stalled = false; landscapeEditor = false
         record("Page loading")
@@ -204,13 +183,12 @@ struct GalaxyWebView: View {
     @ObservedObject var diagnostics: GalaxyPageDiagnostics
     @AppStorage("galaxy.app.followGalaxyLanguage") private var followGalaxyLanguage = true
     var isActive = true
-    var expandedView = true
     var localWiFi = false
     var bluetooth = false
     let report: () -> String
     var body: some View {
         ZStack {
-            GalaxyPage(url: url, requestKey: requestKey, diagnostics: diagnostics, isActive: isActive, expandedView: expandedView, localWiFi: localWiFi, bluetooth: bluetooth, followGalaxyLanguage: followGalaxyLanguage)
+            GalaxyPage(url: url, requestKey: requestKey, diagnostics: diagnostics, isActive: isActive, localWiFi: localWiFi, bluetooth: bluetooth, followGalaxyLanguage: followGalaxyLanguage)
                 .id(url.absoluteString + diagnostics.reloadID.uuidString)
             if diagnostics.stalled {
                 VStack(spacing: 16) {
@@ -258,13 +236,11 @@ private struct GalaxyPage: UIViewRepresentable {
 
     let diagnostics: GalaxyPageDiagnostics
     let isActive: Bool
-    let expandedView: Bool
     let localWiFi: Bool
     let bluetooth: Bool
     let followGalaxyLanguage: Bool
     func makeCoordinator() -> Coordinator {
         let coordinator = Coordinator(origin: url, requestKey: requestKey, diagnostics: diagnostics)
-        coordinator.expandedView = expandedView
         coordinator.isVisible = isActive
         coordinator.localWiFi = localWiFi
         return coordinator
@@ -398,14 +374,13 @@ private struct GalaxyPage: UIViewRepresentable {
               background-image: linear-gradient(to bottom, var(--toolbar-edge), color-mix(in srgb, var(--toolbar-edge) 85%, transparent) 22px,
                 color-mix(in srgb, var(--toolbar-edge) 35%, transparent) 76px, transparent 148px) !important;
             }
-            html.native-galaxy-pill:not(.native-galaxy-sections) { --bottomnav-height: 0px; --bottomnav-clearance: env(safe-area-inset-bottom, 0px); }
+            html.native-galaxy-pill { --bottomnav-height: 0px; --bottomnav-clearance: env(safe-area-inset-bottom, 0px); }
             html.native-galaxy-pill .gx-app > .blur-nav,
-            html.native-galaxy-pill:not(.native-galaxy-sections) .gx-app > .gx-bottom-bar,
-            html.native-galaxy-pill .gx-bottom-bar__home { display: none !important; }
+            html.native-galaxy-pill .gx-app > .gx-bottom-bar { display: none !important; }
             html.native-galaxy-pill:not(.native-layout-editor) .gx-app > .gx-appbar:not(:has(.gx-searchbox.open)) { display: none !important; }
             html.native-galaxy-pill:not(.native-layout-editor) .gx-appbar:has(.gx-searchbox.open) { padding-top: 0; }
             html.native-galaxy-pill .gx-appbar:has(.gx-searchbox.open) :is(.gx-appbar__back, .gx-appbar__home, .gx-appbar__right, .gx-appbar__menu, .gx-theme-toggle) { display: none !important; }
-            html.native-galaxy-pill:not(.native-galaxy-sections) .gx-content { padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom, 0px)) !important; }
+            html.native-galaxy-pill .gx-content { padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom, 0px)) !important; }
             html.native-galaxy-pill body > .gx-category-picker { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
             html.native-galaxy-pill body:has(> .gx-category-picker) .gx-content { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important; }
             html.native-layout-editor .blur-nav,
@@ -454,6 +429,8 @@ private struct GalaxyPage: UIViewRepresentable {
           const wideScreen = matchMedia('(min-width: 768px)');
           const headerSelectors = {back:'.gx-appbar__back', search:'.gx-search-toggle', theme:'.gx-theme-toggle', menu:'.gx-appbar__menu', signout:'.gx-appbar__right > button'};
           let buttons = new Map();
+          let sectionButtons = new Map();
+          let lastSection = '';
           let lastBar = '';
           const isBlocked = el => el.disabled || !!el.closest(el.closest('.gx-drawer') ? '.gx-app[inert]' : '[inert]');
           const syncBar = () => {
@@ -468,7 +445,10 @@ private struct GalaxyPage: UIViewRepresentable {
               const home = bottomBar.querySelector('.gx-bottom-bar__home');
               if (home) next.set('home', home);
               sections = drawer.querySelector('.gx-nav-section--controls');
-              const section = sections?.querySelector('button.active') || sections?.querySelector('button');
+              const choices = [...sections?.querySelectorAll('button') || []];
+              const active = choices.find(button => button.classList.contains('active'));
+              if (active) lastSection = active.textContent.trim();
+              const section = active || choices.find(button => button.textContent.trim() === lastSection) || choices[0];
               if (section) next.set('toggles', section);
               for (const button of drawer.querySelectorAll('.gx-nav-section:not(.gx-nav-section--controls) .gx-nav-item')) {
                 const icon = Object.keys(primaryIcons).find(name => button.querySelector('.' + name));
@@ -494,22 +474,37 @@ private struct GalaxyPage: UIViewRepresentable {
             }
             buttons = compatible ? next : new Map();
             const sectionTitle = sections?.querySelector('.gx-nav-section__title')?.textContent.trim();
-            const inSections = compatible && !!sections?.querySelector('button.active');
-            document.documentElement.classList.toggle('native-galaxy-sections', inSections && !wideScreen.matches);
+            sectionButtons = new Map(compatible && sections ? [...sections.querySelectorAll('button')].map((el, index) => ['section-' + index, el]) : []);
+            const sectionItems = [...sectionButtons].map(([id, el]) => ({id, label:el.textContent.trim(), selected:el.classList.contains('active'), disabled:isBlocked(el)}));
             const items = [...buttons].map(([id, el]) => ({id, label:(id === 'toggles' && sectionTitle || el.getAttribute('aria-label') || el.textContent || id).trim(),
               selected:el.getAttribute('aria-current') === 'page' || el.classList.contains('active'),
               disabled:isBlocked(el)}));
             const device = header?.querySelector('.gx-appbar__right .gx-status-pill');
             const status = device?.getAttribute('aria-label') || device?.textContent.trim() || '';
-            const payload = JSON.stringify({items,status});
+            const payload = JSON.stringify({items,status,sections:sectionItems});
             if (payload === lastBar) return;
             lastBar = payload;
             if (!compatible) document.documentElement.classList.remove('native-galaxy-pill');
-            window.webkit.messageHandlers.galaxyDiagnostics.postMessage({kind:'bar',items,status});
+            window.webkit.messageHandlers.galaxyDiagnostics.postMessage({kind:'bar',items,status,sections:sectionItems});
           };
+          const atHome = () => ['', '#', '#/'].includes(location.hash);
+          const goHome = () => window.webkit.messageHandlers.galaxyDiagnostics.postMessage({kind:'home'});
+          document.addEventListener('click', event => {
+            const link = event.target.closest?.('.gx-breadcrumbs li:first-child .gx-breadcrumbs__link');
+            if (!link || !document.documentElement.classList.contains('native-galaxy-pill')) return;
+            event.preventDefault(); event.stopImmediatePropagation();
+            goHome();
+          }, true);
           window.__galaxyBarSelect = id => {
-            const el = buttons.get(id);
-            if (el?.isConnected && !isBlocked(el)) el.click();
+            const el = buttons.get(id) || sectionButtons.get(id);
+            if (!el?.isConnected || isBlocked(el)) return;
+            if (id === 'back') {
+              if (atHome()) { goHome(); return; }
+              const arrived = () => { if (atHome()) goHome(); };
+              window.addEventListener('hashchange', arrived, {once:true});
+              setTimeout(() => window.removeEventListener('hashchange', arrived), 1500);
+            }
+            el.click();
           };
           window.__galaxyBarReady = expanded => document.documentElement.classList.toggle('native-galaxy-pill', expanded && buttons.size > 0);
           const startBar = () => {
@@ -701,10 +696,6 @@ private struct GalaxyPage: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {
         uiView.evaluateJavaScript("window.__galaxyBluetooth = \(bluetooth ? "true" : "false")", completionHandler: nil)
         if isActive, let startup = diagnostics.takeStartupURL(url) { uiView.load(URLRequest(url: startup)) }
-        if context.coordinator.expandedView != expandedView {
-            context.coordinator.expandedView = expandedView
-            context.coordinator.syncBar(uiView)
-        }
         context.coordinator.isVisible = isActive
         context.coordinator.localWiFi = localWiFi
         context.coordinator.syncVisibility(uiView)
@@ -727,9 +718,8 @@ private struct GalaxyPage: UIViewRepresentable {
         private var replayExport: Task<Void, Never>?
         private var downloads: [ObjectIdentifier: (WKDownload, URL?)] = [:]
         var isVisible = true
-        var expandedView = true
         func syncBar(_ webView: WKWebView) {
-            webView.evaluateJavaScript("window.__galaxyBarReady?.(\(expandedView ? "true" : "false"))", completionHandler: nil)
+            webView.evaluateJavaScript("window.__galaxyBarReady?.(true)", completionHandler: nil)
         }
         var wasFollowingLanguage = false
         func syncVisibility(_ webView: WKWebView) {
@@ -782,9 +772,15 @@ private struct GalaxyPage: UIViewRepresentable {
                       let data = try? JSONSerialization.data(withJSONObject: items),
                       let bar = try? JSONDecoder().decode([GalaxyBarItem].self, from: data) else { return }
                 if diagnostics.barItems != bar { diagnostics.barItems = bar }
+                let rows = body["sections"] as? [[String: Any]] ?? []
+                let sections = rows.count <= 24 ? (try? JSONSerialization.data(withJSONObject: rows))
+                    .flatMap { try? JSONDecoder().decode([GalaxyBarItem].self, from: $0) } ?? [] : []
+                if diagnostics.sections != sections { diagnostics.sections = sections }
                 let status = body["status"] as? String ?? ""
                 if diagnostics.deviceStatus != status { diagnostics.deviceStatus = status }
                 syncBar(webView)
+            case "home":
+                if message.frameInfo.isMainFrame { AppModel.shared.tab = .car }
             case "language":
                 guard message.frameInfo.isMainFrame,
                       UserDefaults.standard.object(forKey: "galaxy.app.followGalaxyLanguage") as? Bool ?? true,

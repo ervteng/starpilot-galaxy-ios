@@ -45,218 +45,136 @@ private struct TabSelectionCapsule: View {
     }
 }
 
-struct GalaxyPillButton: View {
-    @ObservedObject var page: GalaxyPageDiagnostics
-    let item: GalaxyBarItem
-    @AppStorage(AppPreference.toolbarLabels) private var toolbarLabels = true
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        Button { page.activate(item) } label: {
-            VStack(spacing: 3) {
-                Image(systemName: item.icon)
-                    .font(.system(size: 16, weight: .medium))
-                    .frame(height: 19)
-                if item.id != "back" && toolbarLabels && !typeSize.isAccessibilitySize {
-                    Text(verbatim: item.label)
-                        .font(.caption.weight(.medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                }
+enum AppBarItem: String, CaseIterable, Identifiable {
+    case home, map, settings, routes, more
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .map: "Map"
+        case .settings: "Settings"
+        case .routes: "Routes"
+        case .more: "More"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .home: "house.fill"
+        case .map: "location.fill"
+        case .settings: "switch.2"
+        case .routes: "film.stack"
+        case .more: "ellipsis"
+        }
+    }
+    static func visible(navigation: Bool) -> [AppBarItem] { allCases.filter { $0 != .map || navigation } }
+    static func current(page: CompanionTab, galaxy: [GalaxyBarItem]) -> AppBarItem {
+        switch page {
+        case .car: return .home
+        case .navigation: return .map
+        case .galaxy:
+            switch galaxy.first(where: { $0.selected })?.id {
+            case "home": return .home
+            case "toggles": return .settings
+            case "routes": return .routes
+            default: return .more
             }
-            .padding(.vertical, 9)
-            .frame(minWidth: 44, maxWidth: item.id != "back" ? .infinity : 44, minHeight: 48)
-            .foregroundStyle(item.id != "back" ? Color.primary : Color.secondary)
-            .overlay(alignment: .bottom) {
-                if item.selected {
-                    Capsule()
-                        .fill(Color.primary)
-                        .frame(width: 20, height: 2)
-                        .padding(.bottom, 3)
-                        .accessibilityHidden(true)
-                }
-            }
-            .contentShape(Rectangle())
-        }.buttonStyle(CompanionPressStyle()).disabled(item.disabled).accessibilityLabel(Text(verbatim: item.label))
-            .accessibilityIdentifier("galaxy-pill-" + item.id)
-            .accessibilityValue(item.selected ? Text("Selected") : Text(""))
-            .accessibilityAddTraits(item.selected ? .isSelected : [])
+        default: return .more
+        }
     }
 }
 
-private struct AppTabsButton: View {
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "square.grid.2x2").frame(width: 44, height: 44)
-        }.accessibilityLabel("Show app tabs").accessibilityIdentifier("galaxy-app-tabs")
-    }
-}
-
-struct GalaxyPillMenu: UIViewRepresentable {
-    let page: GalaxyPageDiagnostics
-    let model: AppModel
-    let select: (CompanionTab) -> Void
-    @Environment(\.locale) private var locale
-
-    let showAppTabs: (() -> Void)?
-    @AppStorage(GalaxyToolbar.orderKey) private var toolbarOrder = ""
-    let compact: Bool
-
-    init(page: GalaxyPageDiagnostics, model: AppModel, compact: Bool = false, showAppTabs: (() -> Void)? = nil, select: @escaping (CompanionTab) -> Void) {
-        self.page = page
-        self.model = model
-        self.showAppTabs = showAppTabs
-        self.compact = compact
-        self.select = select
-    }
-
-    final class Coordinator {
-        var menu: GalaxyPillMenu
-        init(_ menu: GalaxyPillMenu) { self.menu = menu }
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    func makeUIView(context: Context) -> UIButton {
-        let button = UIButton(type: .system)
-        let symbol = compact ? "ellipsis" : "ellipsis.circle"
-        let configuration = compact ? UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold) : UIImage.SymbolConfiguration(textStyle: .title3)
-        button.setImage(UIImage(systemName: symbol, withConfiguration: configuration), for: .normal)
-        if compact { button.tintColor = .secondaryLabel }
-        button.showsMenuAsPrimaryAction = true
-        button.accessibilityIdentifier = "galaxy-pill-options"
-        // Resolve the rows once per opening so live telemetry cannot rebuild a
-        // presented menu while the user scrolls it.
-        let coordinator = context.coordinator
-        button.menu = UIMenu(children: [UIDeferredMenuElement.uncached { completion in
-            completion(coordinator.menu.sections())
-        }])
-        return button
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIButton, context: Context) -> CGSize? {
-        CGSize(width: 44, height: 44)
-    }
-
-    func updateUIView(_ button: UIButton, context: Context) {
-        context.coordinator.menu = self
-        button.accessibilityLabel = String(localized: "Galaxy and app options", locale: locale)
-    }
-
-    private func sections() -> [UIMenuElement] {
-        var appActions: [UIAction] = []
-        if let showAppTabs {
-            appActions.append(UIAction(title: String(localized: "Show app tabs", locale: locale), image: UIImage(systemName: "square.grid.2x2")) { _ in showAppTabs() })
-        }
-        appActions.append(UIAction(title: String(localized: "Car", locale: locale), image: UIImage(systemName: CompanionTab.car.icon)) { _ in select(.car) })
-        if model.navigationEnabled {
-            appActions.append(UIAction(title: String(localized: "Navigation", locale: locale), image: UIImage(systemName: CompanionTab.navigation.icon)) { _ in
-                if model.navigationEnabled { select(.navigation) }
-            })
-        }
-        appActions.append(UIAction(title: String(localized: "App", locale: locale), image: UIImage(systemName: CompanionTab.connections.icon)) { _ in select(.connections) })
-
-        var galaxyActions: [UIAction] = []
-        if !page.deviceStatus.isEmpty {
-            galaxyActions.append(UIAction(title: page.deviceStatus, attributes: .disabled) { _ in })
-        }
-        let visible = GalaxyToolbar.visible(toolbarOrder, items: page.barItems)
-        for item in page.barItems where !compact || (item.id != "back" && !visible.contains(item)) {
-            galaxyActions.append(UIAction(title: item.label, image: UIImage(systemName: item.icon), attributes: item.disabled ? .disabled : []) { _ in
-                if let current = page.barItems.first(where: { $0.id == item.id }) { page.activate(current) }
-            })
-        }
-        return [
-            UIMenu(title: String(localized: "StarPilot BT", locale: locale), options: .displayInline, children: appActions),
-            UIMenu(title: String(localized: "Galaxy", locale: locale), options: .displayInline, children: galaxyActions)
-        ]
-    }
-}
-
-struct CompanionNavigationBar: View {
+struct AppBottomBar: View {
     @Namespace private var selection
-    let tab: CompanionTab
-    let developerMode: Bool
-    @ObservedObject var navigation: NavigationModel
-    @Binding var expanded: Bool
-    var compactIconOnly = false
-    var statusModel: AppModel? = nil
-    var keepsExpanded = false
-    let select: (CompanionTab) -> Void
+    let items: [AppBarItem]
+    let current: AppBarItem
+    let select: (AppBarItem) -> Void
     @Environment(\.reduceGalacticalMotion) private var reduceMotion
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    private var tabs: [CompanionTab] { CompanionTab.main(navigation: statusModel?.navigationEnabled != false) }
-    private func labelled(_ item: CompanionTab) -> Bool { tabs.count < 4 || tab == item || (tab == .logs && item == .connections) }
-    private var idleKey: String { "\(tab.rawValue)-\(expanded)-\(navigation.navigating)-\(voiceOver)" }
-    var body: some View {
-        GeometryReader { geometry in
-            // Keep both content trees alive at their natural sizes. Only the glass
-            // envelope and transforms animate; labels never squeeze and reflow.
-            ZStack(alignment: .leading) {
-                HStack(spacing: 5) {
-                    ForEach(tabs) { item in
-                        Button { select(item) } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: item.icon).font(.system(size: 15, weight: .semibold))
-                                if labelled(item) {
-                                    Text(LocalizedStringKey(item.title)).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
-                                        .fixedSize(horizontal: tabs.count > 3, vertical: false)
-                                }
-                            }.padding(.horizontal, labelled(item) && tabs.count > 3 ? 14 : 0)
-                                .frame(maxWidth: labelled(item) && tabs.count > 3 ? nil : .infinity).frame(height: 44).contentShape(Rectangle())
-                                .foregroundStyle((tab == item || (tab == .logs && item == .connections)) ? Color.white : Color.primary.opacity(0.7))
-                                .background {
-                                    if tab == item || (tab == .logs && item == .connections) {
-                                        TabSelectionCapsule()
-                                            .matchedGeometryEffect(id: "activeTab", in: selection)
-                                    }
-                                }
-                        }.buttonStyle(CompanionPressStyle()).accessibilityIdentifier("main-tab-" + item.rawValue).accessibilityLabel(Text(LocalizedStringKey(item.title)))
-                            .accessibilityAddTraits((tab == item || (tab == .logs && item == .connections)) ? .isSelected : [])
-                    }
+    @Environment(\.verticalSizeClass) private var verticalSize
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var showsLabels: Bool { verticalSize != .compact && !typeSize.isAccessibilitySize }
 
-                }.animation(reduceMotion ? nil : CompanionMotion.selection, value: tab)
-                    .padding(3)
-                    .padding(.trailing, statusModel == nil ? 0 : 32)
-                    .frame(width: geometry.size.width)
-                    .offset(x: expanded || reduceMotion ? 0 : -8)
-                    .opacity(expanded ? 1 : 0)
-                    .allowsHitTesting(expanded).accessibilityHidden(!expanded)
-                Button { setExpanded(true) } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: tab.icon).foregroundStyle(StarPilotTheme.accent)
-                        if !compactIconOnly { Text(LocalizedStringKey(tab.title)).font(.system(size: 13, weight: .semibold)) }
-                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-                    }.frame(width: compactWidth, height: 46)
-                }.buttonStyle(.plain).accessibilityLabel("Show app tabs").accessibilityIdentifier("expand-app-tabs")
-                    .opacity(expanded ? 0 : 1)
-                    .scaleEffect(expanded ? 0.8 : 1, anchor: .leading)
-                    .allowsHitTesting(!expanded).accessibilityHidden(expanded)
-            }
-            .frame(width: expanded ? geometry.size.width : compactWidth, height: 46, alignment: .leading)
-            .clipped()
-            .modifier(FloatingGalaxyGlass())
-            .frame(width: geometry.size.width, alignment: .leading)
-            .overlay(alignment: .trailing) {
-                if let statusModel {
-                    CompactConnectionStatus(model: statusModel, compact: expanded) { select(.connections) }
-                        .padding(.trailing, expanded ? 5 : 0)
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(items) { item in
+                Button { select(item) } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: item.icon).font(.system(size: 17, weight: .semibold)).frame(height: 20)
+                        if showsLabels {
+                            Text(LocalizedStringKey(item.title)).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                        }
+                    }
+                    .foregroundStyle(item == current ? Color.white : Color.primary.opacity(0.75))
+                    .frame(maxWidth: .infinity, minHeight: showsLabels ? 50 : 44)
+                    .background {
+                        if item == current { TabSelectionCapsule().matchedGeometryEffect(id: "activeTab", in: selection) }
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(CompanionPressStyle())
+                .accessibilityLabel(Text(LocalizedStringKey(item.title)))
+                .accessibilityIdentifier("main-tab-" + item.rawValue)
+                .accessibilityAddTraits(item == current ? .isSelected : [])
             }
-            .frame(width: geometry.size.width, alignment: .leading)
         }
-        .frame(height: 46)
-        .onChange(of: tab) { _, newTab in if newTab == .connections { setExpanded(true) } }
-        .task(id: idleKey) {
-            guard expanded, !keepsExpanded, !voiceOver, tab == .galaxy || tab == .navigation else { return }
-            do { try await Task.sleep(for: .seconds(5)) } catch { return }
-            setExpanded(false)
+        .animation(reduceMotion ? nil : CompanionMotion.selection, value: current)
+        .padding(4)
+        .modifier(FloatingGalaxyGlass())
+        .frame(maxWidth: 560)
+        .padding(.horizontal, 14).padding(.vertical, 4)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct GalaxySectionMenu: View {
+    @ObservedObject var page: GalaxyPageDiagnostics
+
+    var body: some View {
+        if let current = page.sections.first(where: { $0.selected }) {
+            Menu {
+                ForEach(page.sections) { section in
+                    Button { page.activate(section) } label: {
+                        if section.selected { Label { Text(verbatim: section.label) } icon: { Image(systemName: "checkmark") } }
+                        else { Text(verbatim: section.label) }
+                    }.disabled(section.disabled)
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(verbatim: current.label).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                }
+                .foregroundStyle(Color.primary).padding(.horizontal, 14).frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Settings section").accessibilityValue(Text(verbatim: current.label))
+            .accessibilityIdentifier("galaxy-sections")
         }
     }
-    private var compactWidth: CGFloat { compactIconOnly ? 56 : 168 }
-    private func setExpanded(_ value: Bool) {
-        withAnimation(reduceMotion ? nil : CompanionMotion.selection) { expanded = value }
+}
+
+struct GalaxyBackButton: View {
+    @ObservedObject var page: GalaxyPageDiagnostics
+
+    var body: some View {
+        if let back = page.barItems.first(where: { $0.id == "back" }) {
+            Button { page.activate(back) } label: {
+                Image(systemName: "chevron.backward").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .disabled(back.disabled).accessibilityLabel("Back").accessibilityIdentifier("galaxy-back")
+        }
+    }
+}
+
+struct GalaxyPageHeader: View {
+    @ObservedObject var page: GalaxyPageDiagnostics
+    @ObservedObject var model: AppModel
+    let openConnection: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            GalaxyBackButton(page: page).buttonStyle(CompanionPressStyle()).modifier(FloatingGalaxyGlass())
+            if page.sections.contains(where: { $0.selected }) { GalaxySectionMenu(page: page).modifier(FloatingGalaxyGlass()) }
+            Spacer(minLength: 0)
+            CompactConnectionStatus(model: model, compact: true, openSettings: openConnection)
+        }.padding(.horizontal, 14).frame(height: 46)
     }
 }
 
@@ -358,22 +276,22 @@ struct FloatingGalaxyGlass: ViewModifier {
 @available(iOS 27.1, *)
 struct AdaptiveCompanionChrome<Content: View>: View {
     @ObservedObject var model: AppModel
-    let tab: CompanionTab
-    let select: (CompanionTab) -> Void
-    let showsGalaxyPill: Bool
-    let showAppTabs: () -> Void
+    let current: AppBarItem
+    let showsGalaxyHeader: Bool
+    let select: (AppBarItem) -> Void
     @ViewBuilder var content: () -> Content
     var body: some View {
         NavigationStack {
-            AdaptiveCompanionLayout(model: model, tab: tab, select: select, showsGalaxyPill: showsGalaxyPill, showAppTabs: showAppTabs, content: content)
+            AdaptiveCompanionLayout(model: model, current: current, showsGalaxyHeader: showsGalaxyHeader, select: select, content: content)
         }
     }
 }
 
 struct CompanionWebSafeArea: ViewModifier {
+    let fillsBottom: Bool
     @Environment(\.companionVerticalBar) private var verticalBar
     func body(content: Content) -> some View {
-        content.ignoresSafeArea(.container, edges: verticalBar ? [.top, .bottom] : .bottom)
+        content.ignoresSafeArea(.container, edges: verticalBar ? [.top, .bottom] : fillsBottom ? .bottom : [])
     }
 }
 
@@ -390,81 +308,30 @@ private extension EnvironmentValues {
 @available(iOS 27.1, *)
 private struct AdaptiveCompanionLayout<Content: View>: View {
     @ObservedObject private var galaxyPage = AppModel.shared.galaxyPage
-    @AppStorage(AppPreference.toolbarLabels) private var toolbarLabels = true
     @Environment(\.toolbarVerticalEdge) private var verticalEdge
     @ObservedObject var model: AppModel
-    let tab: CompanionTab
-    let select: (CompanionTab) -> Void
-    let showsGalaxyPill: Bool
-    let showAppTabs: () -> Void
+    let current: AppBarItem
+    let showsGalaxyHeader: Bool
+    let select: (AppBarItem) -> Void
     @ViewBuilder var content: () -> Content
-    private var tabs: [CompanionTab] {
-        CompanionTab.main(navigation: model.navigationEnabled)
-    }
-    @AppStorage(GalaxyToolbar.orderKey) private var toolbarOrder = ""
-    private var railItems: [GalaxyBarItem] {
-        let visible = GalaxyToolbar.visible(toolbarOrder, items: galaxyPage.barItems)
-        let search = galaxyPage.barItems.filter { $0.id == "search" && !visible.contains($0) }
-        return galaxyPage.barItems.filter { $0.id == "back" } + visible + search
-    }
     var body: some View {
         content()
             .environment(\.companionVerticalBar, verticalEdge != nil)
             .toolbar {
-                if showsGalaxyPill {
-                    ToolbarItemGroup(placement: .topBarLeading) {
-                        AppTabsButton(action: showAppTabs)
-                        ForEach(railItems) { item in
-                            Button { galaxyPage.activate(item) } label: {
-                                let label = Label { Text(verbatim: item.label) } icon: { Image(systemName: item.icon) }
-                                if toolbarLabels && item.primary && verticalEdge == nil {
-                                    label.labelStyle(.titleAndIcon)
-                                } else {
-                                    label.labelStyle(.iconOnly)
-                                }
-                            }
-                            .tint(item.selected ? Color.purple : Color.primary)
-                            .disabled(item.disabled)
-                            .accessibilityIdentifier("galaxy-pill-" + item.id)
-                            .accessibilityValue(item.selected ? Text("Selected") : Text(""))
-                            .accessibilityAddTraits(item.selected ? .isSelected : [])
+                ToolbarItemGroup(placement: .topBarLeading) {
+                    ForEach(AppBarItem.visible(navigation: model.navigationEnabled)) { item in
+                        Button { select(item) } label: {
+                            Label(LocalizedStringKey(item.title), systemImage: item.icon)
                         }
-                        Menu {
-                            Section("StarPilot BT") {
-                                Button("Show app tabs", systemImage: "square.grid.2x2", action: showAppTabs)
-                                Button("Car", systemImage: CompanionTab.car.icon) { select(.car) }
-                                if model.navigationEnabled {
-                                    Button("Navigation", systemImage: CompanionTab.navigation.icon) { select(.navigation) }
-                                }
-                                Button("App", systemImage: CompanionTab.connections.icon) { select(.connections) }
-                            }
-                            Section("Galaxy") {
-                                ForEach(galaxyPage.barItems.filter { $0.id != "back" && !railItems.contains($0) }) { item in
-                                    Button { galaxyPage.activate(item) } label: {
-                                        Label { Text(verbatim: item.label) } icon: { Image(systemName: item.icon) }
-                                    }.disabled(item.disabled)
-                                }
-                            }
-                        } label: {
-                            Label("Galaxy and app options", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
-                        }.accessibilityIdentifier("galaxy-pill-options")
-                    }.axisBehavior(.verticalPreferred)
-                } else {
-                    ToolbarItemGroup(placement: .topBarLeading) {
-                        ForEach(tabs) { item in
-                            let selected = tab == item || (tab == .logs && item == .connections)
-                            Button { select(item) } label: {
-                                Label(LocalizedStringKey(item.title), systemImage: item.icon)
-                            }
-                            .tint(selected ? .purple : .primary)
-                            .accessibilityLabel(Text(LocalizedStringKey(item.title)))
-                            .accessibilityIdentifier("main-tab-" + item.rawValue)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                        }
-                    }.axisBehavior(.verticalPreferred)
-                }
+                        .tint(item == current ? .purple : .primary)
+                        .accessibilityLabel(Text(LocalizedStringKey(item.title)))
+                        .accessibilityIdentifier("main-tab-" + item.rawValue)
+                        .accessibilityAddTraits(item == current ? .isSelected : [])
+                    }
+                    if showsGalaxyHeader { GalaxyBackButton(page: galaxyPage) }
+                }.axisBehavior(.verticalPreferred)
                 ToolbarItem(placement: .topBarTrailing) {
-                    AdaptiveConnectionStatus(model: model, openSettings: { select(.connections) })
+                    AdaptiveConnectionStatus(model: model, openSettings: { select(.more) })
                 }.axisBehavior(.verticalPreferred)
             }
             .toolbarBackground(.hidden, for: .navigationBar)

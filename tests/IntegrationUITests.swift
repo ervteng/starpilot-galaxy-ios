@@ -53,40 +53,35 @@ final class IntegrationUITests: XCTestCase {
         for orientation: UIDeviceOrientation in [.landscapeLeft, .portrait] {
             XCUIDevice.shared.orientation = orientation
             Thread.sleep(forTimeInterval: 0.8)
-            let controls = ["back","home","toggles","tools","routes","options"].map { app.buttons["galaxy-pill-" + $0] }
-            XCTAssertTrue(controls[0].waitForExistence(timeout: 30), app.debugDescription)
+            let controls = ["home","map","settings","routes","more"].map { app.buttons["main-tab-" + $0] }
+            XCTAssertTrue(app.buttons["galaxy-back"].waitForExistence(timeout: 30), app.debugDescription)
             for (index, control) in controls.enumerated() {
                 XCTAssertTrue(control.isHittable, control.debugDescription)
                 XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(control.frame), control.debugDescription)
                 for earlier in controls.prefix(index) {
                     XCTAssertFalse(earlier.frame.insetBy(dx: 3, dy: 3).intersects(control.frame.insetBy(dx: 3, dy: 3)),
-                                   "Toolbar buttons overlap: \(earlier.identifier) and \(control.identifier)")
+                                   "Bar buttons overlap: \(earlier.identifier) and \(control.identifier)")
                 }
             }
             controls[3].tap()
-            XCTAssertTrue(app.webViews.staticTexts["Tools selected"].waitForExistence(timeout: 8))
-            controls[1].tap()
-            XCTAssertTrue(app.webViews.staticTexts["Home selected"].waitForExistence(timeout: 8))
-            capture(orientation == .portrait ? "Galaxy pill portrait" : "Galaxy pill landscape")
-            if app.buttons["galaxy-app-tabs"].exists {
-                app.buttons["galaxy-app-tabs"].tap()
-            } else {
-                app.buttons["galaxy-pill-options"].tap()
-                app.buttons["Show app tabs"].tap()
-            }
-            XCTAssertTrue(app.buttons["main-tab-Settings"].waitForExistence(timeout: 5))
-            app.buttons["main-tab-Galaxy"].tap()
-            XCTAssertTrue(app.buttons["galaxy-pill-options"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.webViews.staticTexts["Routes selected"].waitForExistence(timeout: 8))
+            XCTAssertTrue(controls[3].isSelected)
+            controls[2].tap()
+            XCTAssertTrue(app.webViews.staticTexts["Toggles selected"].waitForExistence(timeout: 8))
+            XCTAssertFalse(app.webViews.buttons["Menu"].exists)
+            capture(orientation == .portrait ? "One bar portrait" : "One bar landscape")
         }
-        app.buttons["galaxy-pill-options"].tap()
-        app.buttons["App"].firstMatch.tap()
+        app.buttons["main-tab-more"].tap()
         XCTAssertTrue(app.staticTexts["Your comma"].waitForExistence(timeout: 8))
+        app.buttons["more-tools"].tap()
+        XCTAssertTrue(app.webViews.staticTexts["Tools selected"].waitForExistence(timeout: 8))
+        app.buttons["main-tab-home"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["car-page"].waitForExistence(timeout: 8))
     }
-    private func launchGalaxyFixture(_ app: XCUIApplication, motionEnabled: Bool = true, expanded: Bool = true, newMenu: Bool = false) {
+    private func launchGalaxyFixture(_ app: XCUIApplication, motionEnabled: Bool = true, newMenu: Bool = false) {
         let middle = newMenu ? "Controls</button><button><i class=\"bi-signpost-split\"></i>Navigation</button><button><i class=\"bi-arrow-repeat\"></i>Updates</button>"
             : "Toggles</button><button><i class=\"bi-tools\"></i>Tools</button>"
-        app.launchArguments = ["--preview-galaxy", "-galaxy.galacticalAnimations", motionEnabled ? "YES" : "NO",
-                               "-galaxy.app.expandedGalaxyView", expanded ? "YES" : "NO"]
+        app.launchArguments = ["--preview-galaxy", "-galaxy.galacticalAnimations", motionEnabled ? "YES" : "NO", "-galaxy.app.navigationEnabled", "YES"]
         app.launchEnvironment["GALAXY_UI_FIXTURE"] = """
         <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
         <style>body{font:18px system-ui;margin:0}header,nav{height:55px}main{padding:12px}h1{margin-top:0}</style>
@@ -108,12 +103,19 @@ final class IntegrationUITests: XCTestCase {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
         launchGalaxyFixture(app, newMenu: true)
-        for (id, label) in [("toggles", "Controls"), ("navigation", "Navigation"), ("updates", "Updates"), ("routes", "Routes"), ("home", "Home")] {
-            let button = app.buttons["galaxy-pill-" + id]
+        for (id, label) in [("settings", "Controls"), ("routes", "Routes")] {
+            let button = app.buttons["main-tab-" + id]
             XCTAssertTrue(button.waitForExistence(timeout: 30), app.debugDescription)
-            XCTAssertTrue(button.isHittable, button.debugDescription)
             button.tap()
             XCTAssertTrue(app.webViews.staticTexts[label + " selected"].waitForExistence(timeout: 8))
+        }
+        for (id, label) in [("navigation", "Navigation"), ("updates", "Updates")] {
+            app.buttons["main-tab-more"].tap()
+            let row = app.buttons["more-" + id]
+            XCTAssertTrue(row.waitForExistence(timeout: 8))
+            row.tap()
+            XCTAssertTrue(app.webViews.staticTexts[label + " selected"].waitForExistence(timeout: 8))
+            XCTAssertTrue(app.buttons["main-tab-more"].isSelected)
         }
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Five tab Galaxy menu"
@@ -121,49 +123,22 @@ final class IntegrationUITests: XCTestCase {
         add(shot)
     }
 
-    func testClassicGalaxyLayout() {
-        let app = XCUIApplication()
-        launchGalaxyFixture(app, expanded: false)
-        defer { XCUIDevice.shared.orientation = .portrait }
-        for orientation: UIDeviceOrientation in [.portrait, .landscapeLeft] {
-            XCUIDevice.shared.orientation = orientation
-            let tools = app.webViews.buttons["Tools"]
-            XCTAssertTrue(tools.waitForExistence(timeout: 20))
-            XCTAssertTrue(tools.isHittable)
-            XCTAssertTrue(app.webViews.buttons["Menu"].isHittable)
-            XCTAssertFalse(app.buttons["galaxy-pill-options"].exists)
-            tools.tap()
-            XCTAssertTrue(app.webViews.staticTexts["Tools selected"].waitForExistence(timeout: 5))
-            let shot = XCTAttachment(screenshot: app.screenshot())
-            shot.name = orientation == .portrait ? "Classic Galaxy portrait" : "Classic Galaxy landscape"
-            shot.lifetime = .keepAlways
-            add(shot)
-        }
-    }
-
-    func testGalaxyPillMotion() {
+    func testBottomBarMotion() {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
         launchGalaxyFixture(app)
-        let tools = app.buttons["galaxy-pill-tools"]
-        let home = app.buttons["galaxy-pill-home"]
-        XCTAssertTrue(tools.waitForExistence(timeout: 30))
+        let settings = app.buttons["main-tab-settings"]
+        let routes = app.buttons["main-tab-routes"]
+        XCTAssertTrue(app.buttons["galaxy-back"].waitForExistence(timeout: 30))
         if #available(iOS 26.0, *) {
             let options = XCTMeasureOptions()
             options.iterationCount = 3
             measure(metrics: [XCTHitchMetric(application: app)], options: options) {
-                tools.tap()
-                home.tap()
+                settings.tap()
+                routes.tap()
             }
         }
-        XCTAssertTrue(app.webViews.staticTexts["Home selected"].waitForExistence(timeout: 8))
-        app.terminate()
-        launchGalaxyFixture(app, motionEnabled: false)
-        XCTAssertTrue(tools.waitForExistence(timeout: 30))
-        tools.tap()
-        XCTAssertTrue(app.webViews.staticTexts["Tools selected"].waitForExistence(timeout: 8))
-        let selection = NSPredicate(format: "selected == true OR value == %@", "Selected")
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: selection, object: tools)], timeout: 5), .completed)
+        XCTAssertTrue(app.webViews.staticTexts["Routes selected"].waitForExistence(timeout: 8))
     }
 
     private func openSettingsSection(_ title: String, containing control: XCUIElement, in app: XCUIApplication) {
@@ -253,7 +228,7 @@ final class IntegrationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Saved places & recents"].isHittable)
         handle.tap()
         XCTAssertTrue(app.buttons["home-shortcut"].isHittable)
-        if !isDuo { XCTAssertTrue(app.buttons["expand-app-tabs"].isHittable) }
+        XCTAssertTrue(app.buttons["main-tab-map"].isHittable)
         capture("\(device) destination planner")
         app.buttons["Navigation options"].tap()
         app.buttons["Navigation settings"].tap()
@@ -295,7 +270,7 @@ final class IntegrationUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["End route"].waitForExistence(timeout: 12))
         XCTAssertTrue(app.buttons["Navigation options"].isHittable)
-        if !isDuo { XCTAssertTrue(app.buttons["expand-app-tabs"].isHittable) }
+        XCTAssertTrue(app.buttons["main-tab-map"].isHittable)
         let mapViewButton = app.buttons["navigation-map-view"]
         XCTAssertEqual(mapViewButton.label, "Show full route")
         mapViewButton.tap()
@@ -334,7 +309,7 @@ final class IntegrationUITests: XCTestCase {
     func testActiveRoutePreview() {
         let app = XCUIApplication(); app.launchArguments = ["--preview-route"]; app.launch()
         XCTAssertTrue(app.staticTexts["Turn right onto Bremner Boulevard"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.buttons["expand-app-tabs"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["main-tab-map"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Sample active route"; shot.lifetime = .keepAlways; add(shot)
     }
@@ -343,8 +318,7 @@ final class IntegrationUITests: XCTestCase {
         app.launchArguments = ["--ui-testing", "-galaxy.app.developerMode", "YES", "-galaxy.app.navigationEnabled", "YES",
                                "-navigation.offerPhoneTrip", "YES", "-navigation.defaultComma", "NO"]
         app.launch()
-        if app.buttons["expand-app-tabs"].isHittable { app.buttons["expand-app-tabs"].tap() }
-        let tab = app.buttons["main-tab-Navigation"]
+        let tab = app.buttons["main-tab-map"]
         XCTAssertTrue(tab.waitForExistence(timeout: 10))
         tab.tap()
         let appleDisplay = app.buttons["Use Apple Maps for the map display"]
@@ -397,10 +371,8 @@ final class IntegrationUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-galaxy.app.developerMode", "YES", "-galaxy.app.navigationEnabled", "YES"]
         app.launch()
-        XCTAssertTrue(app.buttons["main-tab-Navigation"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["Your comma"].exists)
-        if app.buttons["expand-app-tabs"].isHittable { app.buttons["expand-app-tabs"].tap() }
-        app.buttons["main-tab-Navigation"].tap()
+        XCTAssertTrue(app.buttons["main-tab-map"].waitForExistence(timeout: 15))
+        app.buttons["main-tab-map"].tap()
         XCTAssertTrue(app.buttons["bluetooth-connection-status"].waitForExistence(timeout: 10))
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: app.buttons["bluetooth-connection-status"])], timeout: 10) == .completed)
         Thread.sleep(forTimeInterval: 0.7) // Capture the settled compact header, not its transition.
@@ -414,11 +386,9 @@ final class IntegrationUITests: XCTestCase {
         app.buttons["bluetooth-connection-status"].tap()
         XCTAssertTrue(app.staticTexts["Your comma"].waitForExistence(timeout: 5))
         openSettingsSection("Phone & alerts", containing: app.staticTexts["Share phone location"], in: app)
-        if app.buttons["expand-app-tabs"].isHittable { app.buttons["expand-app-tabs"].tap() }
-        app.buttons["main-tab-Navigation"].tap()
+        app.buttons["main-tab-map"].tap()
         XCTAssertTrue(app.buttons["bluetooth-connection-status"].exists)
-        if app.buttons["expand-app-tabs"].isHittable { app.buttons["expand-app-tabs"].tap() }
-        app.buttons["main-tab-Settings"].tap()
+        app.buttons["main-tab-more"].tap()
         XCTAssertTrue(app.staticTexts["Your comma"].exists)
         let settings = XCTAttachment(screenshot: app.screenshot()); settings.name = "Shared settings"; settings.lifetime = .keepAlways; add(settings)
     }

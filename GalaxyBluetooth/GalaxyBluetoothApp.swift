@@ -21,9 +21,16 @@ enum CompanionTab: String, CaseIterable, Identifiable {
     case car = "Car", galaxy = "Galaxy", navigation = "Navigation", live = "Live View", diagnostics = "Diagnostics", logs = "Logs & support", connections = "Settings"
     var id: String { rawValue }
     /// Shown in place of the raw value, which saved startup pages depend on.
-    var title: String { self == .connections ? "App" : rawValue }
+    var title: String {
+        switch self {
+        case .car: "Home"
+        case .navigation: "Map"
+        case .connections: "More"
+        default: rawValue
+        }
+    }
     var isDeveloperPage: Bool { self == .live || self == .diagnostics }
-    static func main(navigation: Bool) -> [CompanionTab] { navigation ? [.car, .galaxy, .navigation, .connections] : [.car, .galaxy, .connections] }
+    static func main(navigation: Bool) -> [CompanionTab] { navigation ? [.car, .navigation, .galaxy, .connections] : [.car, .galaxy, .connections] }
     var icon: String {
         switch self {
         case .car: "car.fill"
@@ -1119,8 +1126,6 @@ final class AppModel: ObservableObject {
 enum AppPreference {
     static let startupPage = "galaxy.app.startupPage"
     static let openGalaxy = "galaxy.app.openAfterConnection"
-    static let expandedGalaxyView = "galaxy.app.expandedGalaxyView"
-    static let toolbarLabels = "galaxy.app.toolbarLabels"
     static let rememberDestinations = "galaxy.app.rememberDestinations"
     static let liveScreenAwake = "galaxy.app.liveScreenAwake"
 }

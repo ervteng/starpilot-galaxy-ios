@@ -18,15 +18,13 @@ struct ConnectionSettingsView: View {
     private var sentryPreviewCamera = ShareGroup.SentryPreviewCamera.wide
     @ObservedObject private var tunnel: TunnelTransport
     @ObservedObject var notifications: NotificationSharing
-    let returningFromGalaxy: Bool
+    @ObservedObject private var galaxyPage: GalaxyPageDiagnostics
     let select: (CompanionTab) -> Void
     let submitReport: () -> Void
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage(AppPreference.openGalaxy) private var autoOpenGalaxy = true
-    @AppStorage(AppPreference.expandedGalaxyView) private var expandedGalaxyView = true
-    @AppStorage(AppPreference.toolbarLabels) private var toolbarLabels = true
     @AppStorage(AppPreference.liveScreenAwake) private var keepLiveAwake = true
     @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system
     @AppStorage("galaxy.app.language") private var language = "en"
@@ -39,8 +37,6 @@ struct ConnectionSettingsView: View {
     @State private var showStartupPages = false
     @State private var startupPages = StartupPage.cached
     @State private var startupSearch = ""
-    @State private var showToolbarOrder = false
-    @AppStorage(GalaxyToolbar.orderKey) private var toolbarOrder = ""
     @State private var showOrder = false
     @State private var showTunnel = false
     @State private var advanced = false
@@ -104,8 +100,8 @@ struct ConnectionSettingsView: View {
         return "Not connected"
     }
 
-    init(model: AppModel, returningFromGalaxy: Bool, select: @escaping (CompanionTab) -> Void, submitReport: @escaping () -> Void) {
-        self.model = model; self.returningFromGalaxy = returningFromGalaxy; self.select = select
+    init(model: AppModel, select: @escaping (CompanionTab) -> Void, submitReport: @escaping () -> Void) {
+        self.model = model; galaxyPage = model.galaxyPage; self.select = select
         self.submitReport = submitReport
         bluetooth = model.bluetooth; lan = model.lan; assets = model.assets; server = model.server
         tunnel = model.tunnel
@@ -143,34 +139,6 @@ struct ConnectionSettingsView: View {
             .onChange(of: pairing) { _, value in if value { model.autoOpenGalaxyPending = false } }
             .sheet(isPresented: $model.showHomeLink) { HomeLinkSheet() }
             .sheet(isPresented: $showStartupPages) { startupPicker }
-            .sheet(isPresented: $showToolbarOrder) {
-                let shortcuts = GalaxyToolbar.order(toolbarOrder)
-                let bar = model.galaxyPage.barItems
-                let shown = bar.isEmpty ? Array(shortcuts.prefix(4)) : GalaxyToolbar.visible(toolbarOrder, items: bar).map(\.id)
-                NavigationStack {
-                    List {
-                        Section {
-                            ForEach(shortcuts, id: \.self) { id in
-                                HStack {
-                                    Label(LocalizedStringKey(id == "toggles" && bar.contains { $0.id == "updates" } ? "Controls" : GalaxyToolbar.labels[id] ?? id),
-                                          systemImage: GalaxyBarItem.icon(for: id))
-                                    Spacer()
-                                    if let slot = shown.firstIndex(of: id) {
-                                        Text("\(slot + 1)").foregroundStyle(.secondary)
-                                    }
-                                }
-                            }.onMove { source, destination in
-                                var items = GalaxyToolbar.order(toolbarOrder)
-                                items.move(fromOffsets: source, toOffset: destination)
-                                toolbarOrder = items.joined(separator: ",")
-                            }
-                        } footer: { Text("Drag to reorder. The first available shortcuts appear in the Galaxy toolbar. The others are in the options menu.") }
-                        Button("Reset order") { toolbarOrder = "" }
-                    }.environment(\.editMode, .constant(.active))
-                        .navigationTitle("Galaxy toolbar").navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showToolbarOrder = false } } }
-                }.presentationDetents([.medium, .large])
-            }
             .sheet(isPresented: $showOrder) {
                 NavigationStack {
                     List {
@@ -249,11 +217,7 @@ struct ConnectionSettingsView: View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
-                    if returningFromGalaxy && model.opened {
-                        Button { select(.galaxy) } label: { Label("Back to Galaxy", systemImage: "chevron.backward") }
-                            .font(.subheadline).frame(minHeight: 44)
-                    }
-                    Text(returningFromGalaxy ? "App" : "StarPilot BT")
+                    Text(model.hasSavedComma ? "More" : "StarPilot BT")
                         .font(.custom("Sora-Regular", size: 32, relativeTo: .largeTitle).weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                 }
@@ -263,13 +227,13 @@ struct ConnectionSettingsView: View {
                         .scaleEffect(x: 0.62, y: 0.62).frame(width: 164, height: 64)
                 }
             }
+            if model.opened { AnyView(morePages) }
             let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 22)) : AnyLayout(VStackLayout(spacing: 20))
             // Bound SwiftUI type depth on the launch screen. The device runtime can
             // exhaust the main thread stack when resolving all panels as one type.
             layout {
                 VStack(alignment: .leading, spacing: 12) {
                     AnyView(connectionPanel()).id("bluetooth-setup")
-                    AnyView(carSettingsRow)
                     if !model.legacyMessage.isEmpty { message(model.legacyMessage) }
                     if !server.error.isEmpty { message(server.error) }
                 }.frame(maxWidth: .infinity)
@@ -298,22 +262,39 @@ struct ConnectionSettingsView: View {
         .frame(maxWidth: wide ? 1100 : 560).frame(maxWidth: .infinity)
     }
 
-    private var carSettingsRow: some View {
-        Button {
-            select(.galaxy)
-            model.galaxyPage.show("/settings")
-        } label: {
+    private var morePages: some View {
+        let pages = galaxyPage.barItems.filter { ["updates", "store", "tools", "navigation", "signout"].contains($0.id) || $0.id.hasPrefix("tab-") }
+        return VStack(spacing: 0) {
+            if let search = galaxyPage.barItems.first(where: { $0.id == "search" }) {
+                pageRow("magnifyingglass", Text("Search settings and pages"), id: "more-search", disabled: search.disabled) { openGalaxy(search) }
+                separator
+            }
+            ForEach(pages) { item in
+                pageRow(item.icon, item.id == "navigation" ? Text("Navigation setup") : Text(verbatim: item.label), id: "more-" + item.id, disabled: item.disabled) { openGalaxy(item) }
+                separator
+            }
+            pageRow("camera", Text("Cameras"), id: "more-cameras") {
+                select(.galaxy)
+                galaxyPage.show("/cameras/live")
+            }
+        }.background(panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func openGalaxy(_ item: GalaxyBarItem) {
+        model.autoOpenGalaxyPending = false
+        select(.galaxy)
+        galaxyPage.activate(item)
+    }
+
+    private func pageRow(_ icon: String, _ title: Text, id: String, disabled: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: "switch.2").foregroundStyle(accent).frame(width: 28).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Car and driving settings").font(.subheadline.weight(.semibold))
-                    Text(model.galaxyPage.newMenu && model.opened ? "In Galaxy, under Controls" : model.opened ? "In Galaxy, under Toggles" : "In Galaxy, under Toggles. Connect first.").font(.caption).foregroundStyle(muted)
-                }
+                Image(systemName: icon).foregroundStyle(accent).frame(width: 28).accessibilityHidden(true)
+                title.font(.subheadline.weight(.semibold))
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(muted).accessibilityHidden(true)
-            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(panel, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(!model.opened).accessibilityIdentifier("app-car-settings")
+            }.padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).contentShape(Rectangle())
+        }.buttonStyle(.plain).disabled(disabled).accessibilityIdentifier(id)
     }
 
     private var footerLinks: some View {
@@ -775,19 +756,6 @@ struct ConnectionSettingsView: View {
                 separator
                 toggleRow("sparkles", title: "Galactical Animations", subtitle: "Animate button presses, tab selection, and connection changes", isOn: $galacticalAnimations)
                 separator
-                toggleRow("arrow.up.left.and.arrow.down.right", title: "Expanded Galaxy view", subtitle: "Move Galaxy controls into the app toolbar to give the page more room", isOn: $expandedGalaxyView)
-                separator
-                if expandedGalaxyView {
-                    if !DuoLayout.isEnabled {
-                        row("arrow.up.arrow.down", title: "Galaxy toolbar", subtitle: "Choose and arrange your shortcuts") {
-                            Button("Edit") { showToolbarOrder = true }
-                                .font(.caption).frame(minHeight: 44)
-                        }
-                        separator
-                    }
-                    toggleRow("textformat", title: "Galaxy toolbar labels", subtitle: "Show names below icons when the toolbar has room", isOn: $toolbarLabels)
-                    separator
-                }
                 row("rectangle.on.rectangle", title: "Galaxy screens", subtitle: pairing ? "Waiting for pairing" : checking ? "Checking version…" : assets.status == "Galaxy matches comma." ? "Up to date · just checked" : assets.status.contains("screens have changed") ? "Update available · connect over Wi-Fi or Tunnel" : assets.readyRoot != nil ? "Saved from your comma" : "Not downloaded · needs Local Wi-Fi or Tunnel") {
                     Button {
                         Task { await model.checkGalaxyUpdates(); checked = true }
