@@ -1,45 +1,45 @@
-name: One bar repeat
+name: One bar first tap
 on:
   push:
-    branches: [one-bar-repeat]
+    branches: [one-bar-first]
 permissions:
   contents: write
 jobs:
   large1:
     uses: ./.github/workflows/one-bar-look.yml
-    with: {phone: large, script: turn.sh}
+    with: {phone: large, script: hit.sh}
   large2:
     needs: large1
     if: always() && needs.large1.result != 'success' && needs.large1.result != 'skipped'
     uses: ./.github/workflows/one-bar-look.yml
-    with: {phone: large, script: turn.sh}
+    with: {phone: large, script: hit.sh}
   large3:
     needs: large2
     if: always() && needs.large2.result != 'success' && needs.large2.result != 'skipped'
     uses: ./.github/workflows/one-bar-look.yml
-    with: {phone: large, script: turn.sh}
+    with: {phone: large, script: hit.sh}
   large4:
     needs: large3
     if: always() && needs.large3.result != 'success' && needs.large3.result != 'skipped'
     uses: ./.github/workflows/one-bar-look.yml
-    with: {phone: large, script: turn.sh}
+    with: {phone: large, script: hit.sh}
   large5:
     needs: large4
     if: always() && needs.large4.result != 'success' && needs.large4.result != 'skipped'
     uses: ./.github/workflows/one-bar-look.yml
-    with: {phone: large, script: turn.sh}
+    with: {phone: large, script: hit.sh}
   large6:
     needs: large5
     if: always() && needs.large5.result != 'success' && needs.large5.result != 'skipped'
     uses: ./.github/workflows/one-bar-look.yml
-    with: {phone: large, script: turn.sh}
+    with: {phone: large, script: hit.sh}
   large7:
     needs: large6
     if: always() && needs.large6.result != 'success' && needs.large6.result != 'skipped'
     uses: ./.github/workflows/one-bar-look.yml
-    with: {phone: large, script: turn.sh}
+    with: {phone: large, script: hit.sh}
   large8:
     needs: large7
     if: always() && needs.large7.result != 'success' && needs.large7.result != 'skipped'
     uses: ./.github/workflows/one-bar-look.yml
-    with: {phone: large, script: turn.sh}
+    with: {phone: large, script: hit.sh}
