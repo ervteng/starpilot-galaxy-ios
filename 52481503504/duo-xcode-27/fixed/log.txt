@@ -1,0 +1,143 @@
+== duo fixed 71BC653B-3AEF-4D71-93F3-5160AC035B8E
+start displays [{"active": true, "backlightState": "unknown", "bounds": [[0, 0], [1398, 2034]], "chromeIdentifier": "com.apple.dt.devicekit.chrome.phone15", "currentOrientation": "rot0", "displayId": 1, "framebufferMaskIdentifier": "1C896A2B-F0D7-405C-8D0F-66E4B80AD044", "name": "LCD", "nativeOrientation": "rot0", "nativeSize": [1398, 2034], "physicalSize": [3.039130449295044, 4.421739101409912], "pointScale": 3, "primary": true, "type": {"integrated": {}}, "uniqueId": "BAA5F248-3893-4865-9D03-BD8B654D120D"}, {"active": false, "backlightState": "unknown", "bounds": [[0, 0], [2007, 2853]], "chromeIdentifier": "com.apple.dt.devicekit.chrome.phone14", "currentOrientation": "rot90", "displayId": 3, "framebufferMaskIdentifier": "BF0DC480-5EE2-4EC1-B02B-C75E94759832", "name": "LCD-1", "nativeOrientation": "rot0", "nativeSize": [2007, 2853], "physicalSize": [4.363043308258057, 6.202173709869385], "pointScale": 3, "primary": false, "type": {"integrated": {}}, "uniqueId": "86C8B34C-2D7F-4392-A2CB-2B1F5FAB823A"}]
+exit 3 xcrun simctl terminate 71BC653B-3AEF-4D71-93F3-5160AC035B8E link.galaxy.bluetooth.natehuby76 IXErrorDomain, code=3):
+Simulator device failed to terminate link.galaxy.bluetooth.natehuby76.
+found nothing to terminate
+Underlying error (domain=NSPOSIXErrorDomain, code=3):
+	The request to terminate "link.galaxy.bluetooth.natehuby76" failed. found nothing to terminate
+	found nothing to terminate
+
+0-as-booted tab Car bar home side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+display now LCD [1398, 2034]
+1-folded-home tab Car bar home side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-map tab Navigation bar map side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-settings tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-routes tab Galaxy bar routes side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-more tab Settings bar more side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+sections ['section-0=Driving', 'section-1=Visual', 'section-2=Cameras', 'section-3=Sounds', 'section-4=Models', 'section-5=Nav Settings', 'section-6=Vehicle', 'section-7=Phone', 'section-8=Connections', 'section-9=System'] items ['home=Home', 'toggles=Settings', 'navigation=Navigation', 'updates=Updates', 'store=ZeroG', 'routes=Routes', 'back=Back', 'search=Search Galaxy', 'theme=Switch to light mode']
+1-folded-settings-00-Driving tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-settings-01-Visual tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-settings-02-Cameras tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-settings-03-Sounds tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-settings-04-Models tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-settings-05-Nav_Settings tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-settings-06-Vehicle tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-settings-07-Phone tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-settings-08-Connections tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-settings-09-System tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-galaxy-dashboard tab Galaxy bar home side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-galaxy-navigation tab Galaxy bar more side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-galaxy-system tab Galaxy bar more side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-galaxy-zerog tab Galaxy bar more side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-galaxy-controls_page_pip tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-galaxy-cameras_live tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-galaxy-bluetooth_controllers tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-app-live tab Live View bar more side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-app-diagnostics tab Diagnostics bar more side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-app-logs tab Logs & support bar more side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+display now LCD-1 [2007, 2853]
+2-unfolded-live-home tab Car bar home side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-map tab Navigation bar map side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-settings tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-routes tab Galaxy bar routes side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-more tab Settings bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+sections ['section-0=Driving', 'section-1=Visual', 'section-2=Cameras', 'section-3=Sounds', 'section-4=Models', 'section-5=Nav Settings', 'section-6=Vehicle', 'section-7=Phone', 'section-8=Connections', 'section-9=System'] items ['home=Home', 'toggles=Settings', 'navigation=Navigation', 'updates=Updates', 'store=ZeroG', 'routes=Routes', 'back=Back', 'search=Search Galaxy', 'theme=Switch to light mode', 'menu=Menu']
+2-unfolded-live-settings-00-Driving tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-settings-01-Visual tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-settings-02-Cameras tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-settings-03-Sounds tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-settings-04-Models tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-settings-05-Nav_Settings tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-settings-06-Vehicle tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-settings-07-Phone tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-settings-08-Connections tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-settings-09-System tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-galaxy-dashboard tab Galaxy bar home side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-galaxy-navigation tab Galaxy bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-galaxy-system tab Galaxy bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-galaxy-zerog tab Galaxy bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-galaxy-controls_page_pip tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-galaxy-cameras_live tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-galaxy-bluetooth_controllers tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-app-live tab Live View bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-app-diagnostics tab Diagnostics bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-live-app-logs tab Logs & support bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+display now LCD [1398, 2034]
+timeout xcrun simctl io 71BC653B-3AEF-4D71-93F3-5160AC035B8E
+3-refolded-home tab Car bar home side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot False
+3-refolded-map tab Navigation bar map side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+3-refolded-settings tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+3-refolded-routes tab Galaxy bar routes side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+3-refolded-more tab Settings bar more side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+display now LCD-1 [2007, 2853]
+4-unfolded-fresh-home tab Car bar home side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+4-unfolded-fresh-map tab Navigation bar map side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+4-unfolded-fresh-settings tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+4-unfolded-fresh-routes tab Galaxy bar routes side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+4-unfolded-fresh-more tab Settings bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+display now LCD [1398, 2034]
+5-folded-after-unfolded-start-home tab Car bar home side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+5-folded-after-unfolded-start-map tab Navigation bar map side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+5-folded-after-unfolded-start-settings tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+5-folded-after-unfolded-start-routes tab Galaxy bar routes side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+5-folded-after-unfolded-start-more tab Settings bar more side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+display now LCD-1 [2007, 2853]
+6-unfolded-turned-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-map tab Navigation bar map side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-settings tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-routes tab Galaxy bar routes side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-more tab Settings bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+sections ['section-0=Driving', 'section-1=Visual', 'section-2=Cameras', 'section-3=Sounds', 'section-4=Models', 'section-5=Nav Settings', 'section-6=Vehicle', 'section-7=Phone', 'section-8=Connections', 'section-9=System'] items ['home=Home', 'toggles=Settings', 'navigation=Navigation', 'updates=Updates', 'store=ZeroG', 'routes=Routes', 'back=Back', 'search=Search Galaxy', 'theme=Switch to light mode']
+6-unfolded-turned-settings-00-Driving tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-settings-01-Visual tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-settings-02-Cameras tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-settings-03-Sounds tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-settings-04-Models tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-settings-05-Nav_Settings tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-settings-06-Vehicle tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-settings-07-Phone tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-settings-08-Connections tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-settings-09-System tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-galaxy-dashboard tab Galaxy bar home side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-galaxy-navigation tab Galaxy bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-galaxy-system tab Galaxy bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-galaxy-zerog tab Galaxy bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-galaxy-controls_page_pip tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-galaxy-cameras_live tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-galaxy-bluetooth_controllers tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-app-live tab Live View bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-app-diagnostics tab Diagnostics bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-turned-app-logs tab Logs & support bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-unfolded-back-home tab Car bar home side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+6-unfolded-back-map tab Navigation bar map side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+6-unfolded-back-settings tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+6-unfolded-back-routes tab Galaxy bar routes side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+6-unfolded-back-more tab Settings bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+6-again-0-landscape-right tab Settings bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-again-0-portrait tab Settings bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+6-again-0-landscape-left tab Settings bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-again-0-portrait tab Settings bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+6-again-1-landscape-right tab Settings bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-again-1-portrait tab Settings bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+6-again-1-landscape-left tab Settings bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-again-1-portrait tab Settings bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+6-again-2-landscape-right tab Settings bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-again-2-portrait tab Settings bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+6-again-2-landscape-left tab Settings bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-again-2-portrait tab Settings bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+6-unfolded-typing tab Settings bar more side 84 insets [0, 0, 267, 84] window [951, 669] shows True keyboard True shot True
+6-unfolded-typing-done tab Settings bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+6-unfolded-turned-typing tab Settings bar more side 0 insets [82, 0, 350, 0] window [669, 951] shows False keyboard True shot True
+6-unfolded-turned-typing-done tab Settings bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+display now LCD [1398, 2034]
+6-folded-while-turned tab Settings bar more side 84 insets [0, 84, 34, 0] window [678, 466] shows True keyboard False shot True
+display now LCD-1 [2007, 2853]
+6-unfolded-while-turned tab Settings bar more side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-end tab Settings bar more side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+display now LCD [1398, 2034]
+7-folded-landscape-left-home tab Car bar home side 84 insets [0, 84, 34, 0] window [678, 466] shows True keyboard False shot True
+7-folded-landscape-left-settings tab Galaxy bar settings side 84 insets [0, 84, 34, 0] window [678, 466] shows True keyboard False shot True
+7-folded-portrait-home tab Car bar home side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+7-folded-portrait-settings tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+8-light-home tab Car bar home side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+8-light-settings tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
