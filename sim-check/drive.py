@@ -50,7 +50,7 @@ def launch():
         if state().get("items"): break
         time.sleep(1)
     else: say("Galaxy never became ready", state())
-    time.sleep(3)
+    go("look", "dark"); time.sleep(2)
 
 count = 0
 def go(kind, value):

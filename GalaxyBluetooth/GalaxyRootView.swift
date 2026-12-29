@@ -84,7 +84,7 @@ struct GalaxyRootView: View {
             .overlay {
                 if showsBar {
                     AppBottomBar(page: galaxyPage, items: AppBarItem.visible(navigation: model.navigationEnabled), current: currentBarItem,
-                                 vertical: sideStrip != nil, select: selectBarItem)
+                                 vertical: sideStrip != nil, bottomPadding: screenInsets.bottom > 30 ? -8 : 4, select: selectBarItem)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if sideStrip == nil { barHeight = $0 } }
                         .frame(width: sideStrip?.width)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: barAlignment)

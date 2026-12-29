@@ -109,7 +109,9 @@ final class IntegrationUITests: XCTestCase {
             app.buttons["main-tab-" + tab].firstMatch.tap()
             Thread.sleep(forTimeInterval: 1)
             for other in tabs {
-                XCTAssertEqual(app.buttons.matching(identifier: "main-tab-" + other).count, 1, "\(other) on \(tab)")
+                let buttons = app.buttons.matching(identifier: "main-tab-" + other)
+                XCTAssertEqual(buttons.count, 1, "\(other) on \(tab)")
+                XCTAssertEqual(buttons.firstMatch.isSelected, other == tab, "\(other) on \(tab)")
             }
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.name = "One bar on " + tab; shot.lifetime = .keepAlways; add(shot)

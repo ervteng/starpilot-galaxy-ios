@@ -89,15 +89,12 @@ struct AppBottomBar: View {
     let items: [AppBarItem]
     let current: AppBarItem
     var vertical = false
+    var bottomPadding: CGFloat = 4
     let select: (AppBarItem) -> Void
     @Environment(\.reduceGalacticalMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSize
     @Environment(\.dynamicTypeSize) private var typeSize
     private var showsLabels: Bool { verticalSize != .compact && !typeSize.isAccessibilitySize }
-    private var bottomPadding: CGFloat {
-        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
-        return (windows.first?.safeAreaInsets.bottom ?? 0) > 30 ? -8 : 4
-    }
 
     var body: some View {
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))

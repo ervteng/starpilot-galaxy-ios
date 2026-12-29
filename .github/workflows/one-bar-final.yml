@@ -1,7 +1,7 @@
-name: One bar tries
+name: One bar final
 on:
   push:
-    branches: [one-bar-duo]
+    branches: [one-bar-final]
 permissions:
   contents: write
 jobs:
@@ -43,6 +43,44 @@ jobs:
     if: always() && needs.duo7.result != 'success' && needs.duo7.result != 'skipped'
     uses: ./.github/workflows/one-bar-look.yml
     with: {phone: duo}
+  small1:
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small}
+  small2:
+    needs: small1
+    if: always() && needs.small1.result != 'success' && needs.small1.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small}
+  small3:
+    needs: small2
+    if: always() && needs.small2.result != 'success' && needs.small2.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small}
+  small4:
+    needs: small3
+    if: always() && needs.small3.result != 'success' && needs.small3.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small}
+  small5:
+    needs: small4
+    if: always() && needs.small4.result != 'success' && needs.small4.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small}
+  small6:
+    needs: small5
+    if: always() && needs.small5.result != 'success' && needs.small5.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small}
+  small7:
+    needs: small6
+    if: always() && needs.small6.result != 'success' && needs.small6.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small}
+  small8:
+    needs: small7
+    if: always() && needs.small7.result != 'success' && needs.small7.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small}
   large1:
     uses: ./.github/workflows/one-bar-look.yml
     with: {phone: large}
