@@ -1,0 +1,23 @@
+name: One bar check
+on:
+  push:
+    branches: [one-bar-check]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-26, macos-27, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - run: |
+          sw_vers; ls -d /Applications/Xcode*; xcodebuild -version
+          xcrun simctl list runtimes; xcrun simctl list devicetypes | grep -i iphone | tail -15
+          xcrun simctl help | head -80; xcrun simctl help ui || true
+          for x in /Applications/Xcode_27*.app; do
+            grep -rIl -i hinge "$x/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library" 2>/dev/null | head
+            grep -rIh -i -B3 -A3 hinge "$x/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework/Headers" 2>/dev/null | head -80
+          done
