@@ -1,0 +1,71 @@
+exit 3 xcrun simctl terminate 75BB2BAE-7D5A-4AC2-A5C6-2F10412A633D link.galaxy.bluetooth.natehuby76 IXErrorDomain, code=3):
+Simulator device failed to terminate link.galaxy.bluetooth.natehuby76.
+found nothing to terminate
+Underlying error (domain=NSPOSIXErrorDomain, code=3):
+	The request to terminate "link.galaxy.bluetooth.natehuby76" failed. found nothing to terminate
+	found nothing to terminate
+
+RACE routes settings wait 0 loading True ended settings OK
+RACE settings routes wait 0 loading True ended settings BAD
+bad2 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0.15 loading True ended routes BAD
+bad3 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0.15 loading True ended settings BAD
+bad4 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0.4 loading True ended routes BAD
+bad5 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0.4 loading True ended settings BAD
+bad6 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0.8 loading True ended routes BAD
+bad7 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0.8 loading True ended settings BAD
+bad8 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0 loading True ended routes BAD
+bad9 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0 loading True ended settings BAD
+bad10 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0.15 loading True ended routes BAD
+bad11 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0.15 loading True ended settings BAD
+bad12 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0.4 loading True ended routes BAD
+bad13 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0.4 loading True ended settings BAD
+bad14 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0.8 loading True ended routes BAD
+bad15 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0.8 loading True ended settings BAD
+bad16 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0 loading True ended routes BAD
+bad17 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0 loading True ended settings BAD
+bad18 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0.15 loading True ended routes BAD
+bad19 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0.15 loading True ended settings BAD
+bad20 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0.4 loading True ended routes BAD
+bad21 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0.4 loading True ended settings BAD
+bad22 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0.8 loading True ended routes BAD
+bad23 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0.8 loading True ended settings BAD
+bad24 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0 loading True ended routes BAD
+bad25 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0 loading True ended settings BAD
+bad26 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0.15 loading True ended routes BAD
+bad27 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0.15 loading True ended settings BAD
+bad28 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0.4 loading True ended routes BAD
+bad29 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0.4 loading True ended settings BAD
+bad30 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE routes settings wait 0.8 loading True ended routes BAD
+bad31 tab Galaxy bar routes side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE settings routes wait 0.8 loading True ended settings BAD
+bad32 tab Galaxy bar settings side 0 insets [20, 0, 0, 0] window [375, 667] shows True keyboard False shot True
+RACE TOTAL 32 BAD 31
