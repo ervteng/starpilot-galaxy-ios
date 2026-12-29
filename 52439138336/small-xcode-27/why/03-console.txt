@@ -1,0 +1,25 @@
+2026-12-29 03:25:50.618 GalaxyBluetooth[16711:52191] WHY root current=more page=Settings side=0
+2026-12-29 03:25:50.697 GalaxyBluetooth[16711:52191] WHY body n=3 current=more vertical=0 sections=0
+=== AttributeGraph: cycle detected through attribute 54424 ===
+2026-12-29 03:25:50.913 GalaxyBluetooth[16711:52191] WHY body n=3 current=more vertical=0 sections=0
+2026-12-29 03:25:50.980 GalaxyBluetooth[16711:52191] WHY root current=home page=Car side=0
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+2026-12-29 03:25:51.131 GalaxyBluetooth[16711:52191] WHY root current=home page=Car side=0
+2026-12-29 03:25:51.148 GalaxyBluetooth[16711:52191] WHY root current=home page=Car side=0
+2026-12-29 03:25:51.206 GalaxyBluetooth[16711:52191] WHY root current=home page=Car side=0
+2026-12-29 03:25:51.397 GalaxyBluetooth[16711:52191] WHY root current=home page=Car side=0
+2026-12-29 03:25:51.705 GalaxyBluetooth[16711:52191] WHY root current=home page=Car side=0
+2026-12-29 03:25:56.392 GalaxyBluetooth[16711:52191] WHY root current=home page=Car side=0
+2026-12-29 03:25:57.784 GalaxyBluetooth[16711:52191] WHY root current=home page=Car side=0
+2026-12-29 03:25:57.979 GalaxyBluetooth[16711:52191] WHY root current=home page=Car side=0
+2026-12-29 03:25:58.121 GalaxyBluetooth[16711:52191] WHY root current=home page=Car side=0
+2026-12-29 03:26:00.698 GalaxyBluetooth[16711:52191] WHY root current=home page=Car side=0
+2026-12-29 03:26:00.739 GalaxyBluetooth[16711:52191] WHY root current=home page=Car side=0
+2026-12-29 03:26:08.151 GalaxyBluetooth[16711:52191] WHY root current=home page=Galaxy side=0
+2026-12-29 03:26:08.166 GalaxyBluetooth[16711:52191] WHY root current=home page=Galaxy side=0
+2026-12-29 03:26:08.226 GalaxyBluetooth[16711:52191] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:26:08.778 GalaxyBluetooth[16711:52191] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:26:12.553 GalaxyBluetooth[16711:52191] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:26:12.559 GalaxyBluetooth[16711:52191] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:26:12.567 GalaxyBluetooth[16711:52191] WHY root current=routes page=Galaxy side=0
+link.galaxy.bluetooth.natehuby76: 16711

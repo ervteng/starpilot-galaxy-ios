@@ -1,0 +1,47 @@
+2026-12-29 03:24:03.488 GalaxyBluetooth[13681:43895] WHY root current=more page=Settings side=0
+2026-12-29 03:24:03.555 GalaxyBluetooth[13681:43895] WHY body n=99 current=more vertical=0 sections=0
+2026-12-29 03:24:03.774 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:03.864 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=0
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+2026-12-29 03:24:03.963 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:03.965 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=0
+2026-12-29 03:24:03.997 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:04.002 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=0
+2026-12-29 03:24:04.039 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:04.228 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=0
+2026-12-29 03:24:04.239 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:04.243 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=0
+2026-12-29 03:24:04.251 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:04.259 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=0
+2026-12-29 03:24:04.576 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:04.589 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=0
+2026-12-29 03:24:10.981 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:10.992 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=0
+2026-12-29 03:24:14.261 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:14.268 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=0
+2026-12-29 03:24:14.280 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:14.281 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=10
+2026-12-29 03:24:14.782 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:14.785 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=10
+2026-12-29 03:24:14.938 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:14.942 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=10
+2026-12-29 03:24:15.319 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:15.324 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=10
+2026-12-29 03:24:16.998 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:17.002 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=10
+2026-12-29 03:24:17.007 GalaxyBluetooth[13681:43895] WHY root current=home page=Car side=0
+2026-12-29 03:24:17.011 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=10
+2026-12-29 03:24:27.211 GalaxyBluetooth[13681:43895] WHY root current=home page=Galaxy side=0
+2026-12-29 03:24:27.225 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=10
+2026-12-29 03:24:27.254 GalaxyBluetooth[13681:43895] WHY root current=home page=Galaxy side=0
+2026-12-29 03:24:27.260 GalaxyBluetooth[13681:43895] WHY body n=99 current=home vertical=0 sections=10
+2026-12-29 03:24:27.337 GalaxyBluetooth[13681:43895] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:24:27.341 GalaxyBluetooth[13681:43895] WHY body n=99 current=settings vertical=0 sections=10
+2026-12-29 03:24:27.752 GalaxyBluetooth[13681:43895] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:24:27.754 GalaxyBluetooth[13681:43895] WHY body n=99 current=settings vertical=0 sections=10
+2026-12-29 03:24:32.001 GalaxyBluetooth[13681:43895] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:24:32.003 GalaxyBluetooth[13681:43895] WHY body n=99 current=settings vertical=0 sections=10
+2026-12-29 03:24:32.012 GalaxyBluetooth[13681:43895] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:24:32.015 GalaxyBluetooth[13681:43895] WHY body n=99 current=settings vertical=0 sections=10
+2026-12-29 03:24:32.020 GalaxyBluetooth[13681:43895] WHY root current=routes page=Galaxy side=0
+2026-12-29 03:24:32.021 GalaxyBluetooth[13681:43895] WHY body n=99 current=routes vertical=0 sections=10

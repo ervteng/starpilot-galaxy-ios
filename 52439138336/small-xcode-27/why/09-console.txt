@@ -1,0 +1,25 @@
+2026-12-29 03:31:04.119 GalaxyBluetooth[26534:77474] WHY root current=more page=Settings side=0
+2026-12-29 03:31:04.197 GalaxyBluetooth[26534:77474] WHY body n=9 current=more vertical=0 sections=0
+=== AttributeGraph: cycle detected through attribute 54424 ===
+2026-12-29 03:31:04.381 GalaxyBluetooth[26534:77474] WHY body n=9 current=more vertical=0 sections=0
+2026-12-29 03:31:04.455 GalaxyBluetooth[26534:77474] WHY root current=home page=Car side=0
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+2026-12-29 03:31:04.608 GalaxyBluetooth[26534:77474] WHY root current=home page=Car side=0
+2026-12-29 03:31:04.630 GalaxyBluetooth[26534:77474] WHY root current=home page=Car side=0
+2026-12-29 03:31:04.679 GalaxyBluetooth[26534:77474] WHY root current=home page=Car side=0
+2026-12-29 03:31:04.862 GalaxyBluetooth[26534:77474] WHY root current=home page=Car side=0
+2026-12-29 03:31:05.054 GalaxyBluetooth[26534:77474] WHY root current=home page=Car side=0
+2026-12-29 03:31:09.060 GalaxyBluetooth[26534:77474] WHY root current=home page=Car side=0
+2026-12-29 03:31:10.591 GalaxyBluetooth[26534:77474] WHY root current=home page=Car side=0
+2026-12-29 03:31:10.617 GalaxyBluetooth[26534:77474] WHY root current=home page=Car side=0
+2026-12-29 03:31:11.003 GalaxyBluetooth[26534:77474] WHY root current=home page=Car side=0
+2026-12-29 03:31:11.135 GalaxyBluetooth[26534:77474] WHY root current=home page=Car side=0
+2026-12-29 03:31:13.487 GalaxyBluetooth[26534:77474] WHY root current=home page=Car side=0
+2026-12-29 03:31:13.504 GalaxyBluetooth[26534:77474] WHY root current=home page=Car side=0
+2026-12-29 03:31:20.158 GalaxyBluetooth[26534:77474] WHY root current=home page=Galaxy side=0
+2026-12-29 03:31:20.187 GalaxyBluetooth[26534:77474] WHY root current=home page=Galaxy side=0
+2026-12-29 03:31:20.233 GalaxyBluetooth[26534:77474] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:31:20.553 GalaxyBluetooth[26534:77474] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:31:24.324 GalaxyBluetooth[26534:77474] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:31:24.332 GalaxyBluetooth[26534:77474] WHY root current=routes page=Galaxy side=0
+link.galaxy.bluetooth.natehuby76: 26534

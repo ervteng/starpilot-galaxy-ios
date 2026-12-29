@@ -1,0 +1,24 @@
+2026-12-29 03:25:17.604 GalaxyBluetooth[15970:49972] WHY root current=more page=Settings side=0
+2026-12-29 03:25:17.665 GalaxyBluetooth[15970:49972] WHY body n=2 current=more vertical=0 sections=0
+=== AttributeGraph: cycle detected through attribute 54424 ===
+2026-12-29 03:25:17.867 GalaxyBluetooth[15970:49972] WHY body n=2 current=more vertical=0 sections=0
+2026-12-29 03:25:17.935 GalaxyBluetooth[15970:49972] WHY root current=home page=Car side=0
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+2026-12-29 03:25:18.098 GalaxyBluetooth[15970:49972] WHY root current=home page=Car side=0
+2026-12-29 03:25:18.113 GalaxyBluetooth[15970:49972] WHY root current=home page=Car side=0
+2026-12-29 03:25:18.166 GalaxyBluetooth[15970:49972] WHY root current=home page=Car side=0
+2026-12-29 03:25:18.323 GalaxyBluetooth[15970:49972] WHY root current=home page=Car side=0
+2026-12-29 03:25:18.606 GalaxyBluetooth[15970:49972] WHY root current=home page=Car side=0
+2026-12-29 03:25:22.430 GalaxyBluetooth[15970:49972] WHY root current=home page=Car side=0
+2026-12-29 03:25:23.789 GalaxyBluetooth[15970:49972] WHY root current=home page=Car side=0
+2026-12-29 03:25:23.801 GalaxyBluetooth[15970:49972] WHY root current=home page=Car side=0
+2026-12-29 03:25:24.110 GalaxyBluetooth[15970:49972] WHY root current=home page=Car side=0
+2026-12-29 03:25:24.263 GalaxyBluetooth[15970:49972] WHY root current=home page=Car side=0
+2026-12-29 03:25:26.836 GalaxyBluetooth[15970:49972] WHY root current=home page=Car side=0
+2026-12-29 03:25:26.842 GalaxyBluetooth[15970:49972] WHY root current=home page=Car side=0
+2026-12-29 03:25:32.674 GalaxyBluetooth[15970:49972] WHY root current=home page=Galaxy side=0
+2026-12-29 03:25:32.704 GalaxyBluetooth[15970:49972] WHY root current=home page=Galaxy side=0
+2026-12-29 03:25:32.785 GalaxyBluetooth[15970:49972] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:25:33.449 GalaxyBluetooth[15970:49972] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:25:37.938 GalaxyBluetooth[15970:49972] WHY root current=settings page=Galaxy side=0
+2026-12-29 03:25:37.954 GalaxyBluetooth[15970:49972] WHY root current=routes page=Galaxy side=0
