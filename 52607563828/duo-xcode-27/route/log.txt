@@ -1,0 +1,56 @@
+display now LCD [1398, 2034]
+exit 3 xcrun simctl terminate 89DA5C12-C5BF-4A91-A289-8872BBC3F4CA link.galaxy.bluetooth.natehuby76 IXErrorDomain, code=3):
+Simulator device failed to terminate link.galaxy.bluetooth.natehuby76.
+found nothing to terminate
+Underlying error (domain=NSPOSIXErrorDomain, code=3):
+	The request to terminate "link.galaxy.bluetooth.natehuby76" failed. found nothing to terminate
+	found nothing to terminate
+
+1-folded-apple tab Navigation bar map side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+route running True
+1-folded-mapbox tab Navigation bar map side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+route running True
+1-folded-while-driving-home tab Car bar home side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-while-driving-settings tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-while-driving-map tab Navigation bar map side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-choosing tab Navigation bar map side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+1-folded-ended tab Navigation bar map side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+display now LCD-1 [2007, 2853]
+2-unfolded-apple tab Navigation bar map side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+route running True
+timeout xcrun devicectl device info
+2-unfolded-mapbox tab Navigation bar map side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+route running True
+2-unfolded-while-driving-home tab Car bar home side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-while-driving-settings tab Galaxy bar settings side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-while-driving-map tab Navigation bar map side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-choosing tab Navigation bar map side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+2-unfolded-ended tab Navigation bar map side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+display now LCD [1398, 2034]
+3-refolded-apple tab Navigation bar map side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+route running True
+3-refolded-mapbox tab Navigation bar map side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+route running True
+display now LCD-1 [2007, 2853]
+4-unfolded-fresh-apple tab Navigation bar map side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+route running True
+4-unfolded-fresh-mapbox tab Navigation bar map side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+route running True
+5-turned-apple tab Navigation bar map side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+route running True
+5-turned-mapbox tab Navigation bar map side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+route running True
+5-turned-while-driving-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+5-turned-while-driving-settings tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+5-turned-while-driving-map tab Navigation bar map side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+5-turned-choosing tab Navigation bar map side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+5-turned-ended tab Navigation bar map side 0 insets [82, 0, 34, 0] window [669, 951] shows True keyboard False shot True
+6-back-apple tab Navigation bar map side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+route running True
+6-back-mapbox tab Navigation bar map side 84 insets [0, 0, 34, 84] window [951, 669] shows True keyboard False shot True
+route running True
+display now LCD [1398, 2034]
+7-folded-fresh-apple tab Navigation bar map side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+route running True
+7-folded-fresh-mapbox tab Navigation bar map side 84 insets [0, 0, 34, 84] window [466, 678] shows True keyboard False shot True
+route running True
