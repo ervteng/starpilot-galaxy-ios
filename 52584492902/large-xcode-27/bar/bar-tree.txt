@@ -1,0 +1,44 @@
+Attributes: Application, 0x109c1dcc0, pid: 48509, label: 'StarPilot BT'
+Element subtree:
+ →Application, 0x109c1dcc0, pid: 48509, label: 'StarPilot BT'
+    Window (Main), 0x109c1e080, {{0.0, 0.0}, {956.0, 440.0}}
+      Other, 0x109c1d180, {{0.0, 0.0}, {956.0, 440.0}}
+        Other, 0x109c1e440, {{0.0, 0.0}, {956.0, 440.0}}
+          Other, 0x109c1d400, {{0.0, 0.0}, {956.0, 440.0}}
+            Other, 0x109c1e580, {{0.0, 0.0}, {956.0, 440.0}}
+              Other, 0x109c1d900, {{62.0, 0.0}, {832.0, 420.0}}
+              WebView, 0x109c1f0c0, {{62.0, 0.0}, {832.0, 440.0}}
+                WebView, 0x109c1f340, {{62.0, 0.0}, {832.0, 440.0}}
+                  WebView, 0x109c1e6c0, {{62.0, 0.0}, {832.0, 440.0}}
+                    Other, 0x109c1ea80, {{0.0, 0.0}, {832.0, 440.0}}
+                      Other, 0x109c1f5c0, {{0.0, 0.0}, {832.0, 440.0}}
+                        Other, 0x109c1f840, {{62.0, 0.0}, {832.0, 440.0}}
+                          Other, 0x109c1f700, {{62.0, 0.0}, {832.0, 440.0}}, Focused
+                            Other, 0x109c1f980, {{62.0, 0.0}, {832.0, 213.0}}, label: 'main', Focused
+                              Other, 0x109c1fac0, {{74.0, 8.0}, {808.0, 44.0}}, label: 'Galaxy layout preview', value: 1, Focused
+                                StaticText, 0x109c1fd40, {{74.0, 8.0}, {366.0, 44.0}}, label: 'Galaxy layout preview', value: Galaxy layout prev..., Focused
+                              Other, 0x109c1fc00, {{74.0, 76.0}, {808.0, 24.0}}, Focused
+                                StaticText, 0x109c1fe80, {{74.0, 76.0}, {122.0, 24.0}}, label: 'Home selected', value: Home selected, Focused
+                  Other, 0x109c1c640, {{861.0, 0.0}, {30.0, 440.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                    Other, 0x109c1c500, {{888.0, 430.0}, {3.0, 7.0}}
+                  Other, 0x106dbb700, {{62.0, 407.0}, {832.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                    Other, 0x106dbb840, {{884.0, 434.0}, {7.0, 3.0}}
+                  Other, 0x106dbb980, {{861.0, 0.0}, {30.0, 440.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                    Other, 0x106dbbc00, {{888.0, 430.0}, {3.0, 7.0}}
+                  Other, 0x106dbbac0, {{62.0, 407.0}, {832.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                    Other, 0x106db92c0, {{884.0, 434.0}, {7.0, 3.0}}
+              Other, 0x106db9180, {{198.0, 364.0}, {560.0, 52.0}}
+              Button, 0x106dbb5c0, {{202.0, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-home', label: 'Home', Selected
+                Other, 0x10a6a8000, {{202.0, 368.0}, {108.7, 44.0}}
+                Image, 0x10a6a8140, {{202.0, 368.0}, {108.7, 44.0}}, identifier: 'house.fill', label: 'Home'
+              Button, 0x10a6a8280, {{312.7, 368.0}, {109.0, 44.0}}, identifier: 'main-tab-map', label: 'Map'
+              Button, 0x10a6a83c0, {{423.7, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-settings', label: 'Settings'
+              Button, 0x10a6a8500, {{534.3, 368.0}, {109.0, 44.0}}, identifier: 'main-tab-routes', label: 'Routes'
+              Button, 0x10a6a8640, {{645.3, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-more', label: 'More'
+Path to element:
+ →Application, 0x109c1dcc0, pid: 48509, label: 'StarPilot BT'
+Query chain:
+ →Find: Target Application 'link.galaxy.bluetooth.natehuby76'
+  Output: {
+    Application, 0x10a6a8780, pid: 48509, label: 'StarPilot BT'
+  }
