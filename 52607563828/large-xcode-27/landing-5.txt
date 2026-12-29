@@ -1,0 +1,3 @@
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts]' started.
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts]' passed (74.841 seconds).
+** TEST EXECUTE SUCCEEDED **
