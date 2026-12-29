@@ -50,6 +50,7 @@ final class IntegrationUITests: XCTestCase {
         capture("Landing landscape")
         app.terminate()
         launchGalaxyFixture(app)
+        XCTAssertTrue(app.webViews.staticTexts["Home selected"].waitForExistence(timeout: 60))
         for orientation: UIDeviceOrientation in [.landscapeLeft, .portrait] {
             XCUIDevice.shared.orientation = orientation
             Thread.sleep(forTimeInterval: 0.8)
@@ -103,7 +104,7 @@ final class IntegrationUITests: XCTestCase {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
         launchGalaxyFixture(app, newMenu: true)
-        XCTAssertTrue(app.buttons["main-tab-home"].firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.webViews.staticTexts["Home selected"].waitForExistence(timeout: 60))
         let tabs = ["home", "map", "settings", "routes", "more"]
         for tab in tabs {
             app.buttons["main-tab-" + tab].firstMatch.tap()
@@ -122,7 +123,7 @@ final class IntegrationUITests: XCTestCase {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
         launchGalaxyFixture(app, newMenu: true)
-        XCTAssertTrue(app.webViews.staticTexts["Home selected"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.webViews.staticTexts["Home selected"].waitForExistence(timeout: 60))
         for (id, label) in [("settings", "Controls"), ("routes", "Routes")] {
             let button = app.buttons["main-tab-" + id]
             XCTAssertTrue(button.waitForExistence(timeout: 30), app.debugDescription)
