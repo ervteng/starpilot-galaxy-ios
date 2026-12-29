@@ -1,0 +1,9 @@
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testOneBarOnEveryTab]' started.
+2026-12-29 09:43:21.569 xcodebuild[25030:74984] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:114: error: -[GalaxyBluetoothUITests.IntegrationUITests testOneBarOnEveryTab] : XCTAssertEqual failed: ("true") is not equal to ("false") - home on settings
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:114: error: -[GalaxyBluetoothUITests.IntegrationUITests testOneBarOnEveryTab] : XCTAssertEqual failed: ("false") is not equal to ("true") - settings on settings
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testOneBarOnEveryTab]' failed (63.006 seconds).
+Test Suite 'IntegrationUITests' failed at 2026-12-29 09:44:12.031.
+Test Suite 'GalaxyBluetoothUITests.xctest' failed at 2026-12-29 09:44:12.037.
+Test Suite 'Selected tests' failed at 2026-12-29 09:44:12.037.
+** TEST EXECUTE FAILED **
