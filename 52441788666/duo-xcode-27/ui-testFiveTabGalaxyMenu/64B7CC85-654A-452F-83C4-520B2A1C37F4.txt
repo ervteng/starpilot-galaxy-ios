@@ -1,0 +1,5 @@
+Query chain:
+ →Find: Target Application 'link.galaxy.bluetooth.natehuby76'
+  ↪︎Find: Descendants matching type WebView
+    ↪︎Find: Descendants matching type StaticText
+      ↪︎Find: Elements matching predicate '"Controls selected" IN identifiers'
