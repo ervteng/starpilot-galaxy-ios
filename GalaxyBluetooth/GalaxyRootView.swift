@@ -144,7 +144,10 @@ struct GalaxyRootView: View {
             }
         }
         .safeAreaPadding(.bottom, showsBottomBar ? barHeight : 0)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+            let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+            keyboardVisible = (frame?.height ?? 0) > 0
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
         .background {
             if DuoLayout.isEnabled && page == .navigation { Color.clear }

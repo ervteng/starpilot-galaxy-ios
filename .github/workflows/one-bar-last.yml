@@ -1,7 +1,7 @@
-name: One bar final
+name: One bar last
 on:
   push:
-    branches: [one-bar-final]
+    branches: [one-bar-last]
 permissions:
   contents: write
 jobs:

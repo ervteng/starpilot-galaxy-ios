@@ -39,6 +39,11 @@ patch("GalaxyRootView.swift", "    private func presentReport() {\n", """#if tar
                     case "tab": if let tab = CompanionTab(rawValue: parts[2]) { model.developerMode = true; select(tab) }
                     case "path": select(.galaxy); galaxyPage.show(parts[2])
                     case "section": select(.galaxy); if let item = galaxyPage.sections.first(where: { $0.id == parts[2] }) { galaxyPage.activate(item) }
+                    case "type":
+                        if parts[2] == "on", let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first {
+                            let field = UITextField(frame: CGRect(x: 40, y: 140, width: 200, height: 40)); field.backgroundColor = .systemYellow; field.tag = 7391
+                            window.addSubview(field); field.becomeFirstResponder()
+                        } else { for scene in UIApplication.shared.connectedScenes { for window in (scene as? UIWindowScene)?.windows ?? [] { if let field = window.viewWithTag(7391) { field.resignFirstResponder(); field.removeFromSuperview() } } } }
                     case "look": UserDefaults.standard.set(parts[2], forKey: AppAppearance.key)
                     default: break
                     }
@@ -51,6 +56,7 @@ patch("GalaxyRootView.swift", "    private func presentReport() {\n", """#if tar
                 "insets": [screenInsets.top, screenInsets.leading, screenInsets.bottom, screenInsets.trailing].map(Double.init),
                 "window": [Double(scene?.keyWindow?.bounds.width ?? 0), Double(scene?.keyWindow?.bounds.height ?? 0)],
                 "duo": DuoLayout.isEnabled, "ready": galaxyBarReady, "stalled": galaxyPage.stalled,
+                "shows": showsBar, "keyboard": keyboardVisible,
                 "items": galaxyPage.barItems.map { $0.id + "=" + $0.label },
                 "sections": galaxyPage.sections.map { $0.id + "=" + $0.label }]
             if let data = try? JSONSerialization.data(withJSONObject: state) { try? data.write(to: URL(fileURLWithPath: folder + "/state.json"), options: .atomic) }

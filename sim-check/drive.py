@@ -70,7 +70,7 @@ def shot(name):
     png = out / (name + ".png")
     sh("xcrun", "simctl", "io", udid, "screenshot", *args, str(png))
     s = state()
-    say(name, "tab", s.get("tab"), "bar", s.get("current"), "side", s.get("side"), "insets", s.get("insets"), "window", s.get("window"), "shot", png.exists())
+    say(name, "tab", s.get("tab"), "bar", s.get("current"), "side", s.get("side"), "insets", s.get("insets"), "window", s.get("window"), "shows", s.get("shows"), "keyboard", s.get("keyboard"), "shot", png.exists())
     if png.exists(): sh("sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", "-Z", "1100", str(png), "--out", str(png.with_suffix(".jpg"))); png.unlink()
 
 def pages(tag, full=True):
@@ -87,6 +87,12 @@ def pages(tag, full=True):
     for tab in ("Live View", "Diagnostics", "Logs & support"):
         go("tab", tab); shot(f"{tag}-app-{tab.split()[0].lower()}")
 
+def turned(t):
+    sh("xcrun", "simctl", "spawn", udid, str(here / "fold"), "turn", t); time.sleep(4)
+
+def typing(tag):
+    go("type", "on"); time.sleep(2); shot(f"{tag}-typing"); go("type", "off"); time.sleep(2); shot(f"{tag}-typing-done")
+
 say("==", phone, label, udid)
 sh("xcrun", "simctl", "install", udid, app, timeout=600)
 sh("xcrun", "simctl", "privacy", udid, "grant", "location", BUNDLE)
@@ -100,15 +106,17 @@ if phone == "duo":
     fold(0, 180); launch(); pages("4-unfolded-fresh", full=False)
     fold(180, 0); pages("5-folded-after-unfolded-start", full=False)
     fold(0, 180); go("bar", "home")
-    for turn in ("landscape-left", "portrait"):
-        sh("xcrun", "simctl", "spawn", udid, str(here / "fold"), "turn", turn); time.sleep(4)
-        for item in ("home", "settings"): go("bar", item); shot(f"6-unfolded-{turn}-{item}")
+    turned("landscape-left"); pages("6-unfolded-turned"); turned("portrait"); pages("6-unfolded-back", full=False)
+    for i in range(3):
+        for t in ("landscape-right", "portrait", "landscape-left", "portrait"): turned(t); shot(f"6-again-{i}-{t}")
+    typing("6-unfolded")
+    turned("landscape-left"); typing("6-unfolded-turned"); fold(180, 0); shot("6-folded-while-turned"); fold(0, 180); shot("6-unfolded-while-turned"); turned("portrait"); shot("6-end")
     fold(180, 0)
     for turn in ("landscape-left", "portrait"):
         sh("xcrun", "simctl", "spawn", udid, str(here / "fold"), "turn", turn); time.sleep(4)
         for item in ("home", "settings"): go("bar", item); shot(f"7-folded-{turn}-{item}")
 else:
-    launch(); pages("1")
+    launch(); pages("1"); typing("1")
     for turn in ("landscapeLeft", "portrait"):
         sh("xcrun", "devicectl", "device", "orientation", "set", turn, "-d", udid, "-q"); time.sleep(4)
         for item in ("home", "settings"): go("bar", item); shot(f"2-{turn}-{item}")
