@@ -1,0 +1,44 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D08AA75F-4B18-462D-9B00-51CB44514299",
+        "deviceName" : "check large",
+        "exportedFileName" : "AA2D2C50-F135-475E-BB61-073C46D5B985.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "One bar portrait_0_CEFF260F-4E96-4E06-80A0-6DE8CADD89B9.png",
+        "timestamp" : 1798580925.596
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D08AA75F-4B18-462D-9B00-51CB44514299",
+        "deviceName" : "check large",
+        "exportedFileName" : "31CD306A-60B0-4789-99A5-A6344427D66A.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "One bar landscape_0_3B703E42-3804-455E-A8A1-1286EB44EA67.png",
+        "timestamp" : 1798580915.511
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D08AA75F-4B18-462D-9B00-51CB44514299",
+        "deviceName" : "check large",
+        "exportedFileName" : "BCCD0E20-E278-4095-A9DB-CEC0C8048AF5.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Landing landscape_0_C39FA3DC-3BBD-4EB3-94D4-EE83F345BCEC.png",
+        "timestamp" : 1798580884.831
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "D08AA75F-4B18-462D-9B00-51CB44514299",
+        "deviceName" : "check large",
+        "exportedFileName" : "6292C6A4-1C2C-40C4-818E-B50C578AA63A.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Landing portrait_0_6324A481-3902-45FE-A011-298F57CE4EE1.png",
+        "timestamp" : 1798580882.532
+      }
+    ],
+    "testIdentifier" : "IntegrationUITests/testLandingAndGalaxyPillLayouts()",
+    "testIdentifierURL" : "test://com.apple.xcode/GalaxyBluetooth/GalaxyBluetoothUITests/IntegrationUITests/testLandingAndGalaxyPillLayouts"
+  }
+]
