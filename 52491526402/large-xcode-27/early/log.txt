@@ -1,0 +1,19 @@
+exit 3 xcrun simctl terminate 89D5AE67-EA56-40AE-97FC-C2F8375809F5 link.galaxy.bluetooth.natehuby76 IXErrorDomain, code=3):
+Simulator device failed to terminate link.galaxy.bluetooth.natehuby76.
+found nothing to terminate
+Underlying error (domain=NSPOSIXErrorDomain, code=3):
+	The request to terminate "link.galaxy.bluetooth.natehuby76" failed. found nothing to terminate
+	found nothing to terminate
+
+settings tapped, page already loaded: False
+e0-settings tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+EARLY settings loaded before tap (14, False) bar settings OK
+routes tapped, page already loaded: False
+e1-routes tab Galaxy bar routes side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+EARLY routes loaded before tap (19, False) bar routes OK
+settings tapped, page already loaded: False
+e2-settings tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+EARLY settings loaded before tap (17, False) bar settings OK
+routes tapped, page already loaded: False
+e3-routes tab Galaxy bar routes side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+EARLY routes loaded before tap (18, False) bar routes OK

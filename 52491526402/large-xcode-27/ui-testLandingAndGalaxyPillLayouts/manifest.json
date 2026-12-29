@@ -1,0 +1,205 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "088E3F1F-BCD4-480F-97B2-DE763A91D74A",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-29 at 10.33.34 AM",
+        "timestamp" : 1798540414.105
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "C3D13EB8-D4D5-47D8-A434-F404AFBD503F",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-29 at 10.33.34 AM",
+        "timestamp" : 1798540414.744
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "06DF2C97-4C48-4A90-A201-6670ACBCDE7D",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-29 at 10.33.28 AM",
+        "timestamp" : 1798540408.909
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "9213E95B-1107-441F-889A-0CA8BC709FC3",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-29 at 10.33.29 AM",
+        "timestamp" : 1798540409.766
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "B1140987-13C4-4653-A610-3FD47521828F",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-29 at 10.33.15 AM",
+        "timestamp" : 1798540395.015
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "4475CE4A-A1A1-4E92-A81C-BCC63772D717",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-29 at 10.33.15 AM",
+        "timestamp" : 1798540395.412
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "B6773178-49AE-4073-980B-CB2758B688E0.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "One bar portrait_0_B3E2AADA-4375-4CB3-8135-4CE84A401B90.png",
+        "timestamp" : 1798540393.431
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "9507925C-434F-4DEB-9470-F281D2963CF6",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-29 at 10.33.07 AM",
+        "timestamp" : 1798540387.417
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "A66E4282-3D42-462F-A632-D6B8C345CAA8",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-29 at 10.33.08 AM",
+        "timestamp" : 1798540388.011
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "FBB30271-2B75-428A-AFE4-9F69B9387A0B",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-29 at 10.32.55 AM",
+        "timestamp" : 1798540375.557
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "A3DDEC77-922A-42CB-AF91-D4BBB44BCD3B",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-29 at 10.32.56 AM",
+        "timestamp" : 1798540376.057
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "62E94065-BA67-49CA-9FF8-6CDAA3B98B20.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "One bar landscape_0_FA6830C3-6092-43A6-B974-50310BD2C18F.png",
+        "timestamp" : 1798540348.087
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "01CDBD5F-AD58-483B-82EB-81F6F20F7EBB",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-29 at 10.32.25 AM",
+        "timestamp" : 1798540345.285
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "18762E31-5CB2-407E-B001-9D13D3A5E929",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-29 at 10.32.25 AM",
+        "timestamp" : 1798540345.681
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "BB8F759C-5E11-44A1-9F95-4838248DDC82",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-29 at 10.32.19 AM",
+        "timestamp" : 1798540339.534
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "C90B7EEE-DE8C-4682-8345-6214F207886B",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-29 at 10.32.21 AM",
+        "timestamp" : 1798540341.175
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "A4198F28-35E6-4156-8892-50346A0A8816.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Home selected\" StaticText`_0_031D468F-E933-4854-A759-1C8E2E9191B0.txt",
+        "timestamp" : 1798540210.837
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "9DAAD868-238A-46F4-B585-1EAA6D703EED.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Home selected\" StaticText`_0_5D84392B-51EB-4AD1-B140-2167E3862469.txt",
+        "timestamp" : 1798540205.653
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "D0E0A64B-69AA-470F-A804-1D678B88FFD2.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Landing landscape_0_6A877259-5E96-4219-903B-58A210265891.png",
+        "timestamp" : 1798540171.414
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "88BA0DF2-BB65-4FD0-A3DA-80AB1E734472.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Landing portrait_0_F86C613A-E82F-4545-A2F9-E75CF569C077.png",
+        "timestamp" : 1798540167.644
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "E59A4B41-1EEA-452B-93EE-E98F8BC4AF02.mp4",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screen Recording 2026-12-29 at 10.28.44 AM.mp4",
+        "timestamp" : 1798540124.997
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "89D5AE67-EA56-40AE-97FC-C2F8375809F5",
+        "deviceName" : "check large",
+        "exportedFileName" : "FB1B8CAC-9DA9-4A16-9278-81929A5F37D8.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Complete Issue Description.txt"
+      }
+    ],
+    "testIdentifier" : "IntegrationUITests/testLandingAndGalaxyPillLayouts()",
+    "testIdentifierURL" : "test://com.apple.xcode/GalaxyBluetooth/GalaxyBluetoothUITests/IntegrationUITests/testLandingAndGalaxyPillLayouts"
+  }
+]

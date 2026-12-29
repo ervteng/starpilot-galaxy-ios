@@ -1,0 +1,30 @@
+XCTAssertTrue failed - Attributes: Button, 0x108878a00, {{202.0, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-home', label: 'Home', Selected
+Element subtree:
+ →Button, 0x108878a00, {{202.0, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-home', label: 'Home', Selected
+    Other, 0x108878b40, {{202.0, 368.0}, {108.7, 44.0}}
+    Image, 0x108878c80, {{202.0, 368.0}, {108.7, 44.0}}, identifier: 'house.fill', label: 'Home'
+Path to element:
+ →Application, 0x108092080, pid: 23788, label: 'StarPilot BT'
+  ↳Window (Main), 0x108093700, {{0.0, 0.0}, {956.0, 440.0}}
+   ↳Other, 0x108093980, {{0.0, 0.0}, {956.0, 440.0}}
+    ↳Other, 0x108093ac0, {{0.0, 0.0}, {956.0, 440.0}}
+     ↳Other, 0x108093840, {{0.0, 0.0}, {956.0, 440.0}}
+      ↳Other, 0x108093c00, {{0.0, 0.0}, {956.0, 440.0}}
+       ↳Button, 0x108878a00, {{202.0, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-home', label: 'Home', Selected
+Query chain:
+ →Find: Target Application 'link.galaxy.bluetooth.natehuby76'
+  Output: {
+    Application, 0x1088f5400, pid: 23788, label: 'StarPilot BT'
+  }
+  ↪︎Find: Descendants matching type Button
+    Output: {
+      Button, 0x1088f4b40, {{202.0, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-home', label: 'Home', Selected
+      Button, 0x1088f4f00, {{312.7, 368.0}, {109.0, 44.0}}, identifier: 'main-tab-map', label: 'Map'
+      Button, 0x1088f5040, {{423.7, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-settings', label: 'Settings'
+      Button, 0x1088f5180, {{534.3, 368.0}, {109.0, 44.0}}, identifier: 'main-tab-routes', label: 'Routes'
+      Button, 0x1088f52c0, {{645.3, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-more', label: 'More'
+    }
+    ↪︎Find: Elements matching predicate '"main-tab-home" IN identifiers'
+      Output: {
+        Button, 0x10887b700, {{202.0, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-home', label: 'Home', Selected
+      }
