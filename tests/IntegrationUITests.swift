@@ -99,6 +99,23 @@ final class IntegrationUITests: XCTestCase {
         app.launch()
     }
 
+    func testOneBarOnEveryTab() {
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        launchGalaxyFixture(app, newMenu: true)
+        XCTAssertTrue(app.buttons["main-tab-home"].firstMatch.waitForExistence(timeout: 30))
+        let tabs = ["home", "map", "settings", "routes", "more"]
+        for tab in tabs {
+            app.buttons["main-tab-" + tab].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1)
+            for other in tabs {
+                XCTAssertEqual(app.buttons.matching(identifier: "main-tab-" + other).count, 1, "\(other) on \(tab)")
+            }
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "One bar on " + tab; shot.lifetime = .keepAlways; add(shot)
+        }
+    }
+
     func testFiveTabGalaxyMenu() {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
