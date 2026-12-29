@@ -1,0 +1,17 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "24FDF5ED-4E53-4373-87B4-E0C591F68EE0",
+        "deviceName" : "check small",
+        "exportedFileName" : "B3B031A8-6709-469F-95F7-1F9EB780E375.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Five tab Galaxy menu_0_11B933D0-396A-4DB6-9C02-6E17FCF662E4.png",
+        "timestamp" : 1798544233.928
+      }
+    ],
+    "testIdentifier" : "IntegrationUITests/testFiveTabGalaxyMenu()",
+    "testIdentifierURL" : "test://com.apple.xcode/GalaxyBluetooth/GalaxyBluetoothUITests/IntegrationUITests/testFiveTabGalaxyMenu"
+  }
+]
