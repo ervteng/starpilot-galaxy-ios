@@ -1,0 +1,5 @@
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts]' started.
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:69: error: -[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts] : XCTAssertTrue failed
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:69: error: -[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts] : XCTAssertTrue failed
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts]' failed (99.870 seconds).
+** TEST EXECUTE FAILED **

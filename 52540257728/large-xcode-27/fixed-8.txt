@@ -1,0 +1,4 @@
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts]' started.
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:60: error: -[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts] : XCTAssertTrue failed - Attributes: Button, 0x108860c80, {{202.0, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-home', label: 'Home', Selected
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts]' failed (93.697 seconds).
+** TEST EXECUTE FAILED **
