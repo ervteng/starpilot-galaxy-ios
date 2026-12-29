@@ -23,6 +23,12 @@ python3 "$here/api.py" 8899 & api=$!
 python3 "$here/drive.py" "$phone" fixed "$RUNNER_TEMP/fixed/Debug-iphonesimulator/GalaxyBluetooth.app" "$web" "$res/fixed"
 [ "$OLD" = yes ] && python3 "$here/drive.py" "$phone" now "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/GalaxyBluetooth.app" "$web" "$res/now"
 python3 "$here/early.py" "$phone" early "$RUNNER_TEMP/fixed/Debug-iphonesimulator/GalaxyBluetooth.app" "$web" "$res/early"
+python3 "$here/race.py" "$phone" race "$RUNNER_TEMP/fixed/Debug-iphonesimulator/GalaxyBluetooth.app" "$web" "$res/race"
+if [ "$phone" = small ]; then
+  cp "$here/before/GalaxyWebView.swift" GalaxyBluetooth/GalaxyWebView.swift && python3 "$here/inject.py" "$repo" && xcodebuild -project GalaxyBluetooth.xcodeproj -scheme GalaxyBluetooth -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD" | sort -u > "$res/build-before.txt"
+  git checkout -q -- GalaxyBluetooth
+  python3 "$here/race.py" "$phone" race-before "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/GalaxyBluetooth.app" "$web" "$res/race-before"
+fi
 kill $api; uptime >> "$res/setup.txt"
 for t in testOneBarOnEveryTab testLandingAndGalaxyPillLayouts testFiveTabGalaxyMenu; do
   TEST_RUNNER_X=1 xcodebuild test-without-building -xctestrun "$(ls "$RUNNER_TEMP"/fixed/*.xctestrun | head -1)" -destination "platform=iOS Simulator,id=$SIM" -only-testing:GalaxyBluetoothUITests/IntegrationUITests/$t -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/$t.xcresult" 2>&1 | grep -E "error:|Test Case|passed|failed|TEST" | tail -30 > "$res/ui-$t.txt"

@@ -1,7 +1,7 @@
-name: One bar full
+name: One bar tap
 on:
   push:
-    branches: [one-bar-full]
+    branches: [one-bar-tap]
 permissions:
   contents: write
 jobs:
