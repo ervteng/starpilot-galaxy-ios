@@ -1,0 +1,45 @@
+name: One bar small
+on:
+  push:
+    branches: [one-bar-small]
+permissions:
+  contents: write
+jobs:
+  small1:
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: again.sh}
+  small2:
+    needs: small1
+    if: always() && needs.small1.result != 'success' && needs.small1.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: again.sh}
+  small3:
+    needs: small2
+    if: always() && needs.small2.result != 'success' && needs.small2.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: again.sh}
+  small4:
+    needs: small3
+    if: always() && needs.small3.result != 'success' && needs.small3.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: again.sh}
+  small5:
+    needs: small4
+    if: always() && needs.small4.result != 'success' && needs.small4.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: again.sh}
+  small6:
+    needs: small5
+    if: always() && needs.small5.result != 'success' && needs.small5.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: again.sh}
+  small7:
+    needs: small6
+    if: always() && needs.small6.result != 'success' && needs.small6.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: again.sh}
+  small8:
+    needs: small7
+    if: always() && needs.small7.result != 'success' && needs.small7.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: again.sh}
