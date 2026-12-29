@@ -1,0 +1,7 @@
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testFiveTabGalaxyMenu]' started.
+2026-12-29 11:52:14.108 xcodebuild[74398:215430] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testFiveTabGalaxyMenu]' passed (78.307 seconds).
+Test Suite 'IntegrationUITests' passed at 2026-12-29 11:53:31.977.
+Test Suite 'GalaxyBluetoothUITests.xctest' passed at 2026-12-29 11:53:31.977.
+Test Suite 'Selected tests' passed at 2026-12-29 11:53:31.978.
+** TEST EXECUTE SUCCEEDED **
