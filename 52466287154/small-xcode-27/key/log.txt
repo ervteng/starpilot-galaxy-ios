@@ -1,0 +1,212 @@
+exit 3 xcrun simctl terminate 318EB772-CA2F-4556-83A3-BB806AFDFF00 link.galaxy.bluetooth.natehuby76 IXErrorDomain, code=3):
+Simulator device failed to terminate link.galaxy.bluetooth.natehuby76.
+found nothing to terminate
+Underlying error (domain=NSPOSIXErrorDomain, code=3):
+	The request to terminate "link.galaxy.bluetooth.natehuby76" failed. found nothing to terminate
+	found nothing to terminate
+
+7-a-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+7-a-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+7-b0-turned {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+7-b0-turned tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+7-b0-turned-settings {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+7-b0-turned-settings tab Galaxy bar settings side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+7-b0-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+7-b0-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+7-b1-turned {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+7-b1-turned tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+7-b1-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+7-b1-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+7-b2-turned {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+7-b2-turned tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+7-b2-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+7-b2-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+7-b3-turned {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+7-b3-turned tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+7-b3-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+7-b3-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+   note willChange begin (0.0, 0.0, 0.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+   note willShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+   note didShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+7-c-upright-typing {'shows': False, 'keyboard': True, 'bar': [0, 617, 375, 50], 'side': 0, 'window': [375, 667]}
+7-c-upright-typing tab Car bar home side 0 insets [20, 0, 260, 0] window [375, 667] shot True
+   note willChange begin (0.0, 407.0, 375.0, 260.0) end (0.0, 667.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+   note willHide begin (0.0, 407.0, 375.0, 260.0) end (0.0, 667.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+   note didHide begin (0.0, 407.0, 375.0, 260.0) end (0.0, 667.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+7-c-upright-done {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+7-c-upright-done tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+   note willChange begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note didShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+7-d-turned-typing {'shows': False, 'keyboard': True, 'bar': [0, 327, 667, 48], 'side': 0, 'window': [667, 375]}
+7-d-turned-typing tab Car bar home side 0 insets [0, 0, 206, 0] window [667, 375] shot True
+   note willChange begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willHide begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note didHide begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+7-d-turned-done {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+7-d-turned-done tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+   note willChange begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note didShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willChange begin (0.0, 375.0, 667.0, 0.0) end (0.0, 375.0, 667.0, 0.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note willHide begin (0.0, 375.0, 667.0, 0.0) end (0.0, 375.0, 667.0, 0.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note didHide begin (0.0, 375.0, 667.0, 0.0) end (0.0, 375.0, 667.0, 0.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note willChange begin (0.0, 667.0, 375.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note willShow begin (0.0, 667.0, 375.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note didShow begin (0.0, 667.0, 375.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+7-e-typing-back-upright {'shows': False, 'keyboard': True, 'bar': [0, 617, 375, 50], 'side': 0, 'window': [375, 667]}
+7-e-typing-back-upright tab Car bar home side 0 insets [20, 0, 260, 0] window [375, 667] shot True
+   note willChange begin (0.0, 228.8230884557721, 210.83208395802097, 146.1769115442279) end (0.0, 375.0, 210.83208395802097, 0.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willHide begin (0.0, 228.8230884557721, 210.83208395802097, 146.1769115442279) end (0.0, 375.0, 210.83208395802097, 0.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note didHide begin (0.0, 228.8230884557721, 210.83208395802097, 146.1769115442279) end (0.0, 375.0, 210.83208395802097, 0.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willChange begin (0.0, 210.83208395802097, 375.0, 0.0) end (0.0, 64.6551724137931, 210.83208395802097, 146.1769115442279) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willShow begin (0.0, 210.83208395802097, 375.0, 0.0) end (0.0, 64.6551724137931, 210.83208395802097, 146.1769115442279) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note didShow begin (0.0, 210.83208395802097, 375.0, 0.0) end (0.0, 64.6551724137931, 210.83208395802097, 146.1769115442279) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willChange begin (0.0, 375.0, 667.0, 206.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willShow begin (0.0, 375.0, 667.0, 206.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note didShow begin (0.0, 375.0, 667.0, 206.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willChange begin (0.0, 375.0, 667.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willShow begin (0.0, 375.0, 667.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note didShow begin (0.0, 375.0, 667.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+7-e-typing-turned {'shows': False, 'keyboard': True, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+7-e-typing-turned tab Car bar home side 0 insets [0, 0, 206, 0] window [667, 375] shot True
+   note willChange begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willHide begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note didHide begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+7-e-done {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+7-e-done tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+6-a-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+6-a-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+6-b0-turned {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+6-b0-turned tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+6-b0-turned-settings {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+6-b0-turned-settings tab Galaxy bar settings side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+6-b0-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+6-b0-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+6-b1-turned {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+6-b1-turned tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+6-b1-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+6-b1-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+6-b2-turned {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+6-b2-turned tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+6-b2-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+6-b2-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+6-b3-turned {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+6-b3-turned tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+6-b3-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+timeout xcrun simctl io 318EB772-CA2F-4556-83A3-BB806AFDFF00
+6-b3-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+   note willChange begin (0.0, 0.0, 0.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+   note willShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+   note didShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+6-c-upright-typing {'shows': False, 'keyboard': True, 'bar': [0, 617, 375, 50], 'side': 0, 'window': [375, 667]}
+6-c-upright-typing tab Car bar home side 0 insets [20, 0, 260, 0] window [375, 667] shot True
+   note willChange begin (0.0, 407.0, 375.0, 260.0) end (0.0, 667.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+   note willHide begin (0.0, 407.0, 375.0, 260.0) end (0.0, 667.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+   note didHide begin (0.0, 407.0, 375.0, 260.0) end (0.0, 667.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+6-c-upright-done {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+6-c-upright-done tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+   note willChange begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note didShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+6-d-turned-typing {'shows': False, 'keyboard': True, 'bar': [0, 327, 667, 48], 'side': 0, 'window': [667, 375]}
+6-d-turned-typing tab Car bar home side 0 insets [0, 0, 206, 0] window [667, 375] shot True
+   note willChange begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willHide begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note didHide begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+6-d-turned-done {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+6-d-turned-done tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+   note willChange begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note didShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willChange begin (0.0, 375.0, 667.0, 0.0) end (0.0, 375.0, 667.0, 0.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note willHide begin (0.0, 375.0, 667.0, 0.0) end (0.0, 375.0, 667.0, 0.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note didHide begin (0.0, 375.0, 667.0, 0.0) end (0.0, 375.0, 667.0, 0.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note willChange begin (0.0, 667.0, 375.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note willShow begin (0.0, 667.0, 375.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note didShow begin (0.0, 667.0, 375.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+6-e-typing-back-upright {'shows': False, 'keyboard': True, 'bar': [0, 617, 375, 50], 'side': 0, 'window': [375, 667]}
+6-e-typing-back-upright tab Car bar home side 0 insets [20, 0, 260, 0] window [375, 667] shot True
+   note willChange begin (0.0, 228.8230884557721, 210.83208395802097, 146.1769115442279) end (0.0, 375.0, 210.83208395802097, 0.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willHide begin (0.0, 228.8230884557721, 210.83208395802097, 146.1769115442279) end (0.0, 375.0, 210.83208395802097, 0.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note didHide begin (0.0, 228.8230884557721, 210.83208395802097, 146.1769115442279) end (0.0, 375.0, 210.83208395802097, 0.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willChange begin (0.0, 375.0, 667.0, 206.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willShow begin (0.0, 375.0, 667.0, 206.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note didShow begin (0.0, 375.0, 667.0, 206.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willChange begin (0.0, 375.0, 667.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willShow begin (0.0, 375.0, 667.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note didShow begin (0.0, 375.0, 667.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+6-e-typing-turned {'shows': False, 'keyboard': True, 'bar': [0, 327, 667, 48], 'side': 0, 'window': [667, 375]}
+6-e-typing-turned tab Car bar home side 0 insets [0, 0, 206, 0] window [667, 375] shot True
+   note willChange begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willHide begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note didHide begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+6-e-done {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+6-e-done tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+0-a-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+0-a-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+0-b0-turned {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+0-b0-turned tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+0-b0-turned-settings {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+0-b0-turned-settings tab Galaxy bar settings side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+0-b0-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+0-b0-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+0-b1-turned {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+0-b1-turned tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+0-b1-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+0-b1-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+0-b2-turned {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+0-b2-turned tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+0-b2-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+0-b2-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+0-b3-turned {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+0-b3-turned tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+0-b3-upright {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+0-b3-upright tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+   note willChange begin (0.0, 0.0, 0.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+   note willShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+   note didShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+0-c-upright-typing {'shows': False, 'keyboard': True, 'bar': [0, 617, 375, 50], 'side': 0, 'window': [375, 667]}
+0-c-upright-typing tab Car bar home side 0 insets [20, 0, 260, 0] window [375, 667] shot True
+   note willChange begin (0.0, 407.0, 375.0, 260.0) end (0.0, 667.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+   note willHide begin (0.0, 407.0, 375.0, 260.0) end (0.0, 667.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+   note didHide begin (0.0, 407.0, 375.0, 260.0) end (0.0, 667.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0.3833
+0-c-upright-done {'shows': True, 'keyboard': False, 'bar': [0, 605, 375, 62], 'side': 0, 'window': [375, 667]}
+0-c-upright-done tab Car bar home side 0 insets [20, 0, 0, 0] window [375, 667] shot True
+   note willChange begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note didShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+0-d-turned-typing {'shows': False, 'keyboard': True, 'bar': [0, 327, 667, 48], 'side': 0, 'window': [667, 375]}
+0-d-turned-typing tab Car bar home side 0 insets [0, 0, 206, 0] window [667, 375] shot True
+   note willChange begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willHide begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note didHide begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+0-d-turned-done {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+0-d-turned-done tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
+   note willChange begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note didShow begin (0.0, 0.0, 0.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willChange begin (0.0, 375.0, 667.0, 0.0) end (0.0, 375.0, 667.0, 0.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note willHide begin (0.0, 375.0, 667.0, 0.0) end (0.0, 375.0, 667.0, 0.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note didHide begin (0.0, 375.0, 667.0, 0.0) end (0.0, 375.0, 667.0, 0.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note willChange begin (0.0, 667.0, 375.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note willShow begin (0.0, 667.0, 375.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+   note didShow begin (0.0, 667.0, 375.0, 0.0) end (0.0, 407.0, 375.0, 260.0) screen (0.0, 0.0, 375.0, 667.0) local 1 took 0
+0-e-typing-back-upright {'shows': False, 'keyboard': True, 'bar': [0, 617, 375, 50], 'side': 0, 'window': [375, 667]}
+0-e-typing-back-upright tab Car bar home side 0 insets [20, 0, 260, 0] window [375, 667] shot True
+   note willChange begin (0.0, 461.0, 375.0, 206.0) end (0.0, 667.0, 375.0, 0.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willHide begin (0.0, 461.0, 375.0, 206.0) end (0.0, 667.0, 375.0, 0.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note didHide begin (0.0, 461.0, 375.0, 206.0) end (0.0, 667.0, 375.0, 0.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willChange begin (0.0, 375.0, 667.0, 0.0) end (0.0, 169.0, 375.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willShow begin (0.0, 375.0, 667.0, 0.0) end (0.0, 169.0, 375.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note didShow begin (0.0, 375.0, 667.0, 0.0) end (0.0, 169.0, 375.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willChange begin (0.0, 375.0, 667.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note willShow begin (0.0, 375.0, 667.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+   note didShow begin (0.0, 375.0, 667.0, 0.0) end (0.0, 169.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0
+0-e-typing-turned {'shows': False, 'keyboard': True, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+0-e-typing-turned tab Car bar home side 0 insets [0, 0, 206, 0] window [667, 375] shot True
+   note willChange begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note willHide begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+   note didHide begin (0.0, 169.0, 667.0, 206.0) end (0.0, 375.0, 667.0, 206.0) screen (0.0, 0.0, 667.0, 375.0) local 1 took 0.3833
+0-e-done {'shows': True, 'keyboard': False, 'bar': [0, 315, 667, 60], 'side': 0, 'window': [667, 375]}
+0-e-done tab Car bar home side 0 insets [0, 0, 0, 0] window [667, 375] shot True
