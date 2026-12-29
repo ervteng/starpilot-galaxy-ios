@@ -24,7 +24,7 @@ python3 "$here/drive.py" "$phone" fixed "$RUNNER_TEMP/fixed/Debug-iphonesimulato
 [ "$OLD" = yes ] && python3 "$here/drive.py" "$phone" now "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/GalaxyBluetooth.app" "$web" "$res/now"
 python3 "$here/early.py" "$phone" early "$RUNNER_TEMP/fixed/Debug-iphonesimulator/GalaxyBluetooth.app" "$web" "$res/early"
 python3 "$here/race.py" "$phone" race "$RUNNER_TEMP/fixed/Debug-iphonesimulator/GalaxyBluetooth.app" "$web" "$res/race"
-if [ "$phone" = small ]; then
+if [ "$OLD" = yes ]; then
   cp "$here/before/GalaxyWebView.swift" GalaxyBluetooth/GalaxyWebView.swift && python3 "$here/inject.py" "$repo" && xcodebuild -project GalaxyBluetooth.xcodeproj -scheme GalaxyBluetooth -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD" | sort -u > "$res/build-before.txt"
   git checkout -q -- GalaxyBluetooth
   python3 "$here/race.py" "$phone" race-before "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/GalaxyBluetooth.app" "$web" "$res/race-before"

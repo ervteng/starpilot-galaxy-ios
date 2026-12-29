@@ -112,7 +112,11 @@ struct AppBottomBar: View {
                 .accessibilityLabel(Text(LocalizedStringKey(item.title)))
                 .accessibilityIdentifier("main-tab-" + item.rawValue)
                 .accessibilityAddTraits(item == current ? .isSelected : [])
+                .matchedGeometryEffect(id: item, in: selection)
             }
+        }
+        .background {
+            if items.contains(current) { TabSelectionCapsule().matchedGeometryEffect(id: current, in: selection, isSource: false) }
         }
         .animation(reduceMotion ? nil : CompanionMotion.selection, value: current)
         .padding(4)
@@ -134,9 +138,6 @@ struct AppBottomBar: View {
         }
         .foregroundStyle(item == current ? Color.white : Color.primary.opacity(0.75))
         .frame(maxWidth: .infinity, minHeight: showsLabels ? 46 : 44)
-        .background {
-            if item == current { TabSelectionCapsule().matchedGeometryEffect(id: "activeTab", in: selection) }
-        }
         .contentShape(Rectangle())
     }
 }
