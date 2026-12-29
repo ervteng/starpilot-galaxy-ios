@@ -107,12 +107,29 @@ final class GalaxyPageDiagnostics: ObservableObject {
 
     func show(_ path: String) {
         guard StartupPage.valid(path), path.hasPrefix("/") else { return }
-        guard mounted, let web = barWebView else { pendingStartupPage = path; return }
-        web.callAsyncJavaScript("location.hash = path", arguments: ["path": path], in: nil, in: .page, completionHandler: nil)
+        guard ready else { request(nil, path); return }
+        setPage(path)
     }
 
     func open(_ id: String, path: String) {
-        if mounted, let item = barItems.first(where: { $0.id == id }) { activate(item) } else { show(path) }
+        guard ready else { request(id, path); return }
+        if let item = barItems.first(where: { $0.id == id }) { activate(item) } else { setPage(path) }
+    }
+
+    private var requested: (id: String?, path: String)?
+    private var ready: Bool { barWebView != nil && !stalled && (mounted || !barItems.isEmpty) }
+    private func request(_ id: String?, _ path: String) {
+        requested = (id, path)
+        if barWebView == nil || stalled || pendingStartupPage != nil { pendingStartupPage = path }
+    }
+    private func setPage(_ path: String) {
+        barWebView?.callAsyncJavaScript("location.hash = path", arguments: ["path": path], in: nil, in: .page, completionHandler: nil)
+    }
+    fileprivate func showRequestedPage() {
+        guard ready, let page = requested else { return }
+        requested = nil
+        guard let item = barItems.first(where: { $0.id == page.id && !$0.disabled }) else { setPage(page.path); return }
+        if !item.selected { activate(item) }
     }
 
     func activate(_ item: GalaxyBarItem) {
@@ -153,6 +170,7 @@ final class GalaxyPageDiagnostics: ObservableObject {
     func rendered() {
         mounted = true; stalled = false; deadline?.cancel()
         record("Galaxy content rendered")
+        showRequestedPage()
     }
     func fail(_ event: String) { record(event); mounted = false; stalled = true; deadline?.cancel() }
     func retry() { reloadID = UUID() }
@@ -786,6 +804,7 @@ private struct GalaxyPage: UIViewRepresentable {
                       let data = try? JSONSerialization.data(withJSONObject: items),
                       let bar = try? JSONDecoder().decode([GalaxyBarItem].self, from: data) else { return }
                 if diagnostics.barItems != bar { diagnostics.barItems = bar }
+                diagnostics.showRequestedPage()
                 let rows = body["sections"] as? [[String: Any]] ?? []
                 let sections = rows.count <= 24 ? (try? JSONSerialization.data(withJSONObject: rows))
                     .flatMap { try? JSONDecoder().decode([GalaxyBarItem].self, from: $0) } ?? [] : []

@@ -50,6 +50,7 @@ final class IntegrationUITests: XCTestCase {
         capture("Landing landscape")
         app.terminate()
         launchGalaxyFixture(app)
+        XCTAssertTrue(app.webViews.staticTexts["Home selected"].waitForExistence(timeout: 60))
         for orientation: UIDeviceOrientation in [.landscapeLeft, .portrait] {
             XCUIDevice.shared.orientation = orientation
             Thread.sleep(forTimeInterval: 0.8)
@@ -99,10 +100,30 @@ final class IntegrationUITests: XCTestCase {
         app.launch()
     }
 
+    func testOneBarOnEveryTab() {
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        launchGalaxyFixture(app, newMenu: true)
+        XCTAssertTrue(app.webViews.staticTexts["Home selected"].waitForExistence(timeout: 60))
+        let tabs = ["home", "map", "settings", "routes", "more"]
+        for tab in tabs {
+            app.buttons["main-tab-" + tab].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1)
+            for other in tabs {
+                let buttons = app.buttons.matching(identifier: "main-tab-" + other)
+                XCTAssertEqual(buttons.count, 1, "\(other) on \(tab)")
+                XCTAssertEqual(buttons.firstMatch.isSelected, other == tab, "\(other) on \(tab)")
+            }
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "One bar on " + tab; shot.lifetime = .keepAlways; add(shot)
+        }
+    }
+
     func testFiveTabGalaxyMenu() {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
         launchGalaxyFixture(app, newMenu: true)
+        XCTAssertTrue(app.webViews.staticTexts["Home selected"].waitForExistence(timeout: 60))
         for (id, label) in [("settings", "Controls"), ("routes", "Routes")] {
             let button = app.buttons["main-tab-" + id]
             XCTAssertTrue(button.waitForExistence(timeout: 30), app.debugDescription)

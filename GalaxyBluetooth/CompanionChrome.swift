@@ -89,15 +89,12 @@ struct AppBottomBar: View {
     let items: [AppBarItem]
     let current: AppBarItem
     var vertical = false
+    var bottomPadding: CGFloat = 4
     let select: (AppBarItem) -> Void
     @Environment(\.reduceGalacticalMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSize
     @Environment(\.dynamicTypeSize) private var typeSize
     private var showsLabels: Bool { verticalSize != .compact && !typeSize.isAccessibilitySize }
-    private var bottomPadding: CGFloat {
-        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
-        return (windows.first?.safeAreaInsets.bottom ?? 0) > 30 ? -8 : 4
-    }
 
     var body: some View {
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
@@ -115,7 +112,11 @@ struct AppBottomBar: View {
                 .accessibilityLabel(Text(LocalizedStringKey(item.title)))
                 .accessibilityIdentifier("main-tab-" + item.rawValue)
                 .accessibilityAddTraits(item == current ? .isSelected : [])
+                .matchedGeometryEffect(id: item, in: selection)
             }
+        }
+        .background {
+            if items.contains(current) { TabSelectionCapsule().matchedGeometryEffect(id: current, in: selection, isSource: false) }
         }
         .animation(reduceMotion ? nil : CompanionMotion.selection, value: current)
         .padding(4)
@@ -137,9 +138,6 @@ struct AppBottomBar: View {
         }
         .foregroundStyle(item == current ? Color.white : Color.primary.opacity(0.75))
         .frame(maxWidth: .infinity, minHeight: showsLabels ? 46 : 44)
-        .background {
-            if item == current { TabSelectionCapsule().matchedGeometryEffect(id: "activeTab", in: selection) }
-        }
         .contentShape(Rectangle())
     }
 }

@@ -41,9 +41,19 @@ struct GalaxyRootView: View {
         page == .galaxy && !galaxyPage.barItems.isEmpty && !galaxyPage.stalled && !editorFocused
     }
     @State private var screenInsets = EdgeInsets()
+    @State private var barHeight: CGFloat = 50
     private var sideStrip: (edge: HorizontalEdge, width: CGFloat)? { DuoLayout.sideStrip(screenInsets) }
-    private var showsBottomBar: Bool { sideStrip == nil && !editorFocused && !keyboardVisible }
-    private var currentBarItem: AppBarItem { AppBarItem.current(page: page, galaxy: galaxyPage.barItems) }
+    private var showsBar: Bool { !editorFocused && (sideStrip != nil || !keyboardVisible) }
+    private var showsBottomBar: Bool { sideStrip == nil && showsBar }
+    private var barAlignment: Alignment {
+        guard let sideStrip else { return .bottom }
+        return sideStrip.edge == .trailing ? .bottomTrailing : .bottomLeading
+    }
+    @State private var openingBarItem = AppBarItem.more
+    private var currentBarItem: AppBarItem {
+        if page == .galaxy && galaxyPage.barItems.isEmpty { return openingBarItem }
+        return AppBarItem.current(page: page, galaxy: galaxyPage.barItems)
+    }
     private var editorFocused: Bool { page == .galaxy && galaxyPage.landscapeEditor }
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -76,12 +86,13 @@ struct GalaxyRootView: View {
             .environment(\.companionVerticalBar, sideStrip != nil)
             .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { screenInsets = $0 }
             .overlay {
-                if let sideStrip, !editorFocused {
+                if showsBar {
                     AppBottomBar(page: galaxyPage, items: AppBarItem.visible(navigation: model.navigationEnabled), current: currentBarItem,
-                                 vertical: true, select: selectBarItem)
-                        .frame(width: sideStrip.width)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: sideStrip.edge == .trailing ? .bottomTrailing : .bottomLeading)
-                        .ignoresSafeArea(.container, edges: .horizontal)
+                                 vertical: sideStrip != nil, bottomPadding: screenInsets.bottom > 30 ? -8 : 4, select: selectBarItem)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if sideStrip == nil { barHeight = $0 } }
+                        .frame(width: sideStrip?.width)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: barAlignment)
+                        .ignoresSafeArea(.container, edges: sideStrip == nil ? [] : .horizontal)
                         .ignoresSafeArea(.keyboard)
                 }
             }
@@ -136,12 +147,11 @@ struct GalaxyRootView: View {
                 Color.clear.frame(height: 0).background(alignment: .top) { GalaxyTopFade() }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsBottomBar {
-                AppBottomBar(page: galaxyPage, items: AppBarItem.visible(navigation: model.navigationEnabled), current: currentBarItem, select: selectBarItem)
-            }
+        .safeAreaPadding(.bottom, showsBottomBar ? barHeight : 0)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+            let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+            keyboardVisible = (frame?.height ?? 0) > 0
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
         .background {
             if DuoLayout.isEnabled && page == .navigation { Color.clear }
@@ -149,6 +159,9 @@ struct GalaxyRootView: View {
         }
         .ignoresSafeArea(.container, edges: editorFocused ? .all : [])
         .statusBarHidden(editorFocused)
+        .onChange(of: galaxyPage.barItems) { _, items in
+            if page == .galaxy && !items.isEmpty { openingBarItem = currentBarItem }
+        }
         .onChange(of: model.showConnections) { _, show in
             if show { select(.connections); model.showConnections = false }
         }
@@ -241,6 +254,7 @@ struct GalaxyRootView: View {
     }
     private func captureReportLogs() -> String { model.supportReport() }
     private func selectBarItem(_ item: AppBarItem) {
+        openingBarItem = item
         model.autoOpenGalaxyPending = false
         switch item {
         case .home: select(.car)
