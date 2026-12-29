@@ -1,0 +1,51 @@
+iPhone 18 Pro Max com.apple.CoreSimulator.SimRuntime.iOS-27-2
+4F27767C-8755-4422-9912-75DD1F044CEA
+17:08  up 10 mins, 1 user, load averages: 142.00 54.76 28.04
+17:09  up 10 mins, 1 user, load averages: 207.18 76.98 36.82
+17:09  up 11 mins, 1 user, load averages: 253.26 95.88 44.53
+17:10  up 11 mins, 1 user, load averages: 299.76 119.28 54.44
+17:10  up 12 mins, 1 user, load averages: 345.34 144.28 65.32
+17:11  up 12 mins, 1 user, load averages: 397.00 172.39 77.74
+17:11  up 12 mins, 1 user, load averages: 452.41 203.31 91.62
+17:11  up 13 mins, 1 user, load averages: 483.03 230.78 104.77
+17:12  up 13 mins, 1 user, load averages: 488.37 248.28 113.97
+17:12  up 14 mins, 1 user, load averages: 514.07 269.53 124.70
+17:12  up 14 mins, 1 user, load averages: 531.23 289.46 135.23
+17:13  up 14 mins, 1 user, load averages: 552.68 309.89 146.13
+17:13  up 15 mins, 1 user, load averages: 463.15 305.33 148.31
+17:13  up 15 mins, 1 user, load averages: 380.55 296.72 148.87
+17:14  up 15 mins, 1 user, load averages: 344.30 293.88 151.28
+17:14  up 16 mins, 1 user, load averages: 350.78 298.27 156.15
+17:14  up 16 mins, 1 user, load averages: 393.13 311.33 164.13
+17:15  up 16 mins, 1 user, load averages: 421.41 322.96 171.72
+17:15  up 17 mins, 1 user, load averages: 473.91 342.95 183.29
+17:15  up 17 mins, 1 user, load averages: 471.74 351.45 190.08
+17:16  up 17 mins, 1 user, load averages: 396.62 342.21 190.52
+17:16  up 18 mins, 1 user, load averages: 340.48 333.05 190.76
+17:16  up 18 mins, 1 user, load averages: 305.82 325.64 191.41
+17:17  up 18 mins, 1 user, load averages: 276.10 317.60 191.64
+17:17  up 19 mins, 1 user, load averages: 244.62 307.82 191.07
+17:17  up 19 mins, 1 user, load averages: 222.88 298.71 190.51
+17:18  up 19 mins, 1 user, load averages: 200.54 288.82 189.48
+17:18  up 20 mins, 1 user, load averages: 190.89 280.58 188.82
+17:18  up 20 mins, 1 user, load averages: 176.90 271.63 187.74
+17:19  up 20 mins, 1 user, load averages: 163.37 262.50 186.42
+17:19  up 21 mins, 1 user, load averages: 164.02 256.08 185.88
+17:19  up 21 mins, 1 user, load averages: 183.51 254.55 186.95
+17:20  up 21 mins, 1 user, load averages: 170.01 247.25 185.93
+17:20  up 22 mins, 1 user, load averages: 133.58 233.92 182.57
+17:20  up 22 mins, 1 user, load averages: 105.22 220.96 179.12
+17:21  up 22 mins, 1 user, load averages: 82.41 208.18 175.50
+17:21  up 23 mins, 1 user, load averages: 59.92 194.90 171.49
+17:21  up 23 mins, 1 user, load averages: 44.04 182.53 167.60
+17:22  up 23 mins, 1 user, load averages: 38.05 172.24 164.26
+17:22  up 24 mins, 1 user, load averages: 30.05 161.78 160.70
+17:22  up 24 mins, 1 user, load averages: 24.33 151.95 157.19
+17:23  up 24 mins, 1 user, load averages: 21.59 143.10 153.90
+17:23  up 25 mins, 1 user, load averages: 18.58 134.59 150.60
+17:23  up 25 mins, 1 user, load averages: 13.89 126.00 147.15
+17:23  up 25 mins, 1 user, load averages: 13.89 126.00 147.15
+17:37  up 38 mins, 1 user, load averages: 61.38 79.94 113.36
+17:49  up 50 mins, 1 user, load averages: 62.26 89.45 105.02
+18:03  up  1:04, 1 user, load averages: 56.11 59.16 77.18
+18:18  up  1:19, 1 user, load averages: 57.82 55.64 66.14
