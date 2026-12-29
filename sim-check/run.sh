@@ -22,6 +22,7 @@ xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b | tail -2; uptime >>
 python3 "$here/api.py" 8899 & api=$!
 python3 "$here/drive.py" "$phone" fixed "$RUNNER_TEMP/fixed/Debug-iphonesimulator/GalaxyBluetooth.app" "$web" "$res/fixed"
 [ "$OLD" = yes ] && python3 "$here/drive.py" "$phone" now "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/GalaxyBluetooth.app" "$web" "$res/now"
+python3 "$here/early.py" "$phone" early "$RUNNER_TEMP/fixed/Debug-iphonesimulator/GalaxyBluetooth.app" "$web" "$res/early"
 kill $api; uptime >> "$res/setup.txt"
 for t in testOneBarOnEveryTab testLandingAndGalaxyPillLayouts testFiveTabGalaxyMenu; do
   TEST_RUNNER_X=1 xcodebuild test-without-building -xctestrun "$(ls "$RUNNER_TEMP"/fixed/*.xctestrun | head -1)" -destination "platform=iOS Simulator,id=$SIM" -only-testing:GalaxyBluetoothUITests/IntegrationUITests/$t -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/$t.xcresult" 2>&1 | grep -E "error:|Test Case|passed|failed|TEST" | tail -30 > "$res/ui-$t.txt"

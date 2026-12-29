@@ -49,7 +49,11 @@ struct GalaxyRootView: View {
         guard let sideStrip else { return .bottom }
         return sideStrip.edge == .trailing ? .bottomTrailing : .bottomLeading
     }
-    private var currentBarItem: AppBarItem { AppBarItem.current(page: page, galaxy: galaxyPage.barItems) }
+    @State private var openingBarItem = AppBarItem.more
+    private var currentBarItem: AppBarItem {
+        if page == .galaxy && galaxyPage.barItems.isEmpty { return openingBarItem }
+        return AppBarItem.current(page: page, galaxy: galaxyPage.barItems)
+    }
     private var editorFocused: Bool { page == .galaxy && galaxyPage.landscapeEditor }
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -155,6 +159,9 @@ struct GalaxyRootView: View {
         }
         .ignoresSafeArea(.container, edges: editorFocused ? .all : [])
         .statusBarHidden(editorFocused)
+        .onChange(of: galaxyPage.barItems) { _, items in
+            if page == .galaxy && !items.isEmpty { openingBarItem = currentBarItem }
+        }
         .onChange(of: model.showConnections) { _, show in
             if show { select(.connections); model.showConnections = false }
         }
@@ -247,6 +254,7 @@ struct GalaxyRootView: View {
     }
     private func captureReportLogs() -> String { model.supportReport() }
     private func selectBarItem(_ item: AppBarItem) {
+        openingBarItem = item
         model.autoOpenGalaxyPending = false
         switch item {
         case .home: select(.car)
