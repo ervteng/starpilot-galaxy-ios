@@ -1,0 +1,10 @@
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts]' started.
+2026-12-29 03:05:44.137 xcodebuild[33502:101120] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-29 03:06:12.513 xcodebuild[33502:101120] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:68: error: -[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts] : XCTAssertTrue failed
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:68: error: -[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts] : XCTAssertTrue failed
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts]' failed (80.490 seconds).
+Test Suite 'IntegrationUITests' failed at 2026-12-29 03:07:01.703.
+Test Suite 'GalaxyBluetoothUITests.xctest' failed at 2026-12-29 03:07:01.704.
+Test Suite 'Selected tests' failed at 2026-12-29 03:07:01.705.
+** TEST EXECUTE FAILED **
