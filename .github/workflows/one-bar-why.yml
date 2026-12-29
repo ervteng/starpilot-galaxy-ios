@@ -1,0 +1,48 @@
+name: One bar why
+on:
+  push:
+    branches: [one-bar-why]
+permissions:
+  contents: write
+jobs:
+  now:
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, os: macos-26, script: why.sh}
+  why1:
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: why.sh}
+  why2:
+    needs: why1
+    if: always() && needs.why1.result != 'success' && needs.why1.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: why.sh}
+  why3:
+    needs: why2
+    if: always() && needs.why2.result != 'success' && needs.why2.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: why.sh}
+  why4:
+    needs: why3
+    if: always() && needs.why3.result != 'success' && needs.why3.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: why.sh}
+  why5:
+    needs: why4
+    if: always() && needs.why4.result != 'success' && needs.why4.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: why.sh}
+  why6:
+    needs: why5
+    if: always() && needs.why5.result != 'success' && needs.why5.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: why.sh}
+  why7:
+    needs: why6
+    if: always() && needs.why6.result != 'success' && needs.why6.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: why.sh}
+  why8:
+    needs: why7
+    if: always() && needs.why7.result != 'success' && needs.why7.result != 'skipped'
+    uses: ./.github/workflows/one-bar-look.yml
+    with: {phone: small, script: why.sh}

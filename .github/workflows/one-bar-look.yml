@@ -3,11 +3,13 @@ on:
   workflow_call:
     inputs:
       phone: {type: string, required: true}
+      os: {type: string, default: xcode-27}
+      script: {type: string, default: run.sh}
 permissions:
   contents: write
 jobs:
   look:
-    runs-on: xcode-27
+    runs-on: ${{ inputs.os }}
     timeout-minutes: 150
     env:
       BASELINE: e61eb5f46c7f01390e20403adfb263df0e4fd751
@@ -18,7 +20,7 @@ jobs:
       - run: |
           git clone -q --depth 1 --filter=blob:none --sparse -b testing https://github.com/StarPilotHQ/StarPilot.git "$RUNNER_TEMP/galaxy"
           git -C "$RUNNER_TEMP/galaxy" sparse-checkout set openpilot/starpilot/galaxy/web
-      - run: bash sim-check/run.sh ${{ inputs.phone }}
+      - run: bash sim-check/${{ inputs.script }} ${{ inputs.phone }}
         timeout-minutes: 130
         continue-on-error: true
       - if: always()
@@ -27,7 +29,7 @@ jobs:
           url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           for try in 1 2 3 4 5; do
             rm -rf send; git clone -q --depth 1 -b one-bar-shots "$url" send || { git init -q send; git -C send checkout -q -b one-bar-shots; git -C send remote add origin "$url"; }
-            mkdir -p "send/$GITHUB_RUN_ID/${{ inputs.phone }}"; cp -R results/. "send/$GITHUB_RUN_ID/${{ inputs.phone }}/"
+            mkdir -p "send/$GITHUB_RUN_ID/${{ inputs.phone }}-${{ inputs.os }}"; cp -R results/. "send/$GITHUB_RUN_ID/${{ inputs.phone }}-${{ inputs.os }}/"
             git -C send add -A; git -C send -c user.name=natehuby76 -c user.email=86365949+natehuby76@users.noreply.github.com commit -qm "screen check ${{ inputs.phone }}"
             git -C send push -q origin one-bar-shots && break; sleep $((RANDOM % 10 + 3))
           done
