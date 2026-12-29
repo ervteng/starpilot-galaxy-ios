@@ -1,0 +1,24 @@
+exit 3 xcrun simctl terminate 521EBD1D-7B66-409D-AD65-83EF78DBCD4D link.galaxy.bluetooth.natehuby76 IXErrorDomain, code=3):
+Simulator device failed to terminate link.galaxy.bluetooth.natehuby76.
+found nothing to terminate
+Underlying error (domain=NSPOSIXErrorDomain, code=3):
+	The request to terminate "link.galaxy.bluetooth.natehuby76" failed. found nothing to terminate
+	found nothing to terminate
+
+1-apple tab Navigation bar map side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+route running True
+1-mapbox tab Navigation bar map side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+route running True
+1-while-driving-home tab Car bar home side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-while-driving-settings tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-while-driving-map tab Navigation bar map side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-choosing tab Navigation bar map side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-ended tab Navigation bar map side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+2-landscapeLeft-apple tab Navigation bar map side 0 insets [0, 62, 20, 62] window [956, 440] shows True keyboard False shot True
+route running True
+2-landscapeLeft-mapbox tab Navigation bar map side 0 insets [0, 62, 20, 62] window [956, 440] shows True keyboard False shot True
+route running True
+2-portrait-apple tab Navigation bar map side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+route running True
+2-portrait-mapbox tab Navigation bar map side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+route running True
