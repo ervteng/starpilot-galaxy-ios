@@ -122,6 +122,7 @@ final class IntegrationUITests: XCTestCase {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
         launchGalaxyFixture(app, newMenu: true)
+        XCTAssertTrue(app.webViews.staticTexts["Home selected"].waitForExistence(timeout: 30))
         for (id, label) in [("settings", "Controls"), ("routes", "Routes")] {
             let button = app.buttons["main-tab-" + id]
             XCTAssertTrue(button.waitForExistence(timeout: 30), app.debugDescription)
