@@ -1,0 +1,8 @@
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts]' started.
+2026-12-29 22:10:22.899 xcodebuild[49326:142263] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:41: error: -[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts] : Application 'link.galaxy.bluetooth.natehuby76' does not have a process ID
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts]' failed (150.126 seconds).
+Test Suite 'IntegrationUITests' failed at 2026-12-29 22:12:50.224.
+Test Suite 'GalaxyBluetoothUITests.xctest' failed at 2026-12-29 22:12:50.230.
+Test Suite 'Selected tests' failed at 2026-12-29 22:12:50.231.
+** TEST EXECUTE FAILED **

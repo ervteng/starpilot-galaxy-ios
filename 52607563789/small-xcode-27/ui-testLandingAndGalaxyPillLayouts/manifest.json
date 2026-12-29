@@ -1,0 +1,26 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "662659A9-92E0-4B3B-8525-20702E5670A8",
+        "deviceName" : "check small",
+        "exportedFileName" : "E37D2D6E-BC5D-4AC1-8056-704176B8151D.mp4",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screen Recording 2026-12-29 at 10.10.20 PM.mp4",
+        "timestamp" : 1798582220.28
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "662659A9-92E0-4B3B-8525-20702E5670A8",
+        "deviceName" : "check small",
+        "exportedFileName" : "8486691F-ABCB-4984-8DE2-8E5579E1563B.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Spindump_0_2816F6FA-AD9C-4E2D-88CF-6BD2E50B1F83.txt",
+        "timestamp" : 1798582290.024
+      }
+    ],
+    "testIdentifier" : "IntegrationUITests/testLandingAndGalaxyPillLayouts()",
+    "testIdentifierURL" : "test://com.apple.xcode/GalaxyBluetooth/GalaxyBluetoothUITests/IntegrationUITests/testLandingAndGalaxyPillLayouts"
+  }
+]
