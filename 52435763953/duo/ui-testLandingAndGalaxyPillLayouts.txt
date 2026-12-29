@@ -1,0 +1,14 @@
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts]' started.
+2026-12-29 03:44:48.844 xcodebuild[78781:224654] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-29 03:45:18.181 xcodebuild[78781:224654] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:59: error: -[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts] : XCTAssertTrue failed - Attributes: Button, 0x106afa440, {{462.7, 602.0}, {18.7, 46.0}}, identifier: 'main-tab-more', label: 'More', Selected
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:60: error: -[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts] : XCTAssertTrue failed - Attributes: Button, 0x106077340, {{462.7, 602.0}, {18.7, 46.0}}, identifier: 'main-tab-more', label: 'More', Selected
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:68: error: -[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts] : XCTAssertTrue failed
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:59: error: -[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts] : XCTAssertTrue failed - Attributes: Button, 0x106bae800, {{462.7, 602.0}, {18.7, 46.0}}, identifier: 'main-tab-more', label: 'More', Selected
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:60: error: -[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts] : XCTAssertTrue failed - Attributes: Button, 0x106bca940, {{462.7, 602.0}, {18.7, 46.0}}, identifier: 'main-tab-more', label: 'More', Selected
+/Users/runner/work/starpilot-galaxy-ios/starpilot-galaxy-ios/tests/IntegrationUITests.swift:68: error: -[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts] : XCTAssertTrue failed
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testLandingAndGalaxyPillLayouts]' failed (85.098 seconds).
+Test Suite 'IntegrationUITests' failed at 2026-12-29 03:46:13.081.
+Test Suite 'GalaxyBluetoothUITests.xctest' failed at 2026-12-29 03:46:13.083.
+Test Suite 'Selected tests' failed at 2026-12-29 03:46:13.083.
+** TEST EXECUTE FAILED **

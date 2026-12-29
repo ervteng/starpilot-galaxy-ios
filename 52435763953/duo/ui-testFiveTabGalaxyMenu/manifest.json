@@ -1,0 +1,215 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "DC96D3A4-5A62-4EBA-9E16-02A2D44C3FF1.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Five tab Galaxy menu_0_8F605FA1-8F21-4ACE-9AEF-D1C6A8546133.png",
+        "timestamp" : 1798516084.756
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "0AAEBEA5-754A-45D8-94C8-191F848F30C1",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-29 at 03.48.03 AM",
+        "timestamp" : 1798516083.03
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "0F7610DD-F2EF-447E-90E9-F9435B78EF3E",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-29 at 03.48.03 AM",
+        "timestamp" : 1798516083.339
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "C030346E-D8FA-48C7-AC13-099EC7A3A3E7",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-29 at 03.48.00 AM",
+        "timestamp" : 1798516080.292
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "DB56B16D-B237-4945-912E-822074133CC1",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-29 at 03.48.00 AM",
+        "timestamp" : 1798516080.721
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "AE67AF05-BFBA-4FB5-AA9D-C1E8B86EC332",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-29 at 03.47.58 AM",
+        "timestamp" : 1798516078.432
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "77196B95-B579-41E0-8AB8-A905FDB07AB3",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-29 at 03.47.58 AM",
+        "timestamp" : 1798516078.754
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "61A5BED7-87EC-4A41-BDF3-E4BC64145611",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-29 at 03.47.55 AM",
+        "timestamp" : 1798516075.256
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "DE210AC9-07AA-48D7-B93A-55EA0E9E7A74",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-29 at 03.47.55 AM",
+        "timestamp" : 1798516075.759
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "6E0080A6-DB90-40FA-BFD2-56ABC65B6102",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-29 at 03.47.52 AM",
+        "timestamp" : 1798516072.848
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "27B3042C-BEF2-434B-845D-DA48028768A7",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-29 at 03.47.53 AM",
+        "timestamp" : 1798516073.174
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "B93116AE-C906-49E6-8785-C7E31C68BDBE.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "App UI hierarchy for link.galaxy.bluetooth_0_21363E4D-9F4B-4750-A5D0-B1D0014F4987.natehuby76",
+        "timestamp" : 1798516071.365
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "0EA686F8-D5E1-4C32-8903-7D0AA8262FDD",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-12-29 at 03.47.51 AM",
+        "timestamp" : 1798516071.365
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "30DA7532-5186-4B89-B88A-93E4937AE270.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Controls selected\" StaticText`_0_716F37EB-3CD6-4CB6-8D50-C9CE5F4B4BAD.txt",
+        "timestamp" : 1798516071.268
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "52E28F9D-E60F-46D7-B18C-A111413F5DF7.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Controls selected\" StaticText`_0_9BF03104-FFB2-44B2-BAED-BBEF007E66E6.txt",
+        "timestamp" : 1798516070.329
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "758E1132-840D-4FA2-8DF1-6C11357622C9.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Controls selected\" StaticText`_0_CCB0FAE0-D53A-462A-AFD6-BD7EE4A44715.txt",
+        "timestamp" : 1798516069.381
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "FBF003C9-813B-4DAE-8E64-77EAE926126C.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Controls selected\" StaticText`_0_A0E4699E-CC4D-49DF-8CF1-32C621A7EB95.txt",
+        "timestamp" : 1798516068.268
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "E092FC3D-FFB6-4161-83E3-4E0A0FA569EA.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Controls selected\" StaticText`_0_C96ACC1D-FDEC-4946-A496-CAF8DA241E2F.txt",
+        "timestamp" : 1798516067.353
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "38E1FE89-2552-41AB-9659-0B1AFF938A2D.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Controls selected\" StaticText`_0_C9EB2904-A09C-479D-9C98-DD9FCB7A0A73.txt",
+        "timestamp" : 1798516066.341
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "DEE68DDC-ED8B-4C57-B4DE-7EF4E087EB65.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Controls selected\" StaticText`_0_70C21A9E-AD2F-4CB5-83C1-305B69E63D43.txt",
+        "timestamp" : 1798516065.442
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "BC9E927F-6425-4DC5-B0C6-0819554794A0.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Controls selected\" StaticText`_0_99EAB307-6CC6-4BD0-A983-B721287A2863.txt",
+        "timestamp" : 1798516064.856
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "A95FA4EC-454D-4D97-8B9F-EC4D021BA793",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-29 at 03.47.42 AM",
+        "timestamp" : 1798516062.458
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "2C0308A1-6BEB-419C-BF88-D7575CF8CDD6",
+        "deviceName" : "check duo",
+        "exportedFileName" : "AF19F21F-71F0-437C-8E1F-7E394ED51385.mp4",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screen Recording 2026-12-29 at 03.47.18 AM.mp4",
+        "timestamp" : 1798516038.156
+      }
+    ],
+    "testIdentifier" : "IntegrationUITests/testFiveTabGalaxyMenu()",
+    "testIdentifierURL" : "test://com.apple.xcode/GalaxyBluetooth/GalaxyBluetoothUITests/IntegrationUITests/testFiveTabGalaxyMenu"
+  }
+]
