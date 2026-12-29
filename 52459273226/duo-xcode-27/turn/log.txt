@@ -1,0 +1,64 @@
+display now LCD-1 [2007, 2853]
+exit 3 xcrun simctl terminate 82A02D8F-91B5-48F1-9040-F2ADFFD69B95 link.galaxy.bluetooth.natehuby76 IXErrorDomain, code=3):
+Simulator device failed to terminate link.galaxy.bluetooth.natehuby76.
+found nothing to terminate
+Underlying error (domain=NSPOSIXErrorDomain, code=3):
+	The request to terminate "link.galaxy.bluetooth.natehuby76" failed. found nothing to terminate
+	found nothing to terminate
+
+0-a-upright-home {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 18, 'bar': [867, 381, 84, 254], 'side': 84, 'insets': [0, 0, 34, 84], 'window': [951, 669]}
+0-a-upright-home tab Car bar home side 84 insets [0, 0, 34, 84] window [951, 669] shot True
+0-b-turned-home {'shows': False, 'keyboard': True, 'editor': False, 'barHeight': 50, 'bodies': 25, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+0-b-turned-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+0-b-turned-settings {'shows': False, 'keyboard': True, 'editor': False, 'barHeight': 50, 'bodies': 25, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+0-b-turned-settings tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+0-c-opened-turned-home {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 18, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+0-c-opened-turned-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+0-c-opened-turned-routes {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 22, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+0-c-opened-turned-routes tab Galaxy bar routes side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+0-d-other-way-home {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 25, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+0-d-other-way-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+0-e-back-upright-home {'shows': True, 'keyboard': True, 'editor': False, 'barHeight': 50, 'bodies': 30, 'bar': [867, 381, 84, 254], 'side': 84, 'insets': [0, 0, 34, 84], 'window': [951, 669]}
+0-e-back-upright-home tab Car bar home side 84 insets [0, 0, 34, 84] window [951, 669] shot True
+0-f-turned-again-home {'shows': False, 'keyboard': True, 'editor': False, 'barHeight': 50, 'bodies': 30, 'bar': [585, 663, 84, 254], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+0-f-turned-again-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+1-a-upright-home {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 20, 'bar': [833.8333333333334, 573, 150.33333333333337, 62], 'side': 84, 'insets': [0, 0, 34, 84], 'window': [951, 669]}
+1-a-upright-home tab Car bar home side 84 insets [0, 0, 34, 84] window [951, 669] shot True
+1-b-turned-home {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 24, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+1-b-turned-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+1-b-turned-settings {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 28, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+1-b-turned-settings tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+1-c-opened-turned-home {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 18, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+1-c-opened-turned-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+1-c-opened-turned-routes {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 23, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+1-c-opened-turned-routes tab Galaxy bar routes side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+1-d-other-way-home {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 30, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+1-d-other-way-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+1-e-back-upright-home {'shows': True, 'keyboard': True, 'editor': False, 'barHeight': 50, 'bodies': 34, 'bar': [833.8333333333334, 585, 150.33333333333337, 50], 'side': 84, 'insets': [0, 0, 34, 84], 'window': [951, 669]}
+1-e-back-upright-home tab Car bar home side 84 insets [0, 0, 34, 84] window [951, 669] shot True
+1-f-turned-again-home {'shows': False, 'keyboard': True, 'editor': False, 'barHeight': 50, 'bodies': 34, 'bar': [585, 663, 84, 254], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+1-f-turned-again-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+3-a-upright-home {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 17, 'bar': [867, 381, 84, 254], 'side': 84, 'insets': [0, 0, 34, 84], 'window': [951, 669]}
+3-a-upright-home tab Car bar home side 84 insets [0, 0, 34, 84] window [951, 669] shot True
+3-b-turned-home {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 21, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+3-b-turned-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+3-b-turned-settings {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 25, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+3-b-turned-settings tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+2-a-upright-home {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 17, 'bar': [867, 381, 84, 254], 'side': 84, 'insets': [0, 0, 34, 84], 'window': [951, 669]}
+2-a-upright-home tab Car bar home side 84 insets [0, 0, 34, 84] window [951, 669] shot True
+2-b-turned-home {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 21, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+2-b-turned-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+2-b-turned-settings {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 25, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+2-b-turned-settings tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+4-a-upright-home {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 19, 'bar': [867, 381, 84, 254], 'side': 84, 'insets': [0, 0, 34, 84], 'window': [951, 669]}
+4-a-upright-home tab Car bar home side 84 insets [0, 0, 34, 84] window [951, 669] shot True
+4-b-turned-home {'shows': False, 'keyboard': True, 'editor': False, 'barHeight': 50, 'bodies': 21, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+4-b-turned-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+4-b-turned-settings {'shows': False, 'keyboard': True, 'editor': False, 'barHeight': 50, 'bodies': 21, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+4-b-turned-settings tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+5-a-upright-home {'shows': True, 'keyboard': False, 'editor': False, 'barHeight': 50, 'bodies': 19, 'bar': [867, 381, 84, 254], 'side': 84, 'insets': [0, 0, 34, 84], 'window': [951, 669]}
+5-a-upright-home tab Car bar home side 84 insets [0, 0, 34, 84] window [951, 669] shot True
+5-b-turned-home {'shows': False, 'keyboard': True, 'editor': False, 'barHeight': 50, 'bodies': 20, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+5-b-turned-home tab Car bar home side 0 insets [82, 0, 34, 0] window [669, 951] shot True
+5-b-turned-settings {'shows': False, 'keyboard': True, 'editor': False, 'barHeight': 50, 'bodies': 20, 'bar': [0, 867, 669, 50], 'side': 0, 'insets': [82, 0, 34, 0], 'window': [669, 951]}
+5-b-turned-settings tab Galaxy bar settings side 0 insets [82, 0, 34, 0] window [669, 951] shot True
