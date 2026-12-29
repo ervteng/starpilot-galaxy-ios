@@ -1,0 +1,42 @@
+== large fixed 2AB39DA4-BDE2-413E-B992-7FB75EAB58F4
+exit 3 xcrun simctl terminate 2AB39DA4-BDE2-413E-B992-7FB75EAB58F4 link.galaxy.bluetooth.natehuby76 IXErrorDomain, code=3):
+Simulator device failed to terminate link.galaxy.bluetooth.natehuby76.
+found nothing to terminate
+Underlying error (domain=NSPOSIXErrorDomain, code=3):
+	The request to terminate "link.galaxy.bluetooth.natehuby76" failed. found nothing to terminate
+	found nothing to terminate
+
+1-home tab Car bar home side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-map tab Navigation bar map side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-settings tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-routes tab Galaxy bar routes side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-more tab Settings bar more side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+sections ['section-0=Driving', 'section-1=Visual', 'section-2=Cameras', 'section-3=Sounds', 'section-4=Models', 'section-5=Nav Settings', 'section-6=Vehicle', 'section-7=Phone', 'section-8=Connections', 'section-9=System'] items ['home=Home', 'toggles=Settings', 'navigation=Navigation', 'updates=Updates', 'store=ZeroG', 'routes=Routes', 'back=Back', 'search=Search Galaxy', 'theme=Switch to light mode']
+1-settings-00-Driving tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-settings-01-Visual tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-settings-02-Cameras tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-settings-03-Sounds tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-settings-04-Models tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-settings-05-Nav_Settings tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-settings-06-Vehicle tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-settings-07-Phone tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-settings-08-Connections tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-settings-09-System tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-galaxy-dashboard tab Galaxy bar home side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-galaxy-navigation tab Galaxy bar more side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-galaxy-system tab Galaxy bar more side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-galaxy-zerog tab Galaxy bar more side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-galaxy-controls_page_pip tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-galaxy-cameras_live tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-galaxy-bluetooth_controllers tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-app-live tab Live View bar more side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-app-diagnostics tab Diagnostics bar more side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-app-logs tab Logs & support bar more side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+1-typing tab Logs & support bar more side 0 insets [62, 0, 347, 0] window [440, 956] shows False keyboard True shot True
+1-typing-done tab Logs & support bar more side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+2-landscapeLeft-home tab Car bar home side 0 insets [0, 62, 20, 62] window [956, 440] shows True keyboard False shot True
+2-landscapeLeft-settings tab Galaxy bar settings side 0 insets [0, 62, 20, 62] window [956, 440] shows True keyboard False shot True
+2-portrait-home tab Car bar home side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+2-portrait-settings tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+8-light-home tab Car bar home side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True
+8-light-settings tab Galaxy bar settings side 0 insets [62, 0, 34, 0] window [440, 956] shows True keyboard False shot True

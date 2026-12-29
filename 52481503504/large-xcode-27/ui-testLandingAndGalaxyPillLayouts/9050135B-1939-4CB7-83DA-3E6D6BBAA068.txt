@@ -1,0 +1,35 @@
+Application, 0x10785cdc0, pid: 26247, label: 'StarPilot BT' <App element pid: 26247>
+  Window (Main), 0x10785ebc0, {{0.0, 0.0}, {956.0, 440.0}} <AX element pid: 26247, elementOrHash.elementID: 4531568640.3>
+    Other, 0x10785ee40, {{0.0, 0.0}, {956.0, 440.0}} <AX element pid: 26247, elementOrHash.elementID: 4533531776.4>
+      Other, 0x10785f0c0, {{0.0, 0.0}, {956.0, 440.0}} <AX element pid: 26247, elementOrHash.elementID: 4533636864.5>
+        Other, 0x10785e940, {{0.0, 0.0}, {956.0, 440.0}} <AX element pid: 26247, elementOrHash.elementID: 4531423744.6>
+          Other, 0x10785f200, {{0.0, 0.0}, {956.0, 440.0}} <AX element pid: 26247, elementOrHash.elementID: 4692138560.7>
+            Other, 0x10785fac0, {{62.0, 0.0}, {832.0, 420.0}} <AX element pid: 26247, elementOrHash.elementID: 4532719104.8>
+            WebView, 0x10785ea80, {{62.0, 0.0}, {832.0, 440.0}} <AX element pid: 26247, elementOrHash.elementID: 4531208192.9>
+              WebView, 0x10785e800, {{62.0, 0.0}, {832.0, 440.0}} <AX element pid: 26247, elementOrHash.elementID: 4531210752.18>
+                WebView, 0x10785ca00, {{62.0, 0.0}, {832.0, 440.0}} <AX element pid: 26247, elementOrHash.elementID: 4548629504.32>
+                  Other, 0x10785fc00, {{0.0, 0.0}, {832.0, 440.0}} <AX element pid: 26247, elementOrHash.elementID: 11203394533838335843.9999>
+                    Other, 0x10785e300, {{0.0, 0.0}, {832.0, 440.0}} <AX element pid: 27488, elementOrHash.elementID: 4338814528.3>
+                      Other, 0x10785f480, {{62.0, 0.0}, {832.0, 440.0}} <AX element pid: 27488, elementOrHash.elementID: 5226096480.4>
+                        Other, 0x10785f700, {{62.0, 0.0}, {832.0, 440.0}}, Focused <AX element pid: 27488, elementOrHash.elementID: 5226096512.5>
+                          Other, 0x1113a2080, {{62.0, 0.0}, {832.0, 213.0}}, label: 'main', Focused <AX element pid: 27488, elementOrHash.elementID: 5226096672.6>
+                            Other, 0x1113a3c00, {{74.0, 8.0}, {808.0, 44.0}}, label: 'Galaxy layout preview', value: 1, Focused <AX element pid: 27488, elementOrHash.elementID: 5226096704.7>
+                              StaticText, 0x1113a3d40, {{74.0, 8.0}, {366.0, 44.0}}, label: 'Galaxy layout preview', value: Galaxy layout prev..., Focused <AX element pid: 27488, elementOrHash.elementID: 5226096768.9>
+                            Other, 0x1113a3e80, {{74.0, 76.0}, {808.0, 24.0}}, Focused <AX element pid: 27488, elementOrHash.elementID: 5226096736.8>
+                              StaticText, 0x1113a21c0, {{74.0, 76.0}, {122.0, 24.0}}, label: 'Home selected', value: Home selected, Focused <AX element pid: 27488, elementOrHash.elementID: 5226096800.10>
+                Other, 0x1113a1cc0, {{861.0, 0.0}, {30.0, 440.0}}, label: 'Vertical scroll bar, 1 page', value: 0% <AX element pid: 26247, elementOrHash.elementID: 4532724224.21>
+                  Other, 0x1113a1e00, {{888.0, 430.0}, {3.0, 7.0}} <AX element pid: 26247, elementOrHash.elementID: 4532532800.23>
+                Other, 0x1113a1a40, {{62.0, 407.0}, {832.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0% <AX element pid: 26247, elementOrHash.elementID: 4532722688.22>
+                  Other, 0x1113a1b80, {{884.0, 434.0}, {7.0, 3.0}} <AX element pid: 26247, elementOrHash.elementID: 4532532352.24>
+                Other, 0x1049c7c00, {{861.0, 0.0}, {30.0, 440.0}}, label: 'Vertical scroll bar, 1 page', value: 0% <AX element pid: 26247, elementOrHash.elementID: 4532724224.21>
+                  Other, 0x1049c75c0, {{888.0, 430.0}, {3.0, 7.0}} <AX element pid: 26247, elementOrHash.elementID: 4532532800.23>
+                Other, 0x1049c7840, {{62.0, 407.0}, {832.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0% <AX element pid: 26247, elementOrHash.elementID: 4532722688.22>
+                  Other, 0x1049c7d40, {{884.0, 434.0}, {7.0, 3.0}} <AX element pid: 26247, elementOrHash.elementID: 4532532352.24>
+            Other, 0x1049c5400, {{198.0, 364.0}, {560.0, 52.0}} <AX element pid: 26247, elementOrHash.elementID: 4692138400.16>
+            Button, 0x1049c70c0, {{202.0, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-home', label: 'Home', Selected <AX element pid: 26247, elementOrHash.elementID: 4692141760.30>
+              Other, 0x1049c7480, {{202.0, 368.0}, {108.7, 44.0}} <AX element pid: 26247, elementOrHash.elementID: 4692139840.31>
+              Image, 0x1049c7980, {{202.0, 368.0}, {108.7, 44.0}}, identifier: 'house.fill', label: 'Home' <AX element pid: 26247, elementOrHash.elementID: 4692137280.11>
+            Button, 0x1049c7200, {{312.7, 368.0}, {109.0, 44.0}}, identifier: 'main-tab-map', label: 'Map' <AX element pid: 26247, elementOrHash.elementID: 4692137440.12>
+            Button, 0x1049c7ac0, {{423.7, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-settings', label: 'Settings' <AX element pid: 26247, elementOrHash.elementID: 4692137600.13>
+            Button, 0x112170000, {{534.3, 368.0}, {109.0, 44.0}}, identifier: 'main-tab-routes', label: 'Routes' <AX element pid: 26247, elementOrHash.elementID: 4692137760.14>
+            Button, 0x112170140, {{645.3, 368.0}, {108.7, 44.0}}, identifier: 'main-tab-more', label: 'More' <AX element pid: 26247, elementOrHash.elementID: 4692138080.20>
