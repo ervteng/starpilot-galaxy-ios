@@ -1,0 +1,53 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "7174CD2F-BECB-4FB6-B1E7-EA8E97763777",
+        "deviceName" : "check large",
+        "exportedFileName" : "C5F3F364-3957-4B5A-8F02-B6B144C5C230.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "One bar on more_0_F1E73973-2D79-4A00-A31D-9874BBC79F06.png",
+        "timestamp" : 1798553663.313
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "7174CD2F-BECB-4FB6-B1E7-EA8E97763777",
+        "deviceName" : "check large",
+        "exportedFileName" : "637CB811-13C8-4324-B180-B16761A6CADB.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "One bar on routes_0_68BADCE9-0276-4648-B5E4-2FC260342FE9.png",
+        "timestamp" : 1798553658.44
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "7174CD2F-BECB-4FB6-B1E7-EA8E97763777",
+        "deviceName" : "check large",
+        "exportedFileName" : "423A268D-F088-43A1-96E6-A28D6A20012C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "One bar on settings_0_49C10E09-16EE-4E7A-AA17-693C51B0CE3E.png",
+        "timestamp" : 1798553655.337
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "7174CD2F-BECB-4FB6-B1E7-EA8E97763777",
+        "deviceName" : "check large",
+        "exportedFileName" : "EBE937A6-8A22-4CDB-AFF8-7EA8A5DA04D3.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "One bar on map_0_FD75231F-4A39-4438-9000-74942443C9CB.png",
+        "timestamp" : 1798553652.261
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "7174CD2F-BECB-4FB6-B1E7-EA8E97763777",
+        "deviceName" : "check large",
+        "exportedFileName" : "8FD322FE-53EC-42B6-965F-262B30C4949D.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "One bar on home_0_0AB9B1D4-94CF-4788-B1D9-CA52500C0D21.png",
+        "timestamp" : 1798553646.604
+      }
+    ],
+    "testIdentifier" : "IntegrationUITests/testOneBarOnEveryTab()",
+    "testIdentifierURL" : "test://com.apple.xcode/GalaxyBluetooth/GalaxyBluetoothUITests/IntegrationUITests/testOneBarOnEveryTab"
+  }
+]

@@ -1,0 +1,41 @@
+exit 3 xcrun simctl terminate 7174CD2F-BECB-4FB6-B1E7-EA8E97763777 link.galaxy.bluetooth.natehuby76 IXErrorDomain, code=3):
+Simulator device failed to terminate link.galaxy.bluetooth.natehuby76.
+found nothing to terminate
+Underlying error (domain=NSPOSIXErrorDomain, code=3):
+	The request to terminate "link.galaxy.bluetooth.natehuby76" failed. found nothing to terminate
+	found nothing to terminate
+
+RACE routes settings wait 0 loading True ended settings OK
+RACE settings routes wait 0 loading True ended routes OK
+RACE routes settings wait 0.15 loading True ended settings OK
+RACE settings routes wait 0.15 loading True ended routes OK
+RACE routes settings wait 0.4 loading True ended settings OK
+RACE settings routes wait 0.4 loading True ended routes OK
+RACE routes settings wait 0.8 loading True ended settings OK
+RACE settings routes wait 0.8 loading True ended routes OK
+timeout xcrun simctl terminate 7174CD2F-BECB-4FB6-B1E7-EA8E97763777
+RACE routes settings wait 0 loading False ended settings OK
+RACE settings routes wait 0 loading True ended routes OK
+RACE routes settings wait 0.15 loading True ended settings OK
+RACE settings routes wait 0.15 loading True ended routes OK
+RACE routes settings wait 0.4 loading True ended settings OK
+RACE settings routes wait 0.4 loading True ended routes OK
+RACE routes settings wait 0.8 loading True ended settings OK
+RACE settings routes wait 0.8 loading True ended routes OK
+RACE routes settings wait 0 loading True ended settings OK
+RACE settings routes wait 0 loading True ended routes OK
+RACE routes settings wait 0.15 loading True ended settings OK
+RACE settings routes wait 0.15 loading True ended routes OK
+RACE routes settings wait 0.4 loading True ended settings OK
+RACE settings routes wait 0.4 loading True ended routes OK
+RACE routes settings wait 0.8 loading True ended settings OK
+RACE settings routes wait 0.8 loading True ended routes OK
+RACE routes settings wait 0 loading True ended settings OK
+RACE settings routes wait 0 loading True ended routes OK
+RACE routes settings wait 0.15 loading True ended settings OK
+RACE settings routes wait 0.15 loading True ended routes OK
+RACE routes settings wait 0.4 loading True ended settings OK
+RACE settings routes wait 0.4 loading True ended routes OK
+RACE routes settings wait 0.8 loading True ended settings OK
+RACE settings routes wait 0.8 loading True ended routes OK
+RACE TOTAL 32 BAD 0
