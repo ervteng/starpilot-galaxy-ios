@@ -1,0 +1,33 @@
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testFirstTap]' started.
+HIT 0 side home=yes@0.00+0.13 map=yes@0.21+0.08 settings=yes@0.30+0.05 routes=yes@0.35+0.05 more=yes@0.40+0.08 tap home@2.18 WORKED
+HIT 1 side map=yes@0.00+0.27 settings=yes@0.27+0.13 routes=yes@0.40+0.12 more=yes@0.52+0.09 home=yes@0.61+0.09 tap map@3.06 WORKED
+HIT 2 up settings=yes@0.00+0.22 routes=yes@0.22+0.48 more=yes@0.70+0.21 home=yes@0.91+0.27 map=yes@1.18+0.45 tap settings@3.32 WORKED
+HIT 3 side routes=yes@0.00+0.32 more=yes@0.32+0.12 home=yes@0.45+0.11 map=yes@0.56+0.09 settings=yes@0.65+0.19 tap routes@2.71 WORKED
+HIT 4 side more=yes@0.00+0.18 home=yes@0.18+0.14 map=yes@0.32+0.12 settings=yes@0.44+0.06 routes=yes@0.51+0.07 tap more@2.15 WORKED
+HIT 5 up home=yes@0.00+0.31 map=yes@0.31+0.20 settings=yes@0.50+0.15 routes=yes@0.66+0.24 more=yes@0.89+0.13 tap home@2.93 WORKED
+HIT 6 side map=yes@0.00+0.06 settings=yes@0.06+0.07 routes=yes@0.13+0.06 more=yes@0.19+0.07 home=yes@0.27+0.12 tap map@2.86 WORKED
+HIT 7 side settings=yes@0.00+0.31 routes=yes@0.31+0.15 more=yes@0.46+0.12 home=yes@0.58+0.13 map=yes@0.71+0.91 tap settings@3.17 WORKED
+HIT 8 up routes=yes@0.00+0.07 more=yes@0.07+0.10 home=yes@0.17+0.10 map=yes@0.27+0.09 settings=yes@0.35+0.08 tap routes@1.95 WORKED
+HIT 9 side more=yes@0.00+0.13 home=yes@0.13+0.24 map=yes@0.36+0.14 settings=yes@0.51+0.04 routes=yes@0.55+0.04 tap more@2.01 WORKED
+HIT 10 side home=yes@0.00+0.09 map=yes@0.09+0.16 settings=yes@0.26+0.15 routes=yes@0.40+0.11 more=yes@0.51+0.22 tap home@2.26 WORKED
+HIT 11 up map=yes@0.00+0.63 settings=yes@0.63+0.72 routes=yes@1.35+0.66 more=yes@2.01+0.33 home=yes@2.34+0.30 tap map@6.39 WORKED
+HIT 12 side settings=yes@0.00+0.21 routes=yes@0.21+0.42 more=yes@0.62+0.22 home=yes@0.85+0.12 map=yes@0.97+0.13 tap settings@2.69 WORKED
+HIT 13 side routes=yes@0.00+0.32 more=yes@0.32+0.15 home=yes@0.47+0.10 map=yes@0.57+0.12 settings=yes@0.68+0.19 tap routes@2.46 WORKED
+HIT 14 up more=yes@0.00+0.15 home=yes@0.15+0.14 map=yes@0.29+0.16 settings=yes@0.45+0.15 routes=yes@0.60+0.32 tap more@3.70 WORKED
+HIT 15 side home=yes@0.00+0.07 map=yes@0.07+0.09 settings=yes@0.16+0.13 routes=yes@0.29+0.13 more=yes@0.42+0.21 tap home@2.31 WORKED
+HIT 16 side map=yes@0.00+0.16 settings=yes@0.16+0.10 routes=yes@0.26+0.07 more=yes@0.33+0.06 home=yes@0.39+0.05 tap map@2.73 WORKED
+HIT 17 up settings=yes@0.00+0.18 routes=yes@0.18+0.27 more=yes@0.45+0.15 home=yes@0.60+0.08 map=yes@0.68+0.10 tap settings@2.21 WORKED
+HIT 18 side routes=yes@0.00+0.08 more=yes@0.08+0.07 home=yes@0.15+0.10 map=yes@0.25+0.08 settings=yes@0.33+0.08 tap routes@1.85 WORKED
+HIT 19 side more=yes@0.00+0.07 home=yes@0.07+0.09 map=yes@0.16+0.08 settings=yes@0.24+0.13 routes=yes@0.37+0.17 tap more@1.94 WORKED
+HIT 20 up home=yes@0.00+0.08 map=yes@0.08+0.09 settings=yes@0.17+0.08 routes=yes@0.25+0.11 more=yes@0.35+0.13 tap home@2.17 WORKED
+HIT 21 side map=yes@0.00+0.08 settings=yes@0.08+0.06 routes=yes@0.14+0.11 more=yes@0.24+0.06 home=yes@0.30+0.14 tap map@3.07 WORKED
+HIT 22 side settings=yes@0.00+0.06 routes=yes@0.06+0.07 more=yes@0.13+0.09 home=yes@0.22+0.07 map=yes@0.28+0.13 tap settings@1.70 WORKED
+HIT 23 up routes=yes@0.00+0.13 more=yes@0.13+0.20 home=yes@0.33+0.17 map=yes@0.51+0.24 settings=yes@0.74+0.24 tap routes@2.46 WORKED
+HIT 24 side more=yes@0.00+1.01 home=yes@1.01+0.16 map=yes@1.18+0.33 settings=yes@1.51+0.34 routes=yes@1.85+0.22 tap more@3.91 WORKED
+HIT 25 side home=yes@0.00+0.17 map=yes@0.17+0.14 settings=yes@0.30+0.12 routes=yes@0.42+0.09 more=yes@0.51+0.09 tap home@2.19 WORKED
+HIT 26 up map=yes@0.00+0.09 settings=yes@0.09+0.10 routes=yes@0.19+0.08 more=yes@0.27+0.07 home=yes@0.34+0.07 tap map@2.81 WORKED
+HIT 27 side settings=yes@0.00+0.23 routes=yes@0.23+0.10 more=yes@0.33+0.11 home=yes@0.45+0.13 map=yes@0.57+0.47 tap settings@2.85 WORKED
+HIT 28 side routes=yes@0.00+0.09 more=yes@0.09+0.10 home=yes@0.19+0.08 map=yes@0.26+0.13 settings=yes@0.40+0.18 tap routes@2.15 WORKED
+HIT 29 up more=yes@0.00+0.28 home=yes@0.28+0.12 map=yes@0.40+0.09 settings=yes@0.49+0.08 routes=yes@0.57+0.09 tap more@2.25 WORKED
+Test Case '-[GalaxyBluetoothUITests.IntegrationUITests testFirstTap]' passed (704.747 seconds).
+** TEST EXECUTE SUCCEEDED **
