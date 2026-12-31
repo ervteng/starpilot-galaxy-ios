@@ -24,7 +24,7 @@ Expect to fix a few compile errors first.
 
 The whole overlay shows on the phone's own screen. It needs no CarPlay entitlement, comma or Bluetooth.
 
-1. Open `GalaxyBluetooth.xcodeproj`, choose an iOS Simulator and run it. A real iPhone also needs your own team, bundle identifiers and app group. If your profile has no CarPlay entitlement, take the two `carplay` lines out of `CarPlay.entitlements` in your local copy.
+1. Open `GalaxyBluetooth.xcodeproj`, choose an iOS Simulator and run it. For a real iPhone, keep the project's signing settings if you're on its Apple developer team. Otherwise change the team, bundle identifiers and app group in your local copy, and take both CarPlay entitlements out of `CarPlay.entitlements` if yours has none.
 2. Run the unit tests (**Product → Test**).
 3. In **Navigation settings → Map appearance**, choose the Mapbox display map and save your public token. Leave **Show path, lanes and cars** on.
 4. Put a `.spadlog` file in the Files app. In the Simulator, drag it onto the window. `tools/rlog_to_spad.py` in the plugin's repository makes one from your own logs. Keep those files out of this repository: they contain where you drove.
