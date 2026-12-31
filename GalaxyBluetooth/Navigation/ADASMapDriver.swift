@@ -27,8 +27,8 @@ final class ADASMapDriver: ObservableObject {
         static let route = "galaxy-selected-route"
     }
 
-    /// The two car files in Models. tools/pack_car_models.py makes them, and says how to swap one.
-    private enum Car: String, CaseIterable { case own = "own-car", other = "other-car" }
+    /// The car files in Models. tools/pack_car_models.py makes them, and says how to swap one.
+    private enum Car: String, CaseIterable { case own = "own-car", ownBraking = "own-car-braking", other = "other-car" }
 
     let stream = ADASStream.shared
     private weak var map: MapboxMap?
@@ -121,7 +121,7 @@ final class ADASMapDriver: ObservableObject {
         let usesModels = hasModels && telemetry.tuning.carStyle == .models
         func add(_ car: Car, _ place: DrivePose, _ color: ADASColor, tint: Double, size: Double) {
             guard usesModels else {
-                for layer in ADASCarBody.layers(at: place, color: color, rise: size) {
+                for layer in ADASCarBody.layers(at: place, color: color, rise: size, brakes: car == .ownBraking) {
                     var block = Feature(geometry: ring(layer.ring))
                     block.properties = ["base": .number(layer.base), "top": .number(layer.top), "color": .string(layer.color.css)]
                     blocks.append(block)
@@ -142,8 +142,10 @@ final class ADASMapDriver: ObservableObject {
             label.properties = ["text": .string(Self.text(distance))]
             labels.append(label)
         }
-        let middle = pose.place(ahead: ADASCarBody.ownMiddle, left: 0)
-        add(.own, DrivePose(x: middle.x, y: middle.y, h: pose.h), ADASOverlayGeometry.white, tint: 0, size: 1)
+        let middle = pose.place(ahead: ADASCarBody.ownMiddle, left: 0), own = DrivePose(x: middle.x, y: middle.y, h: pose.h)
+        add(geometry.brakeLights ? .ownBraking : .own, own, ADASOverlayGeometry.white, tint: 0, size: 1)
+        // The other version stays on the map, too small to see inside the car, so that it is loaded and ready when the lights change.
+        if usesModels { add(geometry.brakeLights ? .own : .ownBraking, own, ADASOverlayGeometry.white, tint: 0, size: 0.001) }
         set(map, ID.models, models)
         set(map, ID.blocks, blocks)
         set(map, ID.labels, labels)

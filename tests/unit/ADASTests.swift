@@ -35,7 +35,7 @@ private struct Packet {
     var reach = 75.0
     var wayOffset: Double?
     var width = 3.6, offCentre = 0.0, lanesLeft = [0.0, 6, 6, 6, 6, 6], lanesRight = [0.0, 6, 6, 6, 6, 6], steps = 0
-    var total = 0, sameWay = 0, oneWay = false, leftHand = false, driverSteers = false
+    var total = 0, sameWay = 0, oneWay = false, leftHand = false, driverSteers = false, brakeLights = false
     var yaw: Double? = 0
 
     var data: Data {
@@ -55,7 +55,7 @@ private struct Packet {
         hundredths(reach); hundredths(wayOffset ?? 0)
         out += [UInt8((width * 50).rounded()), UInt8(bitPattern: Int8((offCentre * 50).rounded()))]
         out += (lanesLeft + lanesRight).map { UInt8($0 * 20) }
-        out += [UInt8(truncatingIfNeeded: steps), UInt8(total), UInt8(sameWay | (oneWay ? 16 : 0) | (leftHand ? 32 : 0) | (driverSteers ? 64 : 0))]
+        out += [UInt8(truncatingIfNeeded: steps), UInt8(total), UInt8(sameWay | (oneWay ? 16 : 0) | (leftHand ? 32 : 0) | (driverSteers ? 64 : 0) | (brakeLights ? 128 : 0))]
         u16(yaw.map { Int(($0 * 100).rounded()) } ?? Int(Int16.min))
         return Data(out)
     }
@@ -117,6 +117,19 @@ final class ADASPacketTests: XCTestCase {
         XCTAssertEqual(f.evidence.width, 3.4, accuracy: 1e-9)
         XCTAssertEqual(f.mapRoad, LaneRoad(sameWay: 2, total: 4, oneWay: false))
         XCTAssertEqual(f.side, 1)
+        XCTAssertFalse(f.brakeLights)
+    }
+
+    func testBrakeLightBit() {
+        var packet = Packet()
+        packet.total = 5; packet.sameWay = 3; packet.oneWay = true
+        let dark = packet.frame
+        packet.brakeLights = true
+        XCTAssertTrue(packet.frame.brakeLights)
+        XCTAssertFalse(dark.brakeLights || packet.frame.driverSteers)
+        XCTAssertEqual(packet.frame.mapRoad, dark.mapRoad)
+        XCTAssertEqual(packet.frame.oneWay, dark.oneWay)
+        XCTAssertEqual(packet.data.count, 90 + 10 * packet.tracks.count, "the same size as before")
     }
 
     func testBadPacketsAreRejected() {
@@ -486,6 +499,35 @@ final class ADASTelemetryTests: XCTestCase {
         XCTAssertEqual(warning(12, 4.5, 4.5), 1, "an ordinary stop never turns red")
         XCTAssertEqual(warning(30, 0.5, 25), 0)
         XCTAssertEqual(warning(100, 5, 25), 0)
+    }
+
+    func testBrakeLights() {
+        let scale = ADASOverlayGeometry.Scale(latitude: 1, zoom: 19, pitch: 70, height: 240)
+        func lit(_ drive: Drive) -> Bool { ADASOverlayGeometry(drive.telemetry, scale: scale).brakeLights }
+        let drive = street { packet, _ in packet.tracks = [(id: 3, kind: 0, distance: 30, left: 0, speed: 0)] }
+        drive.run(2)
+        XCTAssertFalse(lit(drive))
+        let dark = ADASOverlayGeometry(drive.telemetry, scale: scale)
+        drive.packet.brakeLights = true
+        drive.run(0.05)
+        XCTAssertTrue(lit(drive), "with the first packet that says so")
+        let bright = ADASOverlayGeometry(drive.telemetry, scale: scale)
+        XCTAssertEqual(bright.shapes.count - dark.shapes.count, 3, "a glow behind our car only")
+        XCTAssertEqual(bright.cars.map(\.color), dark.cars.map(\.color), "other cars look the same")
+        drive.isSilent = true
+        drive.run(0.3)
+        XCTAssertTrue(lit(drive), "a few lost packets don't make them flicker")
+        drive.run(0.3)
+        XCTAssertGreaterThan(drive.telemetry.opacity, 0.5)
+        XCTAssertFalse(lit(drive), "dark when the data is old, before the overlay fades")
+        drive.isSilent = false
+        drive.run(0.05)
+        XCTAssertTrue(lit(drive))
+        drive.packet.brakeLights = false
+        drive.run(0.05)
+        XCTAssertFalse(lit(drive))
+        let place = DrivePose(x: 0, y: 0, h: 0), white = ADASOverlayGeometry.white
+        XCTAssertEqual(ADASCarBody.layers(at: place, color: white, brakes: true).count, ADASCarBody.layers(at: place, color: white).count + 1)
     }
 
     func testOverlayShapes() {
@@ -869,7 +911,7 @@ final class ADASRouteLaneTests: XCTestCase {
     }
 
     func testCarModelsAreInTheApp() throws {
-        for name in ["own-car", "other-car"] {
+        for name in ["own-car", "own-car-braking", "other-car"] {
             let url = try XCTUnwrap(Bundle.main.url(forResource: name, withExtension: "glb"), "\(name).glb is missing from the app")
             XCTAssertEqual(try Data(contentsOf: url).prefix(4), Data("glTF".utf8))
         }

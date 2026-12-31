@@ -247,6 +247,7 @@ struct ADASTuningView: View {
             ("Count from", t.chooser.road == nil ? "none" : t.chooser.source.rawValue + (t.chooser.source == .mapbox ? ", " + (stream.roads?.source.rawValue ?? "") : "")),
             ("Comma's map says", t.frame?.mapRoad.map { "\($0.sameWay) of \($0.total)" } ?? "nothing"),
             ("Moved right by", meters(t.shift)),
+            ("Brake lights", t.brakeLights ? "on" : "off"),
             ("Driver steers", stream.driverSteers ? "yes" : "no"),
             ("Mapbox", stream.roads.map { $0.note.isEmpty ? $0.source.rawValue : $0.note } ?? "not asked"),
         ]

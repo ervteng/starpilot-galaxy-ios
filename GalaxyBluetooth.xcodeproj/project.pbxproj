@@ -78,6 +78,7 @@ D15C00000000000000000901 = {isa = PBXBuildFile; fileRef = D15C000000000000000009
 		C0AA00000000000000000005 /* Sora-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0AA00000000000000000006 /* Sora-OFL.txt */; };
 		C0AA00000000000000000003 /* Sora.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0AA00000000000000000004 /* Sora.ttf */; };
 		ADA500000000000000000C01 /* own-car.glb in Resources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000C02 /* own-car.glb */; };
+		ADA500000000000000000C05 /* own-car-braking.glb in Resources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000C06 /* own-car-braking.glb */; };
 		ADA500000000000000000C03 /* other-car.glb in Resources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000C04 /* other-car.glb */; };
 		C0AA00000000000000000001 /* ConnectionSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AA00000000000000000002 /* ConnectionSettingsView.swift */; };
 		D92135C445C249E6A5DC0011 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D92135C445C249E6A5DC0012 /* PrivacyInfo.xcprivacy */; };
@@ -162,6 +163,7 @@ D15C00000000000000000902 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		C0AA00000000000000000006 /* Sora-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Sora-OFL.txt; sourceTree = "<group>"; };
 		C0AA00000000000000000004 /* Sora.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/Sora.ttf; sourceTree = "<group>"; };
 		ADA500000000000000000C02 /* own-car.glb */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Models/own-car.glb"; sourceTree = "<group>"; };
+		ADA500000000000000000C06 /* own-car-braking.glb */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Models/own-car-braking.glb"; sourceTree = "<group>"; };
 		ADA500000000000000000C04 /* other-car.glb */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Models/other-car.glb"; sourceTree = "<group>"; };
 		C0AA00000000000000000002 /* ConnectionSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionSettingsView.swift; sourceTree = "<group>"; };
 		D92135C445C249E6A5DC0012 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -332,6 +334,7 @@ D15C00000000000000000902 /* DiscordReports.swift */,
                 A19E00000000000000000004 /* InfoPlist.xcstrings */,
 				C0AA00000000000000000004 /* Sora.ttf */,
 				ADA500000000000000000C02 /* own-car.glb */,
+				ADA500000000000000000C06 /* own-car-braking.glb */,
 				ADA500000000000000000C04 /* other-car.glb */,
 				C0AA00000000000000000006 /* Sora-OFL.txt */,
 				C0AA00000000000000000008 /* Lucide-LICENSE.txt */,
@@ -436,6 +439,7 @@ D15C00000000000000000902 /* DiscordReports.swift */,
 				606A672A792903E98EFFC2D9 /* Resources/Branding.xcassets in Resources */,
 				C0AA00000000000000000003 /* Sora.ttf in Resources */,
 				ADA500000000000000000C01 /* own-car.glb in Resources */,
+				ADA500000000000000000C05 /* own-car-braking.glb in Resources */,
 				ADA500000000000000000C03 /* other-car.glb in Resources */,
 				C0AA00000000000000000005 /* Sora-OFL.txt in Resources */,
 				C0AA00000000000000000007 /* Lucide-LICENSE.txt in Resources */,

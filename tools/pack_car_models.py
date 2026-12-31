@@ -12,7 +12,7 @@ import json
 import struct
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageChops
 
 COUNT = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
 TYPE = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -85,12 +85,18 @@ def pack(source, target, texture):
                           **({'min': array.min(0).tolist(), 'max': array.max(0).tolist()} if limits else {})})
         return len(accessors) - 1
 
-    def picture(reference):
+    def pixels(reference):
         image = doc['images'][doc['textures'][reference['index']]['source']]
         view = doc['bufferViews'][image['bufferView']]
         start = view.get('byteOffset', 0)
-        out = io.BytesIO()
-        Image.open(io.BytesIO(blob[start:start + view['byteLength']])).convert('RGB').resize((texture, texture), Image.LANCZOS).save(out, 'PNG', optimize=True)
+        return Image.open(io.BytesIO(blob[start:start + view['byteLength']])).convert('RGB')
+
+    def picture(reference, light=None):
+        """light: a glow to paint into the colour too, so that lit lamps show even where a map ignores the glow."""
+        image, out = pixels(reference), io.BytesIO()
+        if light:
+            image = ImageChops.lighter(image, pixels(light).resize(image.size))
+        image.resize((texture, texture), Image.LANCZOS).save(out, 'PNG', optimize=True)
         images.append({'mimeType': 'image/png', 'bufferView': add(out.getvalue())})
         textures.append({'sampler': 0, 'source': len(images) - 1})
         return {'index': len(textures) - 1}
@@ -114,7 +120,7 @@ def pack(source, target, texture):
         new = {k: v for k, v in old.items() if k != 'extensions'}
         new['pbrMetallicRoughness'] = dict(old.get('pbrMetallicRoughness', {}))
         if 'baseColorTexture' in new['pbrMetallicRoughness']:
-            new['pbrMetallicRoughness']['baseColorTexture'] = picture(new['pbrMetallicRoughness']['baseColorTexture'])
+            new['pbrMetallicRoughness']['baseColorTexture'] = picture(new['pbrMetallicRoughness']['baseColorTexture'], old.get('emissiveTexture'))
         if 'emissiveTexture' in new:
             new['emissiveTexture'] = picture(new['emissiveTexture'])
         materials.append(new)

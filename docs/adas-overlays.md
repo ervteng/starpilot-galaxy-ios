@@ -10,7 +10,7 @@ This code was written on Linux, without Xcode.
 
 | | |
 | :--- | :--- |
-| Packets, decryption, position, lane choice, road and overlay shapes | Compiled on Linux. 46 unit tests pass, and results match the plan's browser demo |
+| Packets, decryption, position, lane choice, road and overlay shapes | Compiled on Linux. 48 unit tests pass, and results match the plan's browser demo |
 | Mapbox lanes, stream, map drawing, replay player | Compiled only against hand-written stand-ins for Apple's and Mapbox's frameworks |
 | Bluetooth changes, CarPlay screens, settings, replay screen, project file | Checked for syntax at most. **Never compiled** |
 | Car models | Checked in a small renderer of our own. **Never loaded by Mapbox on iOS**, so their direction and brightness are unconfirmed |
@@ -64,12 +64,14 @@ If the stream stops, the overlay fades within about a second and the usual map r
 
 ## Cars
 
-`Models/own-car.glb` is this car and `Models/other-car.glb` is every other one. Both are original, made for this project from code. No third-party model or licence is involved. To change one:
+`Models/own-car.glb` is this car, `Models/own-car-braking.glb` is the same car with its brake lights on, and `Models/other-car.glb` is every other one. All are original, made for this project from code. No third-party model or licence is involved. To change one:
 
 ```sh
 pip install numpy pillow
 python3 tools/pack_car_models.py new-car.glb GalaxyBluetooth/Models/own-car.glb --texture 1024
 ```
+
+Your car's rear lights come on while the comma reports that its brake lights are on, also when openpilot brakes. They need plugin 0.2.0 and a StarPilot build that can read them for your car. When the data is over half a second old, they go dark. Other cars never show brake lights, because nothing says when they brake.
 
 The script joins the parts and shrinks the picture, so that a car takes 4 or 5 draw calls instead of about 40. If a model can't be loaded, or **Cars** is set to **Plain blocks** in tuning, simple raised shapes take its place. If cars face the wrong way, correct `rotation` in `ADASMapDriver`.
 

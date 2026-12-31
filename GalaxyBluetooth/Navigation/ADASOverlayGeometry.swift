@@ -17,6 +17,8 @@ struct ADASOverlayGeometry {
     }
     private(set) var shapes: [ADASShape] = []
     private(set) var cars: [CarMark] = []
+    /// Our own car shows its brake lights. No other car ever does, because nothing says when they brake.
+    private(set) var brakeLights = false
 
     static let cyan = ADASColor(0.10, 0.86, 1), green = ADASColor(0.16, 1, 0.52), pale = ADASColor(0.55, 0.85, 0.95), gray = ADASColor(0.62, 0.65, 0.72)
     static let amber = ADASColor(1, 0.68, 0.10), red = ADASColor(1, 0.20, 0.17), white = ADASColor(1, 1, 1)
@@ -42,6 +44,10 @@ struct ADASOverlayGeometry {
         path(s, pose, now, scale)
         lane(s.leftLine, s.leftOpacity * (1 - now.mapDrawsLanes) * now.opacity, pose, scale)
         lane(s.rightLine, s.rightOpacity * (1 - now.mapDrawsLanes) * now.opacity, pose, scale)
+        if now.brakeLights {
+            brakeLights = true
+            glow(behind: pose, now.opacity)
+        }
         for car in s.cars { add(car, s, pose, now.opacity) }
     }
 
@@ -89,6 +95,14 @@ struct ADASOverlayGeometry {
         }
     }
 
+    /// The faint red light on the road behind our car.
+    private mutating func glow(behind pose: DrivePose, _ opacity: Double) {
+        for (size, strength) in [(1.0, 0.10), (0.75, 0.12), (0.5, 0.14)] {
+            let ring = (0..<16).map { let a = Double($0) * .pi / 8; return pose.place(ahead: ADASCarBody.ownMiddle - Self.carHalfLength - 0.5 + cos(a) * 1.3 * size, left: sin(a) * 1.5 * size) }
+            shapes.append(ADASShape(kind: .halo, ring: ring, opacity: opacity * strength, color: Self.red))
+        }
+    }
+
     private mutating func add(_ car: ADASTelemetry.Car, _ s: ADASTelemetry.Smoothed, _ pose: DrivePose, _ opacity: Double) {
         let ahead = car.distance + ADASTelemetry.bumper + Self.carHalfLength, place = pose.place(ahead: ahead, left: car.left)
         // Cars near our own path point along it.
@@ -117,13 +131,14 @@ enum ADASCarBody {
     static let ownMiddle = -0.9
 
     /// `rise` from 0 to 1 lets a car grow out of the road as it fades in, because raised shapes can't be transparent one by one.
-    static func layers(at place: DrivePose, color: ADASColor, rise: Double = 1) -> [Layer] {
+    static func layers(at place: DrivePose, color: ADASColor, rise: Double = 1, brakes: Bool = false) -> [Layer] {
         let glass = color.mixed(ADASColor(0.05, 0.06, 0.09), 0.86), dark = color.mixed(ADASColor(0.05, 0.05, 0.07), 0.6)
         // front and back in metres from the middle, half width, heights
         let parts: [(front: Double, back: Double, half: Double, base: Double, top: Double, color: ADASColor)] = [
             (2.32, -2.30, 0.90, 0.16, 0.46, dark), (2.40, -2.38, 0.93, 0.46, 0.82, color), (1.10, -1.92, 0.80, 0.82, 1.18, glass), (0.55, -1.45, 0.70, 1.18, 1.43, color),
         ]
-        return parts.map { part in
+        let lamp = Layer(ring: [(-2.36, 0.8), (-2.36, -0.8), (-2.46, -0.8), (-2.46, 0.8)].map { place.place(ahead: $0.0, left: $0.1) }, base: 0.62 * rise, top: 0.78 * rise, color: ADASColor(1, 0.06, 0.03))
+        return (brakes ? [lamp] : []) + parts.map { part in
             // cut corners make it read as a car and not as a box
             let front = min(0.5, part.half * 0.5), back = min(0.28, part.half * 0.3)
             let outline: [(Double, Double)] = [

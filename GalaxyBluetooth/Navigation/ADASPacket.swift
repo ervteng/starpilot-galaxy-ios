@@ -57,6 +57,8 @@ struct ADASFrame: Equatable {
     let side: Double
     /// The driver is steering by hand.
     let driverSteers: Bool
+    /// The car reports that its own brake lights are on, also when openpilot brakes. False if the comma can't tell.
+    let brakeLights: Bool
     /// Radians a second to the right, or nil when the comma doesn't know.
     let yaw: Double?
 
@@ -106,6 +108,7 @@ struct ADASFrame: Equatable {
         oneWay = way & 16 != 0
         side = way & 32 != 0 ? -1 : 1
         driverSteers = way & 64 != 0
+        brakeLights = way & 128 != 0
         mapRoad = LaneRoad.comma(total: Int(bytes[tail + 19]), sameWay: Int(way & 15), oneWay: oneWay)
         let turn = Int16(bitPattern: u16(tail + 21))
         yaw = turn == .min ? nil : Double(turn) / 100 * .pi / 180

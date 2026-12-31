@@ -87,6 +87,8 @@ final class ADASTelemetry {
     private(set) var smoothed: Smoothed?
     private(set) var opacity = 0.0
     private(set) var age = 0.0
+    /// Our own brake lights, at once and without a fade. Dark when the data is too old to say.
+    var brakeLights: Bool { frame?.brakeLights == true && age <= tuning.warnHold }
     private(set) var pose: DrivePose?
     private(set) var plane: ADASPlane?
     private(set) var positionSource = PositionSource.none
