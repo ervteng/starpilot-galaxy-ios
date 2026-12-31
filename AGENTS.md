@@ -19,5 +19,7 @@
 ```sh
 python3 -m unittest discover -s tests/simulator     # the simulator tools. No Xcode needed
 xcodebuild test -project GalaxyBluetooth.xcodeproj -scheme GalaxyBluetooth -only-testing:GalaxyBluetoothTests \
-  -destination 'platform=iOS Simulator,id=UDID' -derivedDataPath build/simulator
+  -destination 'platform=iOS Simulator,id=UDID' -derivedDataPath build/simulator SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule
 ```
+
+The last two settings are the ones `capture.py` builds with. Without them everything is built again each time you change between the two.

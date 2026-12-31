@@ -150,6 +150,34 @@ final class ADASPacketTests: XCTestCase {
     }
 #endif
 
+    func testTimingAddsUp() throws {
+        var timing = ADASTiming(at: 10)
+        for i in 0..<61 {
+            let start = 10 + Double(i) / 60 + (i > 30 ? 0.1 : 0)
+            timing.add(.shapes, 0.001); timing.add(.sending, 0.002)
+            timing.addFrame(from: start, to: start + 0.004)
+            if i % 3 == 0 { timing.addPacket(behind: -500 + (i == 30 ? 0.09 : 0.01)) }
+        }
+        timing.add(.tiles, 0.061)
+        for i in 0..<30 { timing.addStep(DrivePose(x: 0, y: Double(i) * 0.5 + (i == 9 ? 0.1 : 0), h: 0), speed: 30, at: 10 + Double(i) / 60) }
+        let id = timing.send(at: 10.5)
+        for time in [10.52, 10.9] { timing.loaded(id, at: time) } // the second is news of the same shapes
+        timing.loaded("another source", at: 10.6)
+        let all = timing.summary(at: 11), parts = try XCTUnwrap(all["parts"] as? [String: [Double]])
+        XCTAssertEqual(all["fps"] as? Double, 61)
+        XCTAssertEqual(all["gapWorst"] as? Double ?? 0, 116.67, accuracy: 0.02)
+        XCTAssertEqual(all["gapsOver50"] as? Int, 1)
+        XCTAssertEqual(all["own"] as? Double ?? 0, 4, accuracy: 0.01)
+        XCTAssertEqual(all["lateMiddle"] as? Double, 0)
+        XCTAssertEqual(all["shapesLateWorst"] as? Double ?? 0, 20, accuracy: 0.01)
+        XCTAssertEqual(all["uneven"] as? Double, 0)
+        XCTAssertEqual(all["unevenWorst"] as? Double ?? 0, 10, accuracy: 0.01)
+        XCTAssertEqual(all["lateWorst"] as? Double ?? 0, 80, accuracy: 0.01)
+        XCTAssertEqual(parts, ["shapes": [1, 1], "sending": [2, 2], "tiles": [1, 61]])
+        XCTAssertTrue(JSONSerialization.isValidJSONObject(all))
+        XCTAssertTrue(JSONSerialization.isValidJSONObject(ADASTiming(at: 1).summary(at: 1)), "nothing measured")
+    }
+
     func testBadPacketsAreRejected() {
         for length in 0..<Golden.packet.count { XCTAssertNil(ADASFrame(Golden.packet.prefix(length)), "\(length) bytes") }
         var other = Golden.packet; other[4] = 2
@@ -489,6 +517,26 @@ final class ADASTelemetryTests: XCTestCase {
         drive.run(8)
         XCTAssertEqual(drive.telemetry.positionSource, .phone)
         XCTAssertLessThan(biggest, 0.8, "a frame at this speed is 0.33 m")
+    }
+
+    /// The Mac plays five times as fast on the way to a picture, and moves the simulated phone once a second. That one is then 45 to 200 m behind.
+    func testTheSimulatedPhoneMovesNothing() {
+        let drive = street()
+        drive.telemetry.usesPhone = false
+        drive.packet.speed = 30
+        var next = 1.0, last: ADASPoint?, biggest = 0.0
+        drive.onFrame = { time in
+            if time >= next {
+                next += 5
+                let place = drive.plane.coordinate(ADASPoint(x: drive.x, y: 30 * max(0, time - 1.5)))
+                drive.telemetry.take(ADASPhoneFix(time: 100 + time, latitude: place.latitude, longitude: place.longitude, heading: nil, speed: 0, accuracy: 5))
+            }
+            XCTAssertNotEqual(drive.telemetry.positionSource, .phone)
+            if let last, time > 4 { biggest = max(biggest, last.distance(to: drive.drawn)) }
+            last = drive.drawn
+        }
+        drive.run(30)
+        XCTAssertLessThan(biggest, 0.6, "a frame at this speed is 0.5 m")
     }
 
     func testPhoneAloneStillGivesAPosition() {
@@ -1206,12 +1254,35 @@ final class ADASLaneTileTests: XCTestCase {
         let heights = try XCTUnwrap(raised.heights)
         XCTAssertEqual(heights.count, raised.points.count)
         XCTAssertEqual(heights[2], 6.05, accuracy: 1e-9)
+        for (a, b) in zip(heights, heights.dropFirst()) { XCTAssertLessThan(abs(b - a), 0.31) }
         XCTAssertLessThan(try XCTUnwrap(heights.last), 5)
-        XCTAssertTrue(shown.pieces.isEmpty)
-        for (a, b) in zip(raised.pieces, raised.pieces.dropFirst()) {
-            XCTAssertEqual(a.ring[1].distance(to: b.ring[0]), 0, accuracy: 1e-9)
+        let eye = ADASEye(place: pose.place(ahead: -25, left: 0), height: 15), pieces = raised.pieces(from: eye)
+        XCTAssertTrue(shown.pieces(from: eye).isEmpty)
+        for (a, b) in zip(pieces, pieces.dropFirst()) {
+            XCTAssertEqual(seen(a.ring[1], a, eye).distance(to: seen(b.ring[0], b, eye)), 0, accuracy: 1e-6)
             XCTAssertLessThan(abs((b.height ?? 0) - (a.height ?? 0)), 0.05)
         }
+    }
+
+    /// The router's line turns a right angle at a street corner. The band has to go round it as a car does, from wherever the car is.
+    func testTheRouteBendsAtAStreetCorner() throws {
+        let line = [ADASPoint(x: 0, y: 0), ADASPoint(x: 0, y: 100), ADASPoint(x: 300, y: 100)]
+        let route = try XCTUnwrap(ADASRoute(line.map { let at = plane.coordinate($0); return (at.latitude, at.longitude) }, plane: plane))
+        for (y, right) in [(20.0, 5.0), (85, 5), (92, 5), (92, -3), (96, 2)] {
+            let shown = ADASRouteLine(route, at: DrivePose(x: right, y: y, h: 0)).points, ways = zip(shown, shown.dropFirst()).map { atan2($1.x - $0.x, $1.y - $0.y) }
+            XCTAssertLessThan(zip(ways, ways.dropFirst()).map { abs(ADASMath.turn($0, $1)) }.max() ?? 9, 0.6, "no corner in it at \(y)")
+            XCTAssertLessThan(zip(shown, shown.dropFirst()).map { a, b in // the car is on it
+                let u = ADASMath.clamp(((right - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / pow(a.distance(to: b), 2), 0, 1)
+                return hypot(right - a.x - (b.x - a.x) * u, y - a.y - (b.y - a.y) * u)
+            }.min() ?? 9, 0.3)
+            XCTAssertEqual(shown.last?.y ?? 0, 100, accuracy: 0.1)
+        }
+    }
+
+    /// Where a corner of a lifted shape shows on the ground behind it, for a camera there.
+    private func seen(_ p: ADASPoint, _ shape: ADASShape, _ eye: ADASEye) -> ADASPoint {
+        let share = eye.height / (eye.height - (shape.height ?? 0))
+        return ADASPoint(x: eye.place.x + (p.x - eye.place.x) * share, y: eye.place.y + (p.y - eye.place.y) * share)
     }
 
     func testARaisedRoadLiftsEverything() {
@@ -1232,12 +1303,14 @@ final class ADASLaneTileTests: XCTestCase {
         XCTAssertGreaterThan(flat.shapes.count, 20)
         XCTAssertEqual(Set(raised.shapes.map(\.kind.rawValue)), Set(flat.shapes.map(\.kind.rawValue)), "the same picture")
         XCTAssertTrue(raised.shapes.allSatisfy { ($0.height ?? 0) > 7.5 })
-        let path = raised.shapes.filter { $0.kind == .path }
+        let path = raised.shapes.filter { $0.kind == .path }, eye = scale.eye(behind: telemetry.drawn!, on: lift.ground)
+        XCTAssertEqual(atan2(eye.place.distance(to: telemetry.drawn!.point), eye.height - 8) * 180 / .pi, 70, accuracy: 1e-6)
         for (a, b) in zip(path, path.dropFirst()) {
-            XCTAssertEqual(a.ring[1].distance(to: b.ring[0]), 0, accuracy: 1e-9, "no holes")
+            for (end, start) in [(1, 0), (2, 3)] { XCTAssertEqual(seen(a.ring[end], a, eye).distance(to: seen(b.ring[start], b, eye)), 0, accuracy: 1e-6, "no gap between two steps, and no overlap") }
             XCTAssertLessThan((b.height ?? 0) - (a.height ?? 0), ADASOverlayGeometry.rise + 1e-9, "no steps to see")
         }
-        for shape in path { XCTAssertGreaterThan((shape.height ?? 0) - lift.at(shape.ring[1].y - (telemetry.drawn?.y ?? 0)), 0.1, "above the road") }
+        for shape in path { XCTAssertGreaterThan((shape.height ?? 0) - lift.at(shape.ring[1].y - (telemetry.drawn?.y ?? 0)), 0.08, "above the road") }
+        XCTAssertLessThan(path.count, 60, "no more pieces than it takes")
         XCTAssertEqual(raised.cars.first?.height ?? 0, lift.at(30 + 1.52 + 2.4), accuracy: 0.3)
         XCTAssertEqual(flat.cars.first?.height, 0)
     }

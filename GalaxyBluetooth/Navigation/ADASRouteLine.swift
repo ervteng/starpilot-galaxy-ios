@@ -4,13 +4,14 @@ import Foundation
 ///
 /// The path is openpilot's and lies on top. The route starts under it, in the car's own lane, and eases over to where the router draws the road.
 /// So the two read as one way on, until the road turns off and only the route goes round. On a raised road it climbs with it.
+/// The router's line has corners where a car drives a bend, so the band is rounded there.
 struct ADASRouteLine: Equatable {
     static let width = 2.2
     private static let step = 8.0, reach = 400.0, behind = 6.0
     /// The car's own place across the road fades out of the line over this distance.
     private static let easing = 120.0
 
-    /// Evenly spaced, so that heights can be given point by point.
+    /// Every 8 m, and closer together in a bend.
     private(set) var points: [ADASPoint] = []
     /// Metres above the ground for each point, or nil on a flat road.
     private(set) var heights: [Double]?
@@ -20,21 +21,34 @@ struct ADASRouteLine: Equatable {
         guard let place = route.snap(pose) else { return }
         let start = max(0, place.along - Self.behind), end = min(route.length, place.along + Self.reach), count = Int((end - start) / Self.step)
         guard count > 0 else { return }
-        var heights: [Double] = [], z = 0.0
+        // How far right of the rounded line the car is. In a corner that isn't the same as right of the router's.
+        let line = route.rounded(at: place.along), across = (pose.x - line.x) * cos(line.h) - (pose.y - line.y) * sin(line.h)
+        func spot(_ along: Double) -> DrivePose {
+            let there = route.rounded(at: along), u = ADASMath.clamp((along - place.along) / Self.easing, 0, 1), at = there.place(ahead: 0, left: -across * (1 - u * u * (3 - 2 * u)))
+            return DrivePose(x: at.x, y: at.y, h: there.h)
+        }
+        var heights: [Double] = [], z = 0.0, last: DrivePose?
         for i in 0...count {
-            let along = start + Double(i) * Self.step, ahead = along - place.along, there = route.pose(at: along)
-            let u = ADASMath.clamp(ahead / Self.easing, 0, 1), right = place.right * (1 - u * u * (3 - 2 * u))
-            let point = there.place(ahead: 0, left: -right)
-            points.append(point)
-            guard lift.isRaised else { continue }
-            if ahead <= 75 { z = lift.at(ahead) } else { z = max(0, height(DrivePose(x: point.x, y: point.y, h: there.h), z) ?? z) }
-            heights.append(z + 0.05) // on the road and under the path
+            let along = start + Double(i) * Self.step, ahead = along - place.along, there = spot(along)
+            if lift.isRaised {
+                if ahead <= 75 { z = lift.at(ahead) } else { z = max(0, height(there, z) ?? z) }
+            }
+            let next = z + 0.05 // on the road and under the path
+            if let last, abs(ADASMath.turn(last.h, there.h)) > 0.15 {
+                for k in 1..<4 {
+                    points.append(spot(along - Self.step * (1 - Double(k) / 4)).point)
+                    if let before = heights.last { heights.append(before + (next - before) / Double(5 - k)) }
+                }
+            }
+            points.append(there.point)
+            if lift.isRaised { heights.append(next) }
+            last = there
         }
         if lift.isRaised { self.heights = heights }
     }
 
-    /// The band on a raised road, as small level steps.
-    var pieces: [ADASShape] {
+    /// The band on a raised road, as small level steps, for a camera there.
+    func pieces(from eye: ADASEye) -> [ADASShape] {
         guard let heights, points.count > 1 else { return [] }
         let sides = points.indices.map { i -> (ADASPoint, ADASPoint) in
             let a = points[max(0, i - 1)], b = points[min(points.count - 1, i + 1)], length = max(0.01, a.distance(to: b))
@@ -43,14 +57,19 @@ struct ADASRouteLine: Equatable {
         }
         var out: [ADASShape] = []
         for i in points.indices.dropLast() {
-            let steps = ADASOverlayGeometry.steps(heights[i + 1] - heights[i])
+            let steps = ADASOverlayGeometry.steps(heights[i + 1] - heights[i], rise: 0.04) // it lies lower than the path, so its steps are smaller
             func at(_ u: Double) -> (ADASPoint, ADASPoint) {
                 (ADASPoint(x: ADASMath.lerp(sides[i].0.x, sides[i + 1].0.x, u), y: ADASMath.lerp(sides[i].0.y, sides[i + 1].0.y, u)),
                  ADASPoint(x: ADASMath.lerp(sides[i].1.x, sides[i + 1].1.x, u), y: ADASMath.lerp(sides[i].1.y, sides[i + 1].1.y, u)))
             }
             for k in 0..<steps {
-                let a = at(Double(k) / Double(steps)), b = at(Double(k + 1) / Double(steps))
-                out.append(ADASShape(kind: .guide, ring: [a.0, b.0, b.1, a.1], opacity: 0.6, height: ADASMath.lerp(heights[i], heights[i + 1], (Double(k) + 0.5) / Double(steps))))
+                let level = ADASMath.lerp(heights[i], heights[i + 1], (Double(k) + 0.5) / Double(steps))
+                func rim(_ u: Double) -> (ADASPoint, ADASPoint) {
+                    let side = at(u), height = ADASMath.lerp(heights[i], heights[i + 1], u)
+                    return (eye.corner(side.0, at: height, on: level), eye.corner(side.1, at: height, on: level))
+                }
+                let a = rim(Double(k) / Double(steps)), b = rim(Double(k + 1) / Double(steps))
+                out.append(ADASShape(kind: .guide, ring: [a.0, b.0, b.1, a.1], opacity: 0.6, height: level))
             }
         }
         return out
@@ -92,9 +111,14 @@ struct ADASRoute {
         return found
     }
 
-    /// The place this far along, facing along the route. The direction is taken over 12 m, so that corners turn smoothly.
-    func pose(at distance: Double) -> DrivePose {
-        let here = point(at: distance), a = point(at: distance - 6), b = point(at: distance + 6)
+    /// The same with its corners rounded: the mean of the line from 10 m before a place to 10 m after it. A right angle becomes a bend as tight as a car's.
+    func rounded(at distance: Double) -> DrivePose {
+        func middle(_ distance: Double) -> ADASPoint {
+            let half = min(10, max(0, distance), max(0, length - distance)), all = (-4...4).map { point(at: distance + half * Double($0) / 4) }
+            // The two ends count half, as they do in the mean of a line.
+            return ADASPoint(x: (all.map(\.x).reduce(0, +) - (all[0].x + all[8].x) / 2) / 8, y: (all.map(\.y).reduce(0, +) - (all[0].y + all[8].y) / 2) / 8)
+        }
+        let here = middle(distance), a = middle(max(0, distance - 2)), b = middle(min(length, distance + 2))
         return DrivePose(x: here.x, y: here.y, h: atan2(b.x - a.x, b.y - a.y))
     }
 

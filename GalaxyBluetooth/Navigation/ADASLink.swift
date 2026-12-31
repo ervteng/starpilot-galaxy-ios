@@ -4,7 +4,7 @@ import Combine
 import CoreLocation
 import CryptoKit
 import MapKit
-import MapboxMaps
+@_spi(Experimental) import MapboxMaps // for its own figures on how long a frame takes
 import Network
 
 /// Takes the place of Bluetooth while a Mac drives the app in the iOS Simulator. See docs/simulator.md.
@@ -47,10 +47,12 @@ final class ADASLink: ObservableObject {
     private var routeChanges: AnyCancellable?
     /// While guiding: new routes because the car had left the old one, and the app's own refresh every two minutes.
     private var reroutes = 0, refreshes = 0
+    private var measuring = Set<AnyCancelable>()
 
     private init(port: UInt16, screen: Screen) {
         self.port = NWEndpoint.Port(rawValue: port)!
         self.screen = screen
+        ADASStream.shared.telemetry.usesPhone = false
         switch UserDefaults.standard.string(forKey: "adas-road") {
         case "own": ADASStream.shared.telemetry.tuning.road = .own
         case "painted": ADASStream.shared.telemetry.tuning.road = .painted
@@ -141,6 +143,8 @@ final class ADASLink: ObservableObject {
         var place: Place?
         var places: [Place]?
         var timeout: Double?
+        /// Start measuring. Without it, stop and tell.
+        var start: Bool?
         /// Latitude, longitude and bearing of places the route has to pass. The last one is the destination.
         var via: [[Double]]?
         /// A whole answer in the form of Mapbox Directions, for a road that no router knows.
@@ -153,6 +157,7 @@ final class ADASLink: ObservableObject {
         case "pace": stream.setPace(command.rate ?? 1)
         case "restart": stream.restartForReplay()
         case "settle": settle(timeout: command.timeout ?? 25)
+        case "timing": measure(command.start == true)
         case "places": save(command.places ?? [])
         case "destination":
             guard let nav = model?.navigationServices.navigation, let place = command.place else { return }
@@ -244,6 +249,38 @@ final class ADASLink: ObservableObject {
                 DispatchQueue.main.async { MainActor.assumeIsolated { self.sendRoute(nav, why: hasLeft ? "off the route" : "refresh") } }
             }
         }
+    }
+
+    // MARK: How long things take
+
+    private func measure(_ isStart: Bool) {
+        let stream = ADASStream.shared
+        measuring.removeAll()
+        guard isStart else {
+            var answer = stream.timing?.summary(at: ADASStream.now) ?? [:]
+            answer["event"] = "timing"
+            send(answer)
+            stream.timing = nil
+            return
+        }
+        stream.timing = ADASTiming(at: ADASStream.now)
+        guard let map else { return }
+        map.onRenderFrameFinished.observe { _ in MainActor.assumeIsolated { ADASStream.shared.timing?.mapFrames += 1 } }.store(in: &measuring)
+        map.onSourceDataLoaded.observe { event in
+            MainActor.assumeIsolated { if let id = event.dataId { ADASStream.shared.timing?.loaded(id, at: ADASStream.now) } }
+        }.store(in: &measuring)
+        map.collectPerformanceStatistics(PerformanceStatisticsOptions([.perFrame, .cumulative], samplingDurationMillis: 5000)) { found in
+            // Names of layers and groups of the style, and milliseconds. No places.
+            var values: [String: Any] = ["render": found.mapRenderDurationStatistics.medianMillis, "renderWorst": found.mapRenderDurationStatistics.maxMillis]
+            if let calls = found.cumulativeStatistics?.drawCalls { values["drawCalls"] = Int(calls) }
+            if let frame = found.perFrameStatistics {
+                values["upload"] = frame.uploadDurationStatistics.medianMillis
+                values["shadows"] = frame.shadowMapDurationStatistics.medianMillis
+                values["groups"] = frame.topRenderGroups.prefix(4).map { ["name": $0.name, "ms": $0.durationMillis] as [String: Any] }
+                values["layers"] = frame.topRenderLayers.prefix(6).map { ["name": $0.name, "ms": $0.durationMillis] as [String: Any] }
+            }
+            ADASStream.shared.timing?.map = values
+        }.store(in: &measuring)
     }
 
     // MARK: Ready for a picture

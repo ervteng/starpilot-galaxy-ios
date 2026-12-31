@@ -29,6 +29,11 @@ GOOD = {"event": "ready", "screen": "drive-map", "hasToken": True, "styleLoaded"
         "needsPairing": False, "map": [0, 0, 60, 36], "hasLocation": True, "routes": 2, "navigating": True, "road": "painted", "ownCarWhole": True, "ownCarOnRoad": True}
 
 
+TIMING = {"event": "timing", "seconds": 1.0, "optimised": True, "frames": 60, "fps": 59.8, "mapFps": 41.0, "gapMiddle": 16.7, "gapWorst": 640.0, "gapsOver25": 3, "gapsOver50": 1, "own": 1.2, "ownWorst": 5.0,
+          "parts": {"shapes": [.2, .4], "sending": [.7, 2.0]}, "packets": 20, "lateMiddle": .4, "lateWorst": 610.0, "sources": 3.0, "shapesLate": 21.0, "shapesLateWorst": 60.0, "uneven": .3, "unevenWorst": 3.0, "viewUpdates": 2, "laneReads": 1, "laneReadWorst": 90.0,
+          "map": {"render": 21.5, "renderWorst": 600.0, "drawCalls": 900, "upload": 1.0, "shadows": 4.0, "groups": [{"name": "3D", "ms": 9.0}], "layers": [{"name": "building", "ms": 4.0}]}}
+
+
 def png(path, colour, size=(60, 130)):
   rows = b"".join(b"\0" + b"".join(bytes(colour(x, y)) for x in range(size[0])) for y in range(size[1]))
   chunk = lambda name, data: struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
@@ -57,6 +62,8 @@ class App:
         self.messages.append((time.monotonic(), kind, data if kind == 1 else json.loads(data)))
         if kind == 2 and self.messages[-1][2]["do"] == "settle":
           self.say({**self.state, **self.guidance()})
+        if kind == 2 and self.messages[-1][2]["do"] == "timing" and not self.messages[-1][2].get("start"):
+          self.say(TIMING)
         if kind == 2 and self.messages[-1][2]["do"] == "go":
           self.say({"event": "note", "text": "Guidance has started"})
         if kind == 2 and self.messages[-1][2]["do"] in ("destination", "via"):
@@ -335,6 +342,36 @@ class Whole(unittest.TestCase):
     self.assertEqual((code, len(mac.apps)), (0, 1), "one screen in one look, from one start of the app")
     self.assertTrue(2 < len(shots) <= 4)
     self.assertTrue(all("-car-map-light-" in shot["file"] for shot in shots))
+
+  def test_where_the_time_goes(self):
+    code, printed, mac = self.timing("--at", "20", "--seconds", "1", "--whole")
+    self.assertEqual(code, 0, printed)
+    for words in ("Build: optimised", "Mapbox 41.0", "640.0 ms at worst", "handing them to Mapbox: 0.7 ms", "slowest layers: building 4.00 ms", "610.0 ms at worst. They left this Mac", "went through the whole drive"):
+      self.assertIn(words, printed)
+    asked = [message for _, kind, message in mac.apps[0].messages if kind == 2]
+    self.assertEqual([message.get("start") for message in asked if message["do"] == "timing"], [True, None])
+    self.assertLess(printed.index("handing them"), printed.index("shapes of the path"), "the largest first")
+
+  def test_a_crash_on_the_way_is_noticed(self):
+    code, printed, _ = self.timing("--at", "20", "--seconds", "1", "--whole", crash=30)
+    self.assertEqual(code, 1)
+    self.assertRegex(printed, r"The app stopped about (29|3[0-9]|4[0-9]) s into the log")
+
+  def timing(self, *words, crash=None):
+    with tempfile.TemporaryDirectory() as folder:
+      mac, build, printed = Mac(folder), Path(folder) / "build", io.StringIO()
+      (build / "Build/Products/Debug-iphonesimulator/GalaxyBluetooth.app").mkdir(parents=True)
+      send = comma.Comma.packet
+
+      def packet(sender, data):
+        if crash and crash <= sender.reached < crash + 10 and any(kind == 2 and message == {"do": "timing"} for _, kind, message in mac.apps[0].messages):
+          with contextlib.suppress(OSError):
+            mac.apps[0].link.shutdown(socket.SHUT_RDWR)
+        return send(sender, data)
+
+      with mock.patch.multiple(capture, run=mac.run, BUILD=build), mock.patch.object(comma, "QUICK", 40), mock.patch.object(comma.Comma, "packet", packet), \
+           mock.patch.object(comma.Phone, "move", lambda *_: None), mock.patch.object(sys, "argv", ["capture.py", "timing", str(LOG), "--no-build", "--port", "0", *words]), contextlib.redirect_stdout(printed):
+        return capture.main(), printed.getvalue(), mac
 
   def test_what_the_picture_itself_shows(self):
     grey, bare, cyan = capture.ROAD, (243, 240, 239), (80, 225, 235)

@@ -65,6 +65,7 @@ All in `GalaxyBluetooth/Navigation`.
 | `ADASRoadSurface`, `ADASOverlayGeometry`, `ADASRouteLine` | The shapes to draw |
 | `ADASMapDriver` | Draws them on the Mapbox map, each frame |
 | `ADASReplayPlayer` | Replay and tuning, in debug builds only |
+| `ADASTiming` | Where the time goes, for `capture.py timing`, in debug builds only |
 | `ADASLink`, `ADASLinkFrames` | Packets from a Mac in place of Bluetooth, in debug builds for the simulator only |
 
 If the stream stops, the overlay fades within about a second and the usual map returns after three.

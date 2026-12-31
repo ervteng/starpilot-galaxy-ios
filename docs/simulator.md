@@ -36,6 +36,10 @@ python3 tools/simulator/capture.py guided ~/starpilot-logs/drive.spadlog --no-bu
 
 The first build after a change of branch downloads the newer Mapbox packages, which takes a while.
 
+**It stops and rushes on purpose.** `drive` and `guided` play five times as fast to each moment and then hold it for the picture. They print when they do. To see the drive as it is, use `watch`.
+
+The build is optimised, because Swift code without that runs many times slower, Mapbox's Swift packages included. `--unoptimised` builds as Xcode does by default, for a debugger. Running from Xcode gives that slower build too.
+
 `drive` builds, installs and starts the app, and takes the log's four best moments in the shape of a car screen (`car-map`). Pictures go to `captures/DATE/`, which git ignores, with a `captures.json` that says GOOD or BAD for each.
 
 | Option | |
@@ -62,6 +66,25 @@ While it plays, type `hold`, `play`, `seek 75`, `speed 0.5`, `ready` or `quit`. 
 ```sh
 xcrun simctl io UDID screenshot captures/mine.png
 ```
+
+In `watch`, the first 25 seconds on the way to `--at` also play five times as fast.
+
+### Does it run smoothly?
+
+```sh
+python3 tools/simulator/capture.py timing ~/starpilot-logs/drive.spadlog --at 265 --whole
+```
+
+It plays 20 s in real time and prints where the time goes, with no places in it. `--whole` then plays the whole log five times as fast, to see that nothing crashes. That takes a minute for a drive of five.
+
+| Line | What it tells |
+| :--- | :--- |
+| `Between frames` | A freeze shows as a long time at worst |
+| `Our own part of a frame` | The overlay's work on the main thread, by part. 16.7 ms is all there is for one frame |
+| `Mapbox's part of a frame` | What the map itself takes, with its slowest layers. The simulator draws on the Mac, so a phone differs |
+| `Our car along the road` | More than a few centimetres is a jitter in our own numbers |
+| `Path and other cars` | How long Mapbox takes to read the shapes. If that varies by a frame or more, they shake against the camera |
+| `Packets` | Late in the app but not on the Mac: the app was busy. Late on both: the Mac was |
 
 ### Which moments
 

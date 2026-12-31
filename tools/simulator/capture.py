@@ -7,6 +7,7 @@
   python3 tools/simulator/capture.py guided ~/drives/mine.spadlog            the same drive with turn-by-turn directions running
   python3 tools/simulator/capture.py navigation --from LAT,LON --to LAT,LON  saved places, route preview and guidance
   python3 tools/simulator/capture.py watch ~/drives/mine.spadlog             live, until you type quit
+  python3 tools/simulator/capture.py timing ~/drives/mine.spadlog --whole    how smoothly it runs and where the time goes, then the whole drive quickly. No pictures
 
 drive and guided take a few pictures in a few minutes. --full takes every moment, on both screens, in light and dark, and is slow.
 Pictures go to captures/, which git ignores. Each one is checked, and captures.json says GOOD or BAD and why.
@@ -32,6 +33,9 @@ import spad
 ROOT = Path(__file__).resolve().parents[2]
 TOKEN = Path.home() / ".config" / "starpilot" / "mapbox-token"
 BUILD = ROOT / "build" / "simulator"
+# Swift code without optimisation is many times slower, Mapbox's Swift packages included, and that shows as lag. This keeps DEBUG and with it the link to the Mac.
+FAST = ["SWIFT_OPTIMIZATION_LEVEL=-O", "SWIFT_COMPILATION_MODE=wholemodule"]
+HELD = "Held for the picture, so the app stands still on purpose. `watch` plays without stopping"
 SHOWS_PLACES = "real map: roads, place names and buildings around the route"
 
 
@@ -86,7 +90,7 @@ def build(phone, args):
     run("xcodebuild", "-resolvePackageDependencies", "-onlyUsePackageVersionsFromResolvedFile", *common)
     print(f"Building. The whole log goes to {log.relative_to(ROOT)}", flush=True)
     with log.open("w") as out:
-      done = subprocess.run(list(map(str, ["xcodebuild", *common, "-configuration", "Debug", "-destination", f"platform=iOS Simulator,id={phone[1]}", "build"])), stdout=out, stderr=subprocess.STDOUT)
+      done = subprocess.run(list(map(str, ["xcodebuild", *common, "-configuration", "Debug", "-destination", f"platform=iOS Simulator,id={phone[1]}", *([] if args.unoptimised else FAST), "build"])), stdout=out, stderr=subprocess.STDOUT)
     if done.returncode:
       lines = list(dict.fromkeys(line for line in log.read_text(errors="replace").splitlines() if re.search(r"\berror:", line)))
       print("\n".join(lines[:40]))
@@ -234,9 +238,11 @@ def drive(args):
     now = None
     for moment in wanted:
       path, bad, state = album.folder / f"ios{phone[0][0]}-{screen}-{look}-{moment.time:05.1f}s-{moment.name}{'' if road == 'auto' else '-' + road}{'-blocks' if blocks else ''}.png", ["not taken"], None
+      print(f"\nOn to {moment.time:.1f} s: {link.QUICK} times as fast, and the last {link.STEADY} s in real time", flush=True)
       comma.seek(log, moment.time, now=now)
       now = moment.time
       comma.hold()
+      print(HELD, flush=True)
       for attempt in range(2):                                    # map tiles are often there the second time
         state = comma.ready()
         bad = picture(phone, path, state, screen, look)
@@ -306,10 +312,13 @@ def guided(args):
       slow = guide.slowly(fixes, route)
       followed, now, reroutes = route.follow(fixes), log[0][0], 0
       for moment in moments:
+        print(f"\nOn to {moment.time:.1f} s", flush=True)
         for a, b, rate in guide.runs(now, moment.time, slow):
+          print(f"  {a:.0f} to {b:.0f} s " + ("in real time" if rate == 1 else f"{rate} times as fast"), flush=True)
           comma.play(log, a, b, rate)
         now = moment.time
         comma.hold()
+        print(HELD, flush=True)
         state = comma.ready()
         path = album.folder / f"{start}-{moment.time:05.1f}s-{moment.name}.png"
         bad = picture(phone, path, state, screen, look, guided=True)
@@ -394,6 +403,67 @@ def watch(args):
   return subprocess.run(comma).returncode
 
 
+PARTS = {"packets": "taking in packets", "position": "position and smoothing", "lanes": "asking for Mapbox's lanes", "tiles": "sorting in new lanes", "height": "road height", "camera": "moving the camera",
+         "road": "painted road", "route": "route band", "shapes": "shapes of the path and cars", "sending": "handing them to Mapbox"}
+
+
+def told(answer, late, moved):
+  """The app's figures and this Mac's own as lines to read. No places in them."""
+  middle = lambda values: sorted(values)[len(values) // 2] * 1000 if values else 0
+  lines = [f"Build: {'optimised' if answer['optimised'] else 'NOT optimised, so these figures say little. Build it again without --unoptimised and --no-build'}",
+           f"Frames: the overlay {answer['fps']} a second, Mapbox {answer['mapFps']}, of 60 at most",
+           f"Between frames: {answer['gapMiddle']} ms usually, {answer['gapWorst']} ms at worst, over 25 ms {answer['gapsOver25']} times, over 50 ms {answer['gapsOver50']} times",
+           f"Our own part of a frame: {answer['own']} ms, {answer['ownWorst']} ms at worst, with {answer['sources']} sources sent"]
+  for name, (mean, worst) in sorted(answer["parts"].items(), key=lambda part: -part[1][0]):
+    lines.append(f"  {PARTS.get(name, name)}: {mean} ms, {worst} ms at worst")
+  drawn = answer.get("map") or {}
+  if drawn:
+    lines.append(f"Mapbox's part of a frame: {drawn['render']:.1f} ms, {drawn['renderWorst']:.1f} ms at worst" + (f", {drawn['drawCalls']} draw calls" if "drawCalls" in drawn else "")
+                 + (f", shadows {drawn['shadows']:.1f} ms, uploads {drawn['upload']:.1f} ms" if "shadows" in drawn else ""))
+    for kind in ("groups", "layers"):
+      if drawn.get(kind):
+        lines.append(f"  slowest {kind}: " + ", ".join(f"{item['name']} {item['ms']:.2f} ms" for item in drawn[kind]))
+  else:
+    lines.append("Mapbox's part of a frame: it gave no figures")
+  lines.append(f"Our car along the road: it moves within {answer['uneven']} cm of its speed from frame to frame, {answer['unevenWorst']} cm at worst")
+  lines.append(f"Path and other cars: Mapbox has read them {answer['shapesLate']} ms after they were sent, {answer['shapesLateWorst']} ms at worst. The camera and our own car don't wait for that")
+  lines += [f"Packets: {answer['packets']} arrived, {answer['lateMiddle']} ms late usually, {answer['lateWorst']} ms at worst. They left this Mac {middle(late):.1f} ms late, {max(late, default=0) * 1000:.1f} ms at worst",
+            f"Also: {answer['viewUpdates']} updates of the map's view, {answer['laneReads']} readings of Mapbox's lanes of up to {answer['laneReadWorst']} ms, "
+            f"{len(moved)} moves of the simulated phone of {middle(moved):.0f} ms each"]
+  return lines
+
+
+def timing(args):
+  """Plays a stretch in real time and says where the time goes. Then, if asked, the whole drive quickly, to see that nothing crashes."""
+  phone, log = pick(args), spad.load(args.log, args.plugin, args.starpilot, args.lamp)
+  start = args.at[0] if args.at else spad.few(log)[0].time
+  start = max(log[0][0], min(start, log[-1][0] - args.seconds))
+  bundle, comma = build(phone, args), link.Comma(args.port, phone[1])
+  launch(phone, bundle, comma, args.screen, args.look, args.road)
+  comma.seek(log, start)
+  comma.phone.took.clear()
+  comma.command("timing", start=True)
+  comma.play(log, start, start + args.seconds)
+  late, moved = comma.late, list(comma.phone.took)
+  comma.command("timing")
+  answer, code = comma.wait("timing", 10), 0
+  if answer is None or "fps" not in answer:
+    print("The app did not answer: it may have crashed", flush=True)
+    code = 1
+  else:
+    print(f"\nFrom {start:.0f} s, {args.seconds:.0f} s in real time, on {phone[2]} with iOS {'.'.join(map(str, phone[0]))}")
+    print("\n".join(told(answer, late, moved)), flush=True)
+    if args.whole:
+      print(f"\nNow the whole drive, {link.QUICK} times as fast", flush=True)
+      comma.command("restart")
+      comma.play(log, log[0][0], log[-1][0] + 1, link.QUICK, lambda: comma.app is None)
+      state = comma.ready(10) if comma.app else None
+      print(f"The app went through the whole drive: {state['packets']} packets" if state else f"The app stopped about {comma.reached:.0f} s into the log: it may have crashed", flush=True)
+      code = 0 if state else 1
+  comma.close()
+  return code
+
+
 def check(args):
   ok = True
 
@@ -428,20 +498,24 @@ def main():
   phone.add_argument("--ios", type=int, default=27)
   phone.add_argument("--udid")
   phone.add_argument("--no-build", action="store_true", help="use the app from the last build")
+  phone.add_argument("--unoptimised", action="store_true", help="build as Xcode does by default, for a debugger. Much slower to run")
   common = argparse.ArgumentParser(add_help=False, parents=[phone])
   common.add_argument("--look", default="light,dark")
   common.add_argument("--port", type=int, default=link.PORT)
   common.add_argument("--out", type=Path, help="another folder for the pictures")
   tasks.add_parser("check")
   tasks.add_parser("build", parents=[phone])
-  for name in ("drive", "guided", "watch"):
+  for name in ("drive", "guided", "watch", "timing"):
     task = tasks.add_parser(name, parents=[common])
     link.add_log_options(task)
     task.add_argument("--at", type=float, action="append", default=[], metavar="SECONDS", help="a moment of your own, and again for more. Otherwise the best ones are found")
-    task.add_argument("--screen", default={"drive": "car-map", "guided": "navigation", "watch": "drive-map"}[name])
+    task.add_argument("--screen", default={"drive": "car-map", "guided": "navigation"}.get(name, "drive-map"))
     task.set_defaults(look="light")
     task.add_argument("--road", choices=("auto", "own", "painted"), default="auto", help="Mapbox's lanes (auto), the same lanes drawn by the app, or always the painted road")
-    if name != "watch":
+    if name == "timing":
+      task.add_argument("--seconds", type=float, default=20, help="how long to measure")
+      task.add_argument("--whole", action="store_true", help="then play the whole log five times as fast, to see that the app gets through it")
+    if name in ("drive", "guided"):
       task.add_argument("--full", action="store_true", help="every moment, both screens, light and dark. Slow")
     if name == "drive":
       task.add_argument("--compare", action="store_true", help="then the first moment once more, with the app's own drawing of the lanes")
@@ -463,7 +537,7 @@ def main():
   if args.task == "build":
     build(pick(args), args)
     return 0
-  return {"check": check, "drive": drive, "guided": guided, "watch": watch, "navigation": navigation}[args.task](args)
+  return {"check": check, "drive": drive, "guided": guided, "watch": watch, "timing": timing, "navigation": navigation}[args.task](args)
 
 
 if __name__ == "__main__":

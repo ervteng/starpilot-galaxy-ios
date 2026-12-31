@@ -200,6 +200,9 @@ final class MapboxLaneDetail {
         readAt = now
         readFrom = place
         let zooms = zooms, known = detail.tileKeys, asked = round
+#if DEBUG
+        let began = ADASStream.now
+#endif
         map.querySourceFeatures(for: Self.id, options: SourceQueryOptions(sourceLayerIds: LaneDetailTiles.layers, filter: ["all"])) { [weak self] result in
             guard case .success(let features) = result else {
                 MainActor.assumeIsolated {
@@ -219,6 +222,9 @@ final class MapboxLaneDetail {
                     MainActor.assumeIsolated {
                         guard let self else { return }
                         self.isReading = false
+#if DEBUG
+                        ADASStream.shared.timing?.addRead(ADASStream.now - began)
+#endif
                         guard asked == self.round, let detail = self.detail, detail.plane == plane else { return }
                         if isUnsorted, !self.hasRead { self.state = .unsorted; self.note("\(pieces.count) lane pieces in an unknown order") }
                         if !found.features.isEmpty, pieces.isEmpty { self.note("\(found.features.count) lane pieces without a layer name") }
@@ -230,7 +236,7 @@ final class MapboxLaneDetail {
     }
 
     private func take(_ tiles: [Tile], into detail: LaneDetail, near place: ADASPoint, isHeld: Bool) {
-        for tile in tiles { detail.add(tile: tile.key, bounds: tile.box, features: tile.features) }
+        ADASStream.shared.timed(.tiles) { detail.add(tiles.map { ($0.key, $0.box, $0.features) }) }
         if detail.tileCount > 0 { hasRead = true }
         if state == .failed { state = .waiting } // it answers after all
         if isHeld { lateTiles += tiles.filter { $0.box.contains(place.x, place.y, margin: 30) && detail.tileKeys.contains($0.key) }.count }

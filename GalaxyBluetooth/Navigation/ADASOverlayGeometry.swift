@@ -1,5 +1,20 @@
 import Foundation
 
+/// Where the camera is, for shapes on a slope. Mapbox can only lift a shape as a whole, so a slope is a row of level pieces.
+/// Seen from behind, a piece that is a little higher than the one before it would leave a gap to it, and a lower one would cover its end.
+/// So each corner moves along the line of sight, from where it is on the slope to the height of its piece. From the camera it then looks the same as on the slope.
+struct ADASEye {
+    let place: ADASPoint
+    /// Metres above the ground.
+    let height: Double
+
+    func corner(_ p: ADASPoint, at height: Double, on level: Double) -> ADASPoint {
+        guard self.height - max(height, level) > 1 else { return p }
+        let share = (self.height - level) / (self.height - height)
+        return ADASPoint(x: place.x + (p.x - place.x) * share, y: place.y + (p.y - place.y) * share)
+    }
+}
+
 /// The path, lane lines and cars of one moment as shapes on the ground, from the smoothed values in ADASTelemetry. No map types, so it can be tested.
 struct ADASOverlayGeometry {
     struct CarMark: Equatable {
@@ -20,8 +35,9 @@ struct ADASOverlayGeometry {
     /// On a raised road each has a height, and a slope is a row of small level steps.
     private(set) var shapes: [ADASShape] = []
     private let lift: ADASLift
-    /// The highest step on a slope, in metres.
-    static let rise = 0.04
+    private let eye: ADASEye
+    /// The highest step on a slope, in metres. Half of it has to be less than any of the heights below, or the upper end of a piece lies in the road.
+    static let rise = 0.08
     /// Just above the road, so that nothing is hidden in it, and what lies on top a little higher.
     private static func above(_ kind: ADASShape.Kind) -> Double { switch kind { case .shade: 0.08; case .halo: 0.11; case .pathEdge: 0.18; default: 0.14 } }
     private(set) var cars: [CarMark] = []
@@ -44,11 +60,15 @@ struct ADASOverlayGeometry {
             camera = max(1, 1.5 * height * perPoint)
             tilt = sin(pitch * .pi / 180)
         }
+        func eye(behind pose: DrivePose, on ground: Double) -> ADASEye {
+            ADASEye(place: pose.place(ahead: -camera * tilt, left: 0), height: ground + camera * max(0, 1 - tilt * tilt).squareRoot())
+        }
         func at(_ ahead: Double) -> Double { perPoint * ADASMath.clamp((camera + ahead * tilt) / camera, 0.3, 40) }
     }
 
     init(_ now: ADASTelemetry, scale: Scale, lift: ADASLift = ADASLift()) {
         self.lift = lift
+        eye = scale.eye(behind: now.drawn ?? DrivePose(x: 0, y: 0, h: 0), on: lift.ground)
         guard let s = now.smoothed, let pose = now.drawn, now.opacity > 0.01 else { return }
         path(s, pose, now, scale)
         lane(s.leftLine, s.leftOpacity * (1 - now.mapDrawsLanes) * now.opacity, pose, scale)
@@ -66,12 +86,15 @@ struct ADASOverlayGeometry {
         func between(_ p: ADASPoint, _ q: ADASPoint, _ u: Double) -> ADASPoint { ADASPoint(x: ADASMath.lerp(p.x, q.x, u), y: ADASMath.lerp(p.y, q.y, u)) }
         let steps = Self.steps(lift.at(x.1) - lift.at(x.0))
         for i in 0..<steps {
-            let u = Double(i) / Double(steps), v = Double(i + 1) / Double(steps)
-            shapes.append(ADASShape(kind: kind, ring: Self.quad((between(a.0, b.0, u), between(a.1, b.1, u)), (between(a.0, b.0, v), between(a.1, b.1, v))), opacity: opacity, color: color,
-                                    height: lift.at(ADASMath.lerp(x.0, x.1, (u + v) / 2)) + Self.above(kind)))
+            let u = Double(i) / Double(steps), v = Double(i + 1) / Double(steps), above = Self.above(kind), level = lift.at(ADASMath.lerp(x.0, x.1, (u + v) / 2)) + above
+            func rim(_ u: Double) -> (ADASPoint, ADASPoint) {
+                let height = lift.at(ADASMath.lerp(x.0, x.1, u)) + above
+                return (eye.corner(between(a.0, b.0, u), at: height, on: level), eye.corner(between(a.1, b.1, u), at: height, on: level))
+            }
+            shapes.append(ADASShape(kind: kind, ring: Self.quad(rim(u), rim(v)), opacity: opacity, color: color, height: level))
         }
     }
-    static func steps(_ climb: Double) -> Int { min(15, max(1, Int((abs(climb) / rise).rounded(.up)))) }
+    static func steps(_ climb: Double, rise: Double = rise) -> Int { min(15, max(1, Int((abs(climb) / rise).rounded(.up)))) }
 
     /// An oval on the ground, `long` and `wide` metres from its middle.
     private mutating func oval(_ kind: ADASShape.Kind, at place: DrivePose, x: Double, long: Double, wide: Double, opacity: Double, color: ADASColor) {

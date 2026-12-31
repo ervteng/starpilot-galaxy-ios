@@ -104,7 +104,22 @@ final class LaneDetail: LaneDetailSource {
 
     func has(tile: String) -> Bool { tiles[tile] != nil }
 
-    func add(tile key: String, bounds: Box, features: [Feature]) {
+    func add(tile key: String, bounds: Box, features: [Feature]) { add([(key, bounds, features)]) }
+
+    /// Several that came together. Sorting them in and walking the last 400 m again is the slow part, so that is done once for all of them.
+    func add(_ all: [(key: String, bounds: Box, features: [Feature])]) {
+        let known = tileOrder
+        for next in all { sort(next.key, bounds: next.bounds, features: next.features) }
+        guard tileOrder != known else { return }
+        while tileOrder.count > 120 { tiles[tileOrder.removeFirst()] = nil }
+        let kept = tileOrder.compactMap { tiles[$0] }
+        lines = kept.flatMap(\.lines)
+        areas = kept.flatMap(\.areas)
+        curves = kept.reduce(into: [:]) { found, tile in for (id, curve) in tile.curves { found[id, default: []].append(curve) } }
+        walkAgain()
+    }
+
+    private func sort(_ key: String, bounds: Box, features: [Feature]) {
         guard tiles[key] == nil else { return }
         var tile = Tile()
         for feature in features {
@@ -132,12 +147,6 @@ final class LaneDetail: LaneDetailSource {
         guard !tile.lines.isEmpty || !tile.areas.isEmpty else { return }
         tiles[key] = tile
         tileOrder.append(key)
-        while tileOrder.count > 120 { tiles[tileOrder.removeFirst()] = nil }
-        let all = tileOrder.compactMap { tiles[$0] }
-        lines = all.flatMap(\.lines)
-        areas = all.flatMap(\.areas)
-        curves = all.reduce(into: [:]) { found, tile in for (id, curve) in tile.curves { found[id, default: []].append(curve) } }
-        walkAgain()
     }
 
     private func addHeight(_ feature: Feature, id: String?, to tile: inout Tile) {

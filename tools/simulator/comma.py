@@ -29,7 +29,7 @@ class Phone:
   """Moves the simulator's own location, about once a second like a real phone's GPS."""
 
   def __init__(self, udid):
-    self.udid, self.wanted, self.failed = udid, queue.Queue(), False
+    self.udid, self.wanted, self.failed, self.took = udid, queue.Queue(), False, []
     if udid:
       threading.Thread(target=self._run, daemon=True).start()
 
@@ -46,7 +46,9 @@ class Phone:
       point = lambda place: f"{place[0]:.7f},{place[1]:.7f}"
       travels = there is not None and speed > 1 and spad.metres(here, there) > 1
       action = ["start", f"--speed={speed:.2f}", "--interval=1", point(here), point(there)] if travels else ["set", point(here)]
+      began = time.monotonic()
       done = subprocess.run(["xcrun", "simctl", "location", self.udid, *action], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+      self.took.append(time.monotonic() - began)
       if done.returncode and not self.failed:
         self.failed = True
         print("The simulated location can't be set. See: xcrun simctl help location", file=sys.stderr)
@@ -57,6 +59,7 @@ class Comma:
     self.session, self.phone = seal.Session(), Phone(udid)
     self.events, self.lock, self.app = queue.Queue(), threading.Lock(), None
     self.last, self.count, self.held, self.stop = None, 0, None, threading.Event()
+    self.late, self.reached = [], 0                                 # how long after its time each packet of the last play() left, and how far into the log it got
     self.listener = socket.socket()
     self.listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     self.listener.bind(("127.0.0.1", port))                          # this Mac only
@@ -151,15 +154,16 @@ class Comma:
     """Sends the packets of these seconds at the log's own times, divided by the rate. Returns the log's time at which it stopped."""
     self.held = None
     self.command("pace", rate=rate)
-    began, placed, at = time.monotonic(), None, start
+    began, placed, at, self.late = time.monotonic(), None, start, []
     seconds = [(when, data) for when, data in log if start <= when < end]
     for index, (when, data) in enumerate(seconds):
       while (left := began + (when - start) / rate - time.monotonic()) > 0:
         if interrupted():
           return at
         time.sleep(min(left, .02))
-      at = when
+      at = self.reached = when
       self.packet(data)
+      self.late.append(time.monotonic() - began - (when - start) / rate)
       if placed is None or when - placed >= rate:
         placed = when
         packet = spad.Packet(data)

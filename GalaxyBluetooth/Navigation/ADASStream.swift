@@ -55,7 +55,18 @@ final class ADASStream: ObservableObject {
         let real = Self.now
         pace = (min(5, max(0, rate)), real, clock(real))
     }
+    /// How long things take, while `capture.py timing` asks.
+    var timing: ADASTiming?
 #endif
+    /// Notes how long this takes, in debug builds that were asked to.
+    func timed<T>(_ part: ADASTimedPart, _ work: () -> T) -> T {
+#if DEBUG
+        guard timing != nil else { return work() }
+        let start = Self.now
+        defer { timing?.add(part, Self.now - start) }
+#endif
+        return work()
+    }
     /// The overlay's time for a real one. The same thing, except on the simulator link.
     private func clock(_ time: Double) -> Double {
 #if DEBUG
@@ -97,6 +108,9 @@ final class ADASStream: ObservableObject {
     func play(_ frame: ADASFrame, at now: Double) {
         received += 1
         let real = Self.now
+#if DEBUG
+        if timing != nil, !isHeld { timing?.addPacket(behind: clock(real) - frame.stamp) }
+#endif
         if real - lastPacket > 60 { telemetry.reset() }
         lastPacket = real
 #if DEBUG
@@ -104,7 +118,7 @@ final class ADASStream: ObservableObject {
 #endif
         // Mapbox is asked only while a map is really showing this.
         telemetry.roads = real - lastFrame < 5 ? roads : nil
-        telemetry.take(frame, at: now)
+        timed(.packets) { telemetry.take(frame, at: now) }
         let steers = frame.engaged && frame.driverSteers
         if driverSteers != steers { driverSteers = steers }
         if !isLive, telemetry.positionSource != .none {

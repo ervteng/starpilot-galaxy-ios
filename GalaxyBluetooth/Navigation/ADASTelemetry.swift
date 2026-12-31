@@ -105,6 +105,8 @@ final class ADASTelemetry {
     private(set) var forward = 0.0
     /// The driver sets it while real lanes are on the map: only then may openpilot's lines go.
     var areLanesOnMap = false
+    /// Off on the simulator link. The Mac moves the simulated phone along the same log, late and in steps, so it can't tell that the comma is wrong.
+    var usesPhone = true
     /// 1 where the map shows the lane lines, so openpilot's can go.
     private(set) var mapDrawsLanes = 0.0
     private(set) var trail: [(pose: DrivePose, corner: Int)] = []
@@ -210,7 +212,7 @@ final class ADASTelemetry {
     }
 
     func take(_ fix: ADASPhoneFix) {
-        guard abs(fix.latitude) <= 90, abs(fix.longitude) <= 180, fix.accuracy >= 0, fix.time > phone?.time ?? -.infinity else { return }
+        guard usesPhone, abs(fix.latitude) <= 90, abs(fix.longitude) <= 180, fix.accuracy >= 0, fix.time > phone?.time ?? -.infinity else { return }
         phone = fix
     }
 
