@@ -551,7 +551,7 @@ struct MapboxDriveMap: View {
     let carDisplay: CarDisplayMapOptions?
     let headerBottom: CGFloat
     let tripFrame: CGRect
-    let plannerInsets: EdgeInsets
+    let plannerInsets: SwiftUI.EdgeInsets
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("navigation.standardOptions") private var styleData = Data()
@@ -584,7 +584,7 @@ struct MapboxDriveMap: View {
     private var following: Bool { carDisplay.map { !$0.overview } ?? navigation.followsUser }
     private var anchored: Bool { driving && following && cameraFix != nil }
 
-    init(navigation: NavigationModel, token: String, markerPerspective: DriveMarkerPerspective, tripFrame: CGRect, headerBottom: CGFloat = 0, plannerInsets: EdgeInsets = EdgeInsets(), carDisplay: CarDisplayMapOptions? = nil) {
+    init(navigation: NavigationModel, token: String, markerPerspective: DriveMarkerPerspective, tripFrame: CGRect, headerBottom: CGFloat = 0, plannerInsets: SwiftUI.EdgeInsets = SwiftUI.EdgeInsets(), carDisplay: CarDisplayMapOptions? = nil) {
         self.navigation = navigation
         self.markerPerspective = markerPerspective
         self.carDisplay = carDisplay
@@ -640,7 +640,7 @@ struct MapboxDriveMap: View {
         }
     }
 
-    private func mapContent(insets: EdgeInsets) -> some View {
+    private func mapContent(insets: SwiftUI.EdgeInsets) -> some View {
         GeometryReader { geometry in
             let top = min(driving ? 190.0 : 90.0, geometry.size.height * 0.32)
             let bounds = geometry.frame(in: .global)
@@ -657,8 +657,8 @@ struct MapboxDriveMap: View {
                 y: carDisplay.map { CarDisplayMapOptions.followY(height: bounds.height, bottomInset: insets.bottom, dashboard: $0.dashboard) }
                     ?? max(bounds.height * 0.35, bounds.height - panel - DrivePositionMarker.barClearance - DrivePositionMarker.diameter / 2))
             let dx = 2 * anchor.x - bounds.width, dy = 2 * anchor.y - bounds.height
-            let padding = driving ? EdgeInsets(top: max(0, dy), leading: max(0, dx), bottom: max(0, -dy), trailing: max(0, -dx))
-                                  : EdgeInsets(top: top, leading: plannerInsets.leading, bottom: panel, trailing: 0)
+            let padding = driving ? SwiftUI.EdgeInsets(top: max(0, dy), leading: max(0, dx), bottom: max(0, -dy), trailing: max(0, -dx))
+                                  : SwiftUI.EdgeInsets(top: top, leading: plannerInsets.leading, bottom: panel, trailing: 0)
             TimelineView(.animation(minimumInterval: 1, paused: driving && following)) { clock in
                 MapReader { proxy in
                 MapboxMaps.Map(viewport: $viewport) {
@@ -773,7 +773,7 @@ struct MapboxDriveMap: View {
                 if ready { follow(padding: padding) }
             }
             .onChange(of: padding) { _, _ in
-                if plannerInsets != EdgeInsets(), navigation.destination != nil, !following {
+                if plannerInsets != SwiftUI.EdgeInsets(), navigation.destination != nil, !following {
                     preview(top: top, bottom: panel, padding: padding)
                 } else { follow(padding: padding, layoutChanged: true) }
             }
@@ -862,7 +862,7 @@ struct MapboxDriveMap: View {
         return NavigationMapMotion.alignedCoordinate(coordinate, route: routePoints)
     }
 
-    private func follow(padding: EdgeInsets, layoutChanged: Bool = false) {
+    private func follow(padding: SwiftUI.EdgeInsets, layoutChanged: Bool = false) {
         guard following, !adas, carDisplay == nil || driving || navigation.destination == nil,
               let fix = cameraLocation else { return }
         let point = fix.coordinate, stamp = fix.timestamp
@@ -934,12 +934,12 @@ struct MapboxDriveMap: View {
                              geometryPadding: .init(top: top + 8, leading: plannerInsets.leading + 24, bottom: bottom + 16, trailing: 24))
     }
 
-    private func preview(top: CGFloat, bottom: CGFloat, padding: EdgeInsets) {
+    private func preview(top: CGFloat, bottom: CGFloat, padding: SwiftUI.EdgeInsets) {
         guard !driving else { return }
         if routeShape != nil { overview(top: top, bottom: bottom) }
         else if let destination = navigation.destination {
             let camera = Viewport.camera(center: destination.coordinate, zoom: 16.8, pitch: 50)
-            viewport = plannerInsets == EdgeInsets() ? camera : camera.padding(padding)
+            viewport = plannerInsets == SwiftUI.EdgeInsets() ? camera : camera.padding(padding)
         } else { follow(padding: padding) }
     }
 }
