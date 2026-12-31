@@ -30,7 +30,7 @@ final class MapboxLaneDetail {
     private var subscriptions = Set<AnyCancelable>()
     private var zooms = Set<Int>()
     private var reader = LaneDetailReader()
-    private var isReading = false
+    private var isSorting = false
     private var hasRead = false
     private var isStyleReady = false
     private var applied: (isShown: Bool, color: String)?
@@ -188,56 +188,106 @@ final class MapboxLaneDetail {
 
     // MARK: Reading
 
-    private struct Found: @unchecked Sendable { let features: [QueriedSourceFeature] }
     private struct Tile: @unchecked Sendable { let key: String; let box: LaneDetail.Box; let features: [LaneDetail.Feature] }
 
+    /// One reading of the lanes, in parts. The answers are kept as they came, and sorted in the background once all are there.
+    private struct Reading: @unchecked Sendable {
+        let round: Int, plane: ADASPlane, place: ADASPoint, began: Double
+        var parts: [[QueriedSourceFeature]?]
+        var asked = 0
+        var isWhole: Bool { parts.count == 1 }
+    }
+    private var reading: Reading?
+    private var number = 0
+    /// Shapes and surfaces of the last reading, and how many shapes each tile had when it was read at once.
+    private var size = (shapes: 0, surfaces: 0)
+    private var pieces: [String: Int] = [:]
+    /// Off when the parts together hold less than an answer to the whole question.
+    private var canSplit = true
+    /// Once, after parts that didn't fit together.
+    private var isWholeNext = false
+
     private func readIfNeeded(_ map: MapboxMap, _ telemetry: ADASTelemetry, _ detail: LaneDetail, at now: Double, isHeld: Bool) {
-        guard !isReading, let plane = detail.plane, let pose = telemetry.pose,
-              reader.wants(at: now, from: pose, on: plane, known: detail.tileKeys, isPatient: hasRead && isShown && !isHeld) else { return }
-        reader.ask(at: now, from: pose, on: plane)
-        isReading = true
-        let place = pose.point
-        let zooms = zooms, known = detail.tileKeys, asked = round
+        if let open = reading, open.round != round || ADASStream.now - open.began > 5 { reading = nil }
+        if reading == nil {
+            guard !isSorting, let plane = detail.plane, let pose = telemetry.pose,
+                  reader.wants(at: now, from: pose, on: plane, known: detail.tileKeys, isPatient: hasRead && isShown && !isHeld) else { return }
+            reader.ask(at: now, from: pose, on: plane)
+            // At first, and for a picture, all at once: nothing moves on screen yet.
+            let parts = canSplit && !isWholeNext && hasRead && !isHeld ? LaneDetailParts.count(shapes: size.shapes * 5 / 4, surfaces: size.surfaces) : 1
+            reading = Reading(round: round, plane: plane, place: pose.point, began: ADASStream.now, parts: Array(repeating: nil, count: parts))
+            number += 1
+            isWholeNext = false
+        }
+        guard let open = reading, open.asked < open.parts.count else { return } // one part for each frame
+        ask(map, part: open.asked, of: open.parts.count, isHeld: isHeld)
+        reading?.asked += 1
+    }
+
+    private func ask(_ map: MapboxMap, part: Int, of count: Int, isHeld: Bool) {
+        let this = number
 #if DEBUG
         let began = ADASStream.now
 #endif
-        map.querySourceFeatures(for: Self.id, options: SourceQueryOptions(sourceLayerIds: LaneDetailTiles.layers, filter: ["all"])) { [weak self] result in
-            guard case .success(let features) = result else {
-                MainActor.assumeIsolated {
-                    self?.isReading = false
-                    if self?.hasRead == false { self?.state = .failed; self?.note("the map refused to read the lane tiles") }
+        map.querySourceFeatures(for: Self.id, options: SourceQueryOptions(sourceLayerIds: LaneDetailTiles.layers, filter: count > 1 ? LaneDetailParts.filter(part, of: count) : LaneDetailParts.whole)) { [weak self] result in
+            MainActor.assumeIsolated {
+                guard let self, self.number == this, self.reading != nil else { return }
+                guard case .success(let features) = result else {
+                    self.reading = nil
+                    if count > 1 { self.canSplit = false }
+                    if !self.hasRead { self.state = .failed; self.note("the map refused to read the lane tiles") }
+                    return
                 }
-                return
-            }
-            let found = Found(features: features)
 #if DEBUG
-            let came = MainActor.assumeIsolated { () -> Double in
                 let now = ADASStream.now
                 ADASStream.shared.timing?.note(.lanesCame, from: now, to: now)
-                return now
+                ADASStream.shared.timing?.addLanes(wait: now - began, shapes: features.count)
+#endif
+                self.reading?.parts[part] = features
+                if let all = self.reading, all.parts.allSatisfy({ $0 != nil }) {
+                    self.reading = nil
+                    self.sort(all, isHeld: isHeld)
+                }
             }
-#endif
-            // Thousands of shapes, so not on the main thread.
-            DispatchQueue.global(qos: .userInitiated).async {
-                let pieces = found.features.compactMap(Self.piece), sorted = LaneDetailTiles.split(pieces, zooms: zooms)
-                let isUnsorted = sorted.isEmpty && pieces.contains { $0.layer == "hd_road_polygon" }
-                let tiles = sorted.filter { !known.contains($0.key) }
-                    .map { Tile(key: $0.key, box: $0.box(on: plane), features: $0.features(on: plane)) }
+        }
+    }
+
+    private func sort(_ all: Reading, isHeld: Bool) {
+        guard let known = detail?.tileKeys else { return }
+        let zooms = zooms, plane = all.plane
+        isSorting = true
+        // Thousands of shapes, so not on the main thread.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let parts = all.parts.map { ($0 ?? []).compactMap(Self.piece) }, came = all.parts.reduce(0) { $0 + ($1?.count ?? 0) }
+            let joined = LaneDetailParts.join(parts), pieces = (joined ?? []).filter(LaneDetailParts.uses), sorted = LaneDetailTiles.split(pieces, zooms: zooms)
+            let surfaces = pieces.filter { $0.layer == "hd_road_polygon" }.count, isUnsorted = sorted.isEmpty && surfaces > 0
+            let counts = Dictionary(sorted.map { ($0.key, $0.pieces.count) }) { a, _ in a }
+            let tiles = sorted.filter { !known.contains($0.key) }
+                .map { Tile(key: $0.key, box: $0.box(on: plane), features: $0.features(on: plane)) }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.isSorting = false
 #if DEBUG
-                let unused = pieces.filter { $0.layer == "hd_road_line" && !LaneDetail.usesLine($0.properties["class"] as? String ?? "") }.count
+                    ADASStream.shared.timing?.addRead(whole: ADASStream.now - all.began)
 #endif
-                DispatchQueue.main.async {
-                    MainActor.assumeIsolated {
-                        guard let self else { return }
-                        self.isReading = false
-#if DEBUG
-                        ADASStream.shared.timing?.addRead(until: came - began, whole: ADASStream.now - began, shapes: pieces.count, unused: unused)
-#endif
-                        guard asked == self.round, let detail = self.detail, detail.plane == plane else { return }
-                        if isUnsorted, !self.hasRead { self.state = .unsorted; self.note("\(pieces.count) lane pieces in an unknown order") }
-                        if !found.features.isEmpty, pieces.isEmpty { self.note("\(found.features.count) lane pieces without a layer name") }
-                        self.take(tiles, into: detail, near: place, isHeld: isHeld)
+                    guard all.round == self.round, let detail = self.detail, detail.plane == plane else { return }
+                    if isUnsorted, !self.hasRead { self.state = .unsorted; self.note("\(pieces.count) lane pieces in an unknown order") }
+                    guard joined != nil else {
+                        self.isWholeNext = true
+                        return self.reader.came(nil)
                     }
+                    if came > 0, pieces.isEmpty { self.note("\(came) lane pieces without a layer name") }
+                    if all.isWhole {
+                        self.pieces = counts
+                    } else if surfaces == 0 || counts.contains(where: { key, count in self.pieces[key].map { Double(count) < 0.9 * Double($0) } ?? false }) {
+                        // The parts miss something, so nothing from them is used.
+                        self.canSplit = false
+                        self.reader.came(nil)
+                        return self.note("the lanes can't be read in parts")
+                    }
+                    self.size = (pieces.count, surfaces)
+                    self.take(tiles, into: detail, near: all.place, isHeld: isHeld)
                 }
             }
         }

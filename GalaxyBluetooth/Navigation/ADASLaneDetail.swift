@@ -70,6 +70,8 @@ final class LaneDetail: LaneDetailSource {
         /// The tile this piece came from. Past it, the heights belong to the next tile.
         let tile: Box
     }
+    /// An arrow painted on a lane. Traffic there drives the way it points.
+    private struct Arrow { let pose: DrivePose; let elevationID: String?; var curve: Curve? }
     /// One feature of a vector tile, already in metres.
     struct Feature {
         enum Shape { case point(ADASPoint), lines([[ADASPoint]]), polygons([[[ADASPoint]]]) }
@@ -78,7 +80,7 @@ final class LaneDetail: LaneDetailSource {
         let shape: Shape
     }
 
-    private struct Tile { var lines: [Line] = [], areas: [Area] = [], curves: [String: Curve] = [:] }
+    private struct Tile { var lines: [Line] = [], areas: [Area] = [], arrows: [Arrow] = [], curves: [String: Curve] = [:] }
     private struct Step { let pose: DrivePose; var heights: [Height] }
     /// A height the car could be at, and how unlikely that is.
     private struct Height { let z: Double; var cost: Double }
@@ -87,6 +89,7 @@ final class LaneDetail: LaneDetailSource {
     private var tileOrder: [String] = []
     private var lines: [Line] = []
     private var areas: [Area] = []
+    private var arrows: [Arrow] = []
     private var curves: [String: [Curve]] = [:]
     private var path: [Step] = []
     private var before: [Height] = []
@@ -103,8 +106,11 @@ final class LaneDetail: LaneDetailSource {
     private static let edges: Set<String> = ["edge", "road_island", "road_island_green", "bridge", "hatched_area", "non_driving_area", "parking_area"]
     private static let offRoad: Set<String> = ["road_island", "road_island_green", "hatched_area", "non_driving_area", "parking_area"]
 
-    /// Lines of other kinds, such as crossings and arrows, aren't used.
-    static func usesLine(_ kind: String) -> Bool { kind == "lanes" || edges.contains(kind) }
+    /// Lines of other kinds, such as crossings, aren't used.
+    static let lineKinds = edges.union(["lanes"])
+    /// The markings that say which way a lane goes. Others, such as words and bicycles, aren't used.
+    static let arrowKinds: Set<String> = ["straight", "left", "right", "straight_left", "straight_right", "straight_left_right", "left_right", "slight_left", "slight_right",
+                                          "merge_to_left", "merge_to_right", "dashed_straight", "dashed_left", "dashed_right", "dashed_straight_left", "dashed_straight_right"]
 
     // MARK: Tiles
 
@@ -121,6 +127,7 @@ final class LaneDetail: LaneDetailSource {
         let kept = tileOrder.compactMap { tiles[$0] }
         lines = kept.flatMap(\.lines)
         areas = kept.flatMap(\.areas)
+        arrows = kept.flatMap(\.arrows)
         curves = kept.reduce(into: [:]) { found, tile in for (id, curve) in tile.curves { found[id, default: []].append(curve) } }
         walkAgain()
     }
@@ -134,7 +141,7 @@ final class LaneDetail: LaneDetailSource {
             switch (feature.layer, feature.shape) {
             case ("hd_road_line", .lines(let all)):
                 let edge = Self.edges.contains(kind)
-                guard Self.usesLine(kind) else { continue }
+                guard Self.lineKinds.contains(kind) else { continue }
                 let type = (feature.properties["line_type"] ?? feature.properties["type"]) as? String ?? ""
                 for points in all where points.count > 1 {
                     tile.lines.append(Line(points: points, box: Box(points), isEdge: edge, isYellow: feature.properties["color"] as? String == "yellow",
@@ -142,6 +149,9 @@ final class LaneDetail: LaneDetailSource {
                 }
             case ("hd_road_polygon", .polygons(let all)):
                 for rings in all { if let outer = rings.first { tile.areas.append(Area(rings: rings, box: Box(outer), isOff: Self.offRoad.contains(kind), elevationID: id, tile: bounds)) } }
+            case ("hd_road_point", .point(let at)):
+                guard kind == "road_marking", Self.arrowKinds.contains(feature.properties["type"] as? String ?? ""), let angle = Self.number(feature.properties["angle"]) else { continue }
+                tile.arrows.append(Arrow(pose: DrivePose(x: at.x, y: at.y, h: angle * .pi / 180), elevationID: id))
             case ("hd_road_elevation", _):
                 addHeight(feature, id: id, to: &tile)
             default: continue
@@ -149,15 +159,18 @@ final class LaneDetail: LaneDetailSource {
         }
         for key in tile.curves.keys { tile.curves[key]?.points.sort { $0.index < $1.index } }
         for i in tile.lines.indices { tile.lines[i].curve = tile.lines[i].elevationID.flatMap { tile.curves[$0] } }
+        for i in tile.arrows.indices { tile.arrows[i].curve = tile.arrows[i].elevationID.flatMap { tile.curves[$0] } }
         for i in tile.areas.indices { tile.areas[i].curve = tile.areas[i].elevationID.flatMap { tile.curves[$0] } }
         guard !tile.lines.isEmpty || !tile.areas.isEmpty else { return }
         tiles[key] = tile
         tileOrder.append(key)
     }
 
+    private static func number(_ value: Any?) -> Double? { (value as? NSNumber)?.doubleValue ?? value as? Double ?? (value as? Int).map(Double.init) }
+
     private func addHeight(_ feature: Feature, id: String?, to tile: inout Tile) {
         let p = feature.properties, new = p["version"] as? String == "1.0.1", isPoint = p["type"] as? String == "curve_point"
-        func number(_ key: String) -> Double? { (p[key] as? NSNumber)?.doubleValue ?? p[key] as? Double ?? (p[key] as? Int).map(Double.init) }
+        func number(_ key: String) -> Double? { Self.number(p[key]) }
         let raw = isPoint ? (new ? number("height") : number("height_relative").map { $0 * 5 }) : (new ? number("fixed_height") : number("fixed_height_relative").map { $0 * 5 })
         guard let id, let raw, raw.isFinite else { return }
         var curve = tile.curves[id] ?? Curve(points: [])
@@ -173,7 +186,7 @@ final class LaneDetail: LaneDetailSource {
     }
 
     func removeAll() {
-        tiles = [:]; tileOrder = []; lines = []; areas = []; curves = [:]; isHere = false
+        tiles = [:]; tileOrder = []; lines = []; areas = []; arrows = []; curves = [:]; isHere = false
         restart()
     }
 
@@ -287,6 +300,26 @@ final class LaneDetail: LaneDetailSource {
             ahead.append(z - ground)
         }
         return (ground, ahead)
+    }
+
+    // MARK: What hides what
+
+    /// Whether a road above hides a place from the camera. `z` and the camera's height are metres above the ground, as Mapbox draws them.
+    func isHidden(_ place: ADASPoint, z: Double, from eye: ADASEye) -> Bool {
+        guard eye.height > z + 1 else { return false }
+        return areas.contains { area in
+            guard area.elevationID != nil, area.box.maxX > min(place.x, eye.place.x), area.box.minX < max(place.x, eye.place.x),
+                  area.box.maxY > min(place.y, eye.place.y), area.box.minY < max(place.y, eye.place.y) else { return false }
+            // Where the line of sight comes up to the height of that road. Roads slope, so its height is looked up again there.
+            var at = place, level = height(id: area.elevationID, own: area.curve, place.x, place.y) ?? 0
+            for _ in 0..<3 {
+                guard level > z + 1, level < eye.height else { return false }
+                let share = (level - z) / (eye.height - z)
+                at = ADASPoint(x: ADASMath.lerp(place.x, eye.place.x, share), y: ADASMath.lerp(place.y, eye.place.y, share))
+                level = height(id: area.elevationID, own: area.curve, at.x, at.y) ?? 0
+            }
+            return level > z + 1 && Self.inside(area.rings, at.x, at.y)
+        }
     }
 
     // MARK: Drawing
@@ -423,13 +456,43 @@ final class LaneDetail: LaneDetailSource {
         return runs
     }
 
+    /// Two things say which way traffic goes at a place, and they must not disagree: the arrows on its lanes, and the yellow lines.
+    /// Near a junction an island often lies between the two ways, with no yellow line beside it. There the arrows are all there is.
+    func isOncoming(at pose: DrivePose, side: Double) -> Bool? {
+        let arrow = arrowSays(at: pose, side: side), line = yellowSays(at: pose, side: side)
+        if let arrow, let line, arrow != line { return nil }
+        return arrow ?? line
+    }
+
+    /// The lanes that a place belongs to, looking `ahead` metres past it.
+    private func run(at pose: DrivePose, ahead: Double, side: Double) -> Run? {
+        let place = pose.place(ahead: ahead, left: 0)
+        return runs(at: DrivePose(x: place.x, y: place.y, h: pose.h), side: side, allowed: nil).first { !$0.centres.isEmpty && $0.left.from < 0 && $0.right.to > 0 }
+    }
+
+    /// The nearest arrow in the same lanes. They are painted before a stop line, so for a car that faces us they are past it, and for one that goes our way before it.
+    private func arrowSays(at pose: DrivePose, side: Double) -> Bool? {
+        let s = sin(pose.h), k = cos(pose.h)
+        var near: [(ahead: Double, off: Double, isOncoming: Bool)] = []
+        for arrow in arrows {
+            let dx = arrow.pose.x - pose.x, dy = arrow.pose.y - pose.y, ahead = dx * s + dy * k, off = dx * k - dy * s, along = cos(arrow.pose.h - pose.h)
+            guard abs(off) < 15, abs(along) > 0.9, along < 0 ? ahead > -8 && ahead < 45 : ahead > -20 && ahead < 10, // further on lies the other side of the junction
+                  isLevel(id: arrow.elevationID, own: arrow.curve, arrow.pose.x, arrow.pose.y) else { continue }
+            near.append((ahead, off, along < 0))
+        }
+        for arrow in near.stableSorted(by: { abs($0.ahead) < abs($1.ahead) }).prefix(4) {
+            if let run = run(at: pose, ahead: arrow.ahead, side: side), arrow.off > run.left.to, arrow.off < run.right.from { return arrow.isOncoming }
+        }
+        return nil
+    }
+
     /// A yellow line has oncoming traffic on its other side, or is the inner edge of a one-way road. So a car with yellow only on its outer side comes the other way.
     /// It looks at the car and a little past it as well, because a car that waits at a junction stands where the lines have just ended. Between two yellow lines nothing is certain.
-    func isOncoming(at pose: DrivePose, side: Double) -> Bool? {
+    private func yellowSays(at pose: DrivePose, side: Double) -> Bool? {
         var answer: Bool?
-        for ahead in [0.0, 6, 12] {
-            let place = pose.place(ahead: ahead, left: 0)
-            guard let run = runs(at: DrivePose(x: place.x, y: place.y, h: pose.h), side: side, allowed: nil).first(where: { !$0.centres.isEmpty && $0.left.from < 0 && $0.right.to > 0 }) else { continue }
+        for ahead in [0.0, 6, 12, 20, 30] {
+            if ahead > 12, answer != nil { break } // the road can bend or widen that far on
+            guard let run = run(at: pose, ahead: ahead, side: side) else { continue }
             let inner = side > 0 ? run.left : run.right, outer = side > 0 ? run.right : run.left
             guard inner.isYellow != outer.isYellow else { continue }
             if let answer, answer != outer.isYellow { return nil }

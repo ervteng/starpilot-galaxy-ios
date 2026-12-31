@@ -68,6 +68,8 @@ struct LaneChooser {
     private var steps = 0
     private var offset: Double?
     private var stuck = 0.0
+    private var behind = 0
+    private var doubtUntil = -Double.infinity
 
     /// Every lane of every possible split, higher is better.
     /// The comma scores up to five lanes to a side, and Mapbox draws roads that are wider. More than five then counts as five: whatever speaks
@@ -85,12 +87,16 @@ struct LaneChooser {
     }
 
     /// beside: the lane the car is already drawn in, from Mapbox's own lane lines.
-    mutating func update(at now: Double, evidence: ADASFrame.LaneEvidence, mapbox given: LaneRoad?, comma: LaneRoad?, side: Double, beside: Int? = nil) -> Choice? {
+    /// steps: lanes crossed so far, when that is more than the comma counted.
+    mutating func update(at now: Double, evidence: ADASFrame.LaneEvidence, steps counted: Int? = nil, mapbox given: LaneRoad?, comma: LaneRoad?, side: Double, beside: Int? = nil) -> Choice? {
         let dt = time.map { min(0.5, now - $0) } ?? 0
-        let jump = ((evidence.steps - steps + 128) & 255) - 128
+        let all = counted ?? evidence.steps, jump = ((all - steps + 128) & 255) - 128
+        let isMissed = all != evidence.steps && (evidence.steps - all) & 255 != behind // the comma's scores are still those of the lane before
+        behind = (evidence.steps - all) & 255
+        if isMissed { doubtUntil = now + 5 }
         let corner = abs(jump) >= 32, moved = corner ? 0 : jump
         time = now
-        steps = evidence.steps
+        steps = all
         if corner { corners += 1; forget(); waited = 0; stuck = 0; withoutCount = 0 }
         guard evidence.width > 0 else { return nil }
         var mapbox = given
@@ -109,11 +115,11 @@ struct LaneChooser {
         }
         guard let road else { return nil }
 
-        let all = Self.scores(road, evidence), top = all.map(\.value).max() ?? 0
-        let odds = all.map { exp($0.value - top) }, sum = odds.reduce(0, +)
+        let scores = Self.scores(road, evidence), top = scores.map(\.value).max() ?? 0
+        let odds = scores.map { exp($0.value - top) }, sum = odds.reduce(0, +)
         let winner = odds.firstIndex(of: odds.max() ?? 0) ?? 0
-        waited = (all[winner].lane != lane || all[winner].lanes != lanes) && odds[winner] / sum > 0.93 && top > Self.contradiction ? waited + dt : 0
-        if waited >= (lane == nil ? 0.5 : 1.5) || (all.count == 1 && lane == nil) { lanes = all[winner].lanes; lane = all[winner].lane; waited = 0 }
+        waited = (scores[winner].lane != lane || scores[winner].lanes != lanes) && odds[winner] / sum > 0.93 && top > Self.contradiction && now >= doubtUntil ? waited + dt : 0
+        if waited >= (lane == nil ? 0.5 : 1.5) || (scores.count == 1 && lane == nil) { lanes = scores[winner].lanes; lane = scores[winner].lane; waited = 0 }
         if let lane {
             stuck = 0
             let right = side * (Double(road.total) / 2 - Double(lanes) + Double(lane) + 0.5) * evidence.width + evidence.right

@@ -77,6 +77,8 @@ python3 tools/simulator/capture.py timing ~/starpilot-logs/drive.spadlog --at 26
 
 It plays 20 s in real time and prints where the time goes, with no places in it. `--whole` then plays the whole log five times as fast, to see that nothing crashes. That takes a minute for a drive of five.
 
+Leave the Mac alone while it runs. A build or another busy app makes the figures worse, and the script says so when it notices.
+
 | Line | What it tells |
 | :--- | :--- |
 | `Between frames` | A freeze shows as a long time at worst |
@@ -161,7 +163,7 @@ python3 tools/simulator/capture.py drive SEGMENT.zst NEXT.zst --plugin ../starpi
 
 ## Good or bad?
 
-The script checks every picture and tries a bad one twice. **Also look at each one yourself.**
+The script checks every picture and tries a bad one twice. If some of Mapbox's lanes came late, it plays the last seconds again. A path that a bridge hides is fine, and the script says how much of it is left. It also names the cars that stand, which way they face and what the lanes there say. **Also look at each one yourself.**
 
 | Bad | Likely cause |
 | :--- | :--- |

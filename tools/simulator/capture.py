@@ -177,7 +177,8 @@ def looks(rows, state, look):
   beside = [any(max(abs(a - b) for a, b in zip(at(.5 + side * dx, .77), ROAD)) < NEAR for dx in (.032, .038, .044)) for side in (-1, 1)]
   if not all(beside):
     bad.append("the ground beside our car isn't road in the picture")
-  if state.get("pathReach", 0) > 15 and state.get("pathTone") == "clear":
+  # A road above can hide the path, and the app says how much of it is left. What it says must show, does have to show.
+  if state.get("pathReach", 0) > 15 and state.get("pathShown", 40) > link.HIDDEN and state.get("pathTone") == "clear":
     ahead = [at(.5 + dx / 100, y / 100) for y in range(45, 73) for dx in range(-25, 26)]
     if sum(b > r + 45 and g > r + 45 and g > b - 45 for r, g, b in ahead) < 4:
       bad.append(NO_PATH)
@@ -239,15 +240,21 @@ def drive(args):
     for moment in wanted:
       path, bad, state = album.folder / f"ios{phone[0][0]}-{screen}-{look}-{moment.time:05.1f}s-{moment.name}{'' if road == 'auto' else '-' + road}{'-blocks' if blocks else ''}.png", ["not taken"], None
       print(f"\nOn to {moment.time:.1f} s: {link.QUICK} times as fast, and the last {link.STEADY} s in real time", flush=True)
-      comma.seek(log, moment.time, now=now)
-      now = moment.time
-      comma.hold()
-      print(HELD, flush=True)
-      for attempt in range(2):                                    # map tiles are often there the second time
-        state = comma.ready()
-        bad = picture(phone, path, state, screen, look)
-        if not bad or state is None:
+      for again in range(3):
+        comma.seek(log, moment.time, now=now)
+        now = moment.time
+        comma.hold()
+        print(HELD, flush=True)
+        for attempt in range(2):                                  # map tiles are often there the second time
+          state = comma.ready()
+          bad = picture(phone, path, state, screen, look)
+          if not bad or state is None or state.get("lateLaneTiles"):
+            break
+        # A held app doesn't look at the road again, so lanes that came late need the last seconds once more.
+        if not (bad and state and state.get("lateLaneTiles")):
           break
+        if again < 2:
+          print("Part of Mapbox's lanes came late. The last seconds once more", flush=True)
       album.add(path, moment.why, bad, state)
       if NO_PATH in bad and not blocks and state.get("roadHeight", 0) > .3:
         print("The path is missing on a raised road. Once more, with the app's other way to lift it", flush=True)
@@ -456,9 +463,16 @@ def told(answer, late, moves, now=None):
   lines.append(f"Our car along the road: it moves within {answer['uneven']} cm of its speed from frame to frame, {answer['unevenWorst']} cm at worst")
   lines.append(f"Path and other cars: Mapbox has read them {answer['shapesLate']} ms after they were sent, {answer['shapesLateWorst']} ms at worst. The camera and our own car don't wait for that")
   lines += [f"Packets: {answer['packets']} arrived, {answer['lateMiddle']} ms late usually, {answer['lateWorst']} ms at worst. They left this Mac {middle(late):.1f} ms late, {max(late, default=0) * 1000:.1f} ms at worst",
-            f"Also: {answer['viewUpdates']} updates of the map's view, {answer['laneReads']} readings of Mapbox's lanes, which came after up to {answer['laneReadWorst']} ms and were ready after {answer.get('laneReadWhole', 0)} ms, "
-            f"with {answer.get('laneShapes', 0)} shapes each, {answer.get('laneShapesUnused', 0)} of them of no use, and {len(moved)} moves of the simulated phone of {middle(moved):.0f} ms each"]
+            f"Also: {answer['viewUpdates']} updates of the map's view, {answer['laneReads']} readings of Mapbox's lanes in {answer.get('laneParts', 0)} parts, "
+            f"with {answer.get('laneShapes', 0)} shapes in a part and {answer.get('laneShapesMost', 0)} at most. A part came after up to {answer['laneReadWorst']} ms, and all of them were ready after {answer.get('laneReadWhole', 0)} ms. Also {len(moved)} moves of the simulated phone of {middle(moved):.0f} ms each"]
   return lines + why_late(answer, moves, time.monotonic() if now is None else now)
+
+
+def load():
+  """How busy this Mac is, as a share of its processors. The simulator and the app are in it, and take well under half."""
+  told = subprocess.run(["top", "-l", "2", "-n", "0", "-s", "1"], capture_output=True, text=True).stdout if sys.platform == "darwin" else ""
+  idle = re.findall(r"([\d.]+)% idle", told)
+  return 1 - float(idle[-1]) / 100 if idle else 0
 
 
 def timing(args):
@@ -469,6 +483,7 @@ def timing(args):
   bundle, comma = build(phone, args), link.Comma(args.port, phone[1])
   launch(phone, bundle, comma, args.screen, args.look, args.road)
   comma.seek(log, start)
+  busy = load()
   comma.phone.took.clear()
   comma.command("timing", start=True)
   comma.play(log, start, start + args.seconds)
@@ -482,6 +497,9 @@ def timing(args):
   else:
     print(f"\nFrom {start:.0f} s, {args.seconds:.0f} s in real time, on {phone[2]} with iOS {'.'.join(map(str, phone[0]))}")
     print("\n".join(told(answer, late, moved, now)), flush=True)
+    busy = max(busy, load())
+    if busy > .6:
+      print(f"This Mac was busy with other work ({busy:.0%} of its processors), so the figures can be worse than they should. Close other apps, wait for builds to end, and run it once more", flush=True)
     if args.whole:
       print(f"\nNow the whole drive, {link.QUICK} times as fast", flush=True)
       comma.command("restart")

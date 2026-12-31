@@ -11,7 +11,7 @@ struct LaneDetailPiece: @unchecked Sendable { // the values are only strings and
     let shape: Shape
 
     /// The outlines of a surface.
-    fileprivate var places: [Place] {
+    var places: [Place] {
         guard case .polygons(let all) = shape else { return [] }
         return all.flatMap { $0.first ?? [] }
     }
@@ -46,9 +46,9 @@ struct LaneDetailTile {
 
 enum LaneDetailTiles {
     /// Ask for the layers in this order.
-    static let layers = ["hd_road_elevation", "hd_road_polygon", "hd_road_line"]
+    static let layers = ["hd_road_elevation", "hd_road_polygon", "hd_road_line", "hd_road_point"]
     /// All that LaneDetail reads.
-    static let keys: Set<String> = ["class", "color", "line_type", "type", "version", "3d_elevation_id", "elevation_idx", "height", "height_relative", "fixed_height", "fixed_height_relative"]
+    static let keys: Set<String> = ["class", "color", "line_type", "type", "angle", "version", "3d_elevation_id", "elevation_idx", "height", "height_relative", "fixed_height", "fixed_height_relative"]
     /// Road surfaces reach this far past their tile, as a share of its width. Lines reach half a tile and heights a whole one, so only surfaces say which tile it is.
     private static let margin = 0.055
 
@@ -130,6 +130,108 @@ enum LaneDetailTiles {
     }
 }
 
+/// Handing over all lanes at once costs the map a frame or two, because every shape is turned into Swift's own on the main thread. So they are asked for in parts, one in each frame.
+/// Every part holds all surfaces, because only those say which tile the rest belongs to, and its own share of the rest.
+enum LaneDetailParts {
+    /// Shapes that a part should hold. 1,500 at once took about 50 ms.
+    static let size = 270, most = 12
+
+    /// How many parts it takes for as many shapes as the last answer held.
+    static func count(shapes: Int, surfaces: Int) -> Int { min(most, max(1, Int((Double(max(0, shapes - surfaces)) / Double(max(size / 3, size - surfaces))).rounded(.up)))) }
+
+    /// What is asked for in part `i` of `n`. Shapes are dealt out by the number of the road they belong to, else by an arrow's angle, else by the length of a name.
+    static func filter(_ i: Int, of n: Int) -> [Any] {
+        func has(_ key: String, _ values: Set<String>) -> [Any] { ["match", ["get", key] as [Any], values.sorted(), true, false] }
+        let number: [Any] = ["to-number", ["coalesce", ["get", "3d_elevation_id"], ["get", "angle"], ["length", ["to-string", ["get", "type"]] as [Any]] as [Any]] as [Any], 0]
+        let used: [Any] = ["any", ["!", ["has", "class"]] as [Any], has("class", LaneDetail.lineKinds), ["all", ["==", ["get", "class"], "road_marking"] as [Any], has("type", LaneDetail.arrowKinds)] as [Any]]
+        return ["any", has("type", ["drive", "non-driving"]), ["all", used, ["==", ["%", number, n] as [Any], i] as [Any]] as [Any]]
+    }
+    /// All of it, except the trees, which nothing here uses.
+    static let whole: [Any] = ["!=", ["get", "class"], "tree"]
+
+    /// The same in Swift, to check the map's answers.
+    static func uses(_ piece: LaneDetailPiece) -> Bool {
+        let kind = piece.properties["class"] as? String ?? "", type = piece.properties["type"] as? String ?? ""
+        switch piece.layer {
+        case "hd_road_line": return LaneDetail.lineKinds.contains(kind)
+        case "hd_road_point": return kind == "road_marking" && LaneDetail.arrowKinds.contains(type)
+        default: return true
+        }
+    }
+
+    /// The parts as one answer again, in the order that LaneDetailTiles.split needs. In a single part, nothing may lie between the surfaces of two tiles, so where one tile ends
+    /// comes from all parts together. A tile that the map loaded or dropped in the meantime isn't in every part and is left out. The next question gets it.
+    /// Nil when the heights of two tiles can't be told apart, as after a tile with heights and no surface. Only the whole question helps then.
+    static func join(_ parts: [[LaneDetailPiece]]) -> [LaneDetailPiece]? {
+        guard parts.count > 1, let first = parts.first else { return parts.first ?? [] }
+        func name(_ piece: LaneDetailPiece) -> String {
+            let places = piece.places
+            return places.first.map { "\($0.longitude) \($0.latitude) \(places.count) \(places[places.count / 2].longitude)" } ?? ""
+        }
+        func isSurface(_ piece: LaneDetailPiece) -> Bool { piece.layer == "hd_road_polygon" }
+        let surfaces = first.filter(isSurface), names = surfaces.map(name)
+        // For each part, which of its surfaces is which of the first part's.
+        var shared = Array(repeating: true, count: names.count), matches: [[Int?]] = []
+        for part in parts {
+            let own = part.filter(isSurface).map(name)
+            guard own != names else { matches.append(Array(names.indices)); continue }
+            var gone = Set<Int>(), new = Set<Int>()
+            for change in own.difference(from: names) {
+                switch change {
+                case .remove(let i, _, _): gone.insert(i)
+                case .insert(let i, _, _): new.insert(i)
+                }
+            }
+            for i in gone { shared[i] = false }
+            var left = names.indices.filter { !gone.contains($0) }[...]
+            matches.append(own.indices.map { new.contains($0) ? nil : left.popFirst() })
+        }
+        // Between two surfaces: the rest of the tile before, and the heights of the tile after, which come first in it.
+        struct Gap { var lines: [LaneDetailPiece] = [], points: [LaneDetailPiece] = [], heights: [LaneDetailPiece] = [] }
+        var gaps = Array(repeating: Gap(), count: names.count + 1)
+        for (part, match) in zip(parts, matches) {
+            var at = 0, seen = 0, isBroken = false, heights: [LaneDetailPiece] = []
+            for piece in part {
+                if isSurface(piece) {
+                    defer { seen += 1 }
+                    if let i = match[seen], shared[i] {
+                        gaps[i].heights += heights
+                        at = i + 1
+                        isBroken = false
+                    } else { isBroken = true } // a tile that isn't in every part, up to the next one that is
+                    heights = []
+                } else if piece.layer == "hd_road_elevation" {
+                    isBroken = true
+                    heights.append(piece)
+                } else {
+                    heights = []
+                    guard !isBroken else { continue }
+                    if piece.layer == "hd_road_line" { gaps[at].lines.append(piece) } else { gaps[at].points.append(piece) }
+                }
+            }
+        }
+        /// The numbers along a road start again in every tile, so within one tile none comes twice.
+        func isMixed(_ heights: [LaneDetailPiece]) -> Bool {
+            var seen = Set<String>()
+            return heights.contains { piece in
+                guard let road = piece.properties["3d_elevation_id"], let number = piece.properties["elevation_idx"] else { return false }
+                return !seen.insert("\(road) \(number)").inserted
+            }
+        }
+        var all: [LaneDetailPiece] = [], waiting = Gap()
+        for i in 0...names.count {
+            // A surface that was left out leaves its gap to the next.
+            waiting.lines += gaps[i].lines; waiting.points += gaps[i].points; waiting.heights += gaps[i].heights
+            guard i == names.count || shared[i] else { continue }
+            if i < names.count, isMixed(waiting.heights) { return nil }
+            all += waiting.lines + waiting.points + waiting.heights
+            waiting = Gap()
+            if i < names.count { all.append(surfaces[i]) }
+        }
+        return all
+    }
+}
+
 /// When to ask the map for its lanes. An answer holds every lane of every loaded tile, thousands of shapes, and handing them over can cost the map a frame.
 /// So it asks for what is near and not known yet, and for the rest only now and then.
 struct LaneDetailReader {
@@ -157,7 +259,7 @@ struct LaneDetailReader {
     /// `isPatient` when nothing on screen is drawn from these lanes, so that only the road near the car matters.
     mutating func wants(at now: Double, from pose: DrivePose, on plane: ADASPlane, known: Set<String>, isPatient: Bool) -> Bool {
         let since = now - askedAt
-        guard since > 0.7, now - lookedAt > 0.1 else { return false }
+        guard since > 0.4, now - lookedAt > 0.1 else { return false }
         lookedAt = now
         if isStale {
             return !isPatient || isUnnamed || since > 5 || news.contains { tile in

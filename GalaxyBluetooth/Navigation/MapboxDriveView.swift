@@ -516,6 +516,127 @@ struct CarDisplayMapOptions: Equatable {
     }
 }
 
+/// The Mapbox map with everything that SwiftUI puts on it.
+///
+/// The view around it hears about every GPS fix, once a second and more, and goes through its own body each time. Going through the map as well can cost a frame.
+/// So the map has a view of its own, and SwiftUI goes through that only when something the map shows has changed.
+private struct DriveMapCanvas: View, Equatable {
+    struct Place: Equatable {
+        let name: String
+        let latitude, longitude: Double
+        init(_ coordinate: CLLocationCoordinate2D, name: String = "") { latitude = coordinate.latitude; longitude = coordinate.longitude; self.name = name }
+        init(_ place: NavigationPlace) { self.init(place.coordinate, name: place.name) }
+        var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
+    }
+    struct Shown: Equatable, @unchecked Sendable { // only values, and colours that never change
+        let showsTraffic: Bool
+        let routeShape: LineString?
+        let isDriving, isFollowing, isADAS, isAnchored: Bool
+        let occlusion: Double
+        let routeColor: UIColor
+        let routeWidth, routeBorder: Double
+        let destination, start, position: Place?
+        let isCommaTrip: Bool
+        let basemap: GalaxyBasemap
+        let studioStyle: String
+        let styleOptions: BasemapOptions
+        let isDark: Bool
+        let labels: PointLabels
+        let showsPlaces, mapboxLanes: Bool
+        let carDisplay: CarDisplayMapOptions?
+        let ornaments: OrnamentOptions
+    }
+    private static let destinationIcon: UIImage = {
+        let palette = UIImage.SymbolConfiguration(paletteColors: [.white, .systemRed])
+        let symbol = UIImage(systemName: "mappin.circle.fill", withConfiguration: palette)?
+            .withRenderingMode(.alwaysOriginal)
+        let size = CGSize(width: 30, height: 30)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            symbol?.draw(in: CGRect(origin: .zero, size: size))
+        }
+    }()
+    @Binding var viewport: Viewport
+    /// Only to leave a notice. Nothing here listens to it.
+    let navigation: NavigationModel
+    let markerPerspective: DriveMarkerPerspective
+    let shows: Shown
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.shows == b.shows }
+
+    var body: some View {
+        let _ = noteUpdate()
+        MapboxMaps.Map(viewport: $viewport) {
+            if shows.showsTraffic {
+                VectorSource(id: "galaxy-traffic").url("mapbox://mapbox.mapbox-traffic-v1")
+                LineLayer(id: "galaxy-congestion", source: "galaxy-traffic")
+                    .sourceLayer("traffic").slot(.middle)
+                    .lineWidth(2.5).lineOffset(5.5).lineCap(.round).lineEmissiveStrength(1)
+                    .lineColor(Exp(.match) {
+                        Exp(.get) { "congestion" }
+                        "moderate"; "#FFB020"
+                        "heavy"; "#EF493D"
+                        "severe"; "#AD1834"
+                        "rgba(0,0,0,0)"
+                    })
+            }
+            if let routeShape = shows.routeShape {
+                GeoJSONSource(id: "galaxy-route").data(.geometry(.lineString(routeShape)))
+                LineLayer(id: "galaxy-selected-route", source: "galaxy-route")
+                    .slot(.middle).lineCap(.round).lineJoin(.round)
+                    .lineOcclusionOpacity(shows.isDriving ? shows.occlusion : 0)
+                    .lineColor(shows.routeColor).lineWidth(shows.routeWidth)
+                    .lineOpacity(shows.isADAS ? 0 : 1) // the overlay draws the route on the road instead
+                    .lineBorderColor(UIColor(red: 0.27, green: 0.08, blue: 0.43, alpha: 1))
+                    .lineBorderWidth(shows.routeBorder).lineEmissiveStrength(1)
+            }
+            if let destination = shows.destination {
+                GeoJSONSource(id: "galaxy-destination")
+                    .data(.feature(feature(of: destination)))
+                StyleImage(id: "galaxy-destination-pin", image: Self.destinationIcon)
+                SymbolLayer(id: "galaxy-destination-symbol", source: "galaxy-destination")
+                    .slot(.middle).iconImage("galaxy-destination-pin").iconAnchor(.bottom)
+                    .iconAllowOverlap(true).iconIgnorePlacement(true).iconOcclusionOpacity(0)
+            }
+            if let start = shows.start {
+                MapViewAnnotation(coordinate: start.coordinate) {
+                    Image(systemName: "flag.circle.fill").font(.title)
+                        .foregroundStyle(.white, StarPilotTheme.accent).accessibilityLabel("Starting point: \(start.name)")
+                }
+            }
+            if let point = shows.position {
+                MapViewAnnotation(coordinate: point.coordinate) {
+                    DrivePositionMarker(perspective: markerPerspective, following: false, comma: shows.isCommaTrip)
+                }
+            }
+        }
+        .mapStyle(shows.basemap == .studio ? MapboxMaps.MapStyle(uri: GalaxyBasemap.studioURI(shows.studioStyle) ?? .standard)
+            : shows.styleOptions.style(basemap: shows.basemap, dark: shows.isDark, labels: shows.labels, places: shows.showsPlaces, driving: shows.isDriving, adas: shows.isADAS, mapboxLanes: shows.mapboxLanes))
+        .frameRate(range: shows.carDisplay.map { min(30, $0.maximumFPS)...$0.maximumFPS }, preferred: shows.carDisplay?.maximumFPS)
+        .usesSafeAreaInsetsAsPadding(!shows.isAnchored)
+        .ornamentOptions(shows.ornaments)
+        .onCameraChanged { event in
+            if shows.carDisplay == nil && shows.isDriving && shows.isFollowing { markerPerspective.update(Double(event.cameraState.pitch)) }
+        }
+        .onMapLoadingError {
+            if $0.type == .style {
+                navigation.notice = "Mapbox couldn’t load. Check your internet connection and public token in Navigation map settings."
+            }
+        }
+    }
+
+    private func noteUpdate() {
+#if DEBUG
+        ADASStream.shared.timing?.addView(at: ADASStream.now)
+#endif
+    }
+
+    private func feature(of destination: Place) -> Feature {
+        var feature = Feature(geometry: .point(Point(destination.coordinate)))
+        feature.properties = ["name": .string(destination.name)]
+        return feature
+    }
+}
+
 struct MapboxDriveMap: View {
     private static let carArrow = UIGraphicsImageRenderer(size: CGSize(width: 30, height: 30)).image { _ in
         let disk = UIBezierPath(ovalIn: CGRect(x: 1, y: 1, width: 28, height: 28))
@@ -533,15 +654,6 @@ struct MapboxDriveMap: View {
         UIColor.white.setFill()
         arrow.fill()
     }
-    private static let destinationIcon: UIImage = {
-        let palette = UIImage.SymbolConfiguration(paletteColors: [.white, .systemRed])
-        let symbol = UIImage(systemName: "mappin.circle.fill", withConfiguration: palette)?
-            .withRenderingMode(.alwaysOriginal)
-        let size = CGSize(width: 30, height: 30)
-        return UIGraphicsImageRenderer(size: size).image { _ in
-            symbol?.draw(in: CGRect(origin: .zero, size: size))
-        }
-    }()
     @ObservedObject var navigation: NavigationModel
     @AppStorage(NavigationMapPreference.poiKey) private var labels = PointLabels.always
     @AppStorage(NavigationMapPreference.placesKey) private var showPlaces = true
@@ -666,62 +778,9 @@ struct MapboxDriveMap: View {
                                   : SwiftUI.EdgeInsets(top: top, leading: plannerInsets.leading, bottom: panel, trailing: 0)
             TimelineView(.animation(minimumInterval: 1, paused: driving && following)) { clock in
                 MapReader { proxy in
-                MapboxMaps.Map(viewport: $viewport) {
-                    if showTraffic {
-                        VectorSource(id: "galaxy-traffic").url("mapbox://mapbox.mapbox-traffic-v1")
-                        LineLayer(id: "galaxy-congestion", source: "galaxy-traffic")
-                            .sourceLayer("traffic").slot(.middle)
-                            .lineWidth(2.5).lineOffset(5.5).lineCap(.round).lineEmissiveStrength(1)
-                            .lineColor(Exp(.match) {
-                                Exp(.get) { "congestion" }
-                                "moderate"; "#FFB020"
-                                "heavy"; "#EF493D"
-                                "severe"; "#AD1834"
-                                "rgba(0,0,0,0)"
-                            })
-                    }
-                    if let routeShape {
-                        GeoJSONSource(id: "galaxy-route").data(.geometry(.lineString(routeShape)))
-                        LineLayer(id: "galaxy-selected-route", source: "galaxy-route")
-                            .slot(.middle).lineCap(.round).lineJoin(.round)
-                            .lineOcclusionOpacity(driving ? occlusion : 0)
-                            .lineColor(routeColor.color).lineWidth(routeWidth)
-                            .lineOpacity(adas ? 0 : 1) // the overlay draws the route on the road instead
-                            .lineBorderColor(UIColor(red: 0.27, green: 0.08, blue: 0.43, alpha: 1))
-                            .lineBorderWidth(routeBorder).lineEmissiveStrength(1)
-                    }
-                    if let destination = navigation.destination {
-                        GeoJSONSource(id: "galaxy-destination")
-                            .data(.feature(destinationFeature(destination)))
-                        StyleImage(id: "galaxy-destination-pin", image: Self.destinationIcon)
-                        SymbolLayer(id: "galaxy-destination-symbol", source: "galaxy-destination")
-                            .slot(.middle).iconImage("galaxy-destination-pin").iconAnchor(.bottom)
-                            .iconAllowOverlap(true).iconIgnorePlacement(true).iconOcclusionOpacity(0)
-                    }
-                    if !driving, let start = navigation.plannedStart {
-                        MapViewAnnotation(coordinate: start.coordinate) {
-                            Image(systemName: "flag.circle.fill").font(.title)
-                                .foregroundStyle(.white, StarPilotTheme.accent).accessibilityLabel("Starting point: \(start.name)")
-                        }
-                    }
-                    if !(driving && following), let point = position(at: clock.date) {
-                        MapViewAnnotation(coordinate: aligned(point)) {
-                            DrivePositionMarker(perspective: markerPerspective, following: false, comma: commaTrip)
-                        }
-                    }
-                }
-                .mapStyle(basemap == .studio ? MapboxMaps.MapStyle(uri: GalaxyBasemap.studioURI(studioStyle) ?? .standard) : styleOptions.style(basemap: basemap, dark: colorScheme == .dark, labels: labels, places: showPlaces, driving: driving, adas: adas, mapboxLanes: adasEnabled && stream.telemetry.tuning.road == .automatic))
-                .frameRate(range: carDisplay.map { min(30, $0.maximumFPS)...$0.maximumFPS }, preferred: carDisplay?.maximumFPS)
-                .usesSafeAreaInsetsAsPadding(!anchored)
-                .ornamentOptions(mapOrnaments(headerInset: headerInset, panel: panel, trailingInset: insets.trailing, cards: column == nil ? 0 : tripFrame.width + 12))
-                .onCameraChanged { event in
-                    if carDisplay == nil && driving && following { markerPerspective.update(Double(event.cameraState.pitch)) }
-                }
-                .onMapLoadingError {
-                    if $0.type == .style {
-                        navigation.notice = "Mapbox couldn’t load. Check your internet connection and public token in Navigation map settings."
-                    }
-                }
+                DriveMapCanvas(viewport: $viewport, navigation: navigation, markerPerspective: markerPerspective,
+                               shows: shown(at: clock.date, ornaments: mapOrnaments(headerInset: headerInset, panel: panel, trailingInset: insets.trailing, cards: column == nil ? 0 : tripFrame.width + 12)))
+                .equatable()
                 .overlay { adasClock(proxy, size: bounds.size, anchor: anchor, header: column == nil ? max(0, headerBottom - bounds.minY) : 0) }
                 }
             }
@@ -783,6 +842,18 @@ struct MapboxDriveMap: View {
                 } else { follow(padding: padding, layoutChanged: true) }
             }
         }
+    }
+
+    /// What the map shows now. The driver's own position isn't in it while the map follows the car, so a new fix leaves the map alone.
+    private func shown(at date: Date, ornaments: OrnamentOptions) -> DriveMapCanvas.Shown {
+        let destination = navigation.destination.map { DriveMapCanvas.Place($0) }
+        let start = driving ? nil : navigation.plannedStart.map { DriveMapCanvas.Place($0) }
+        let point = driving && following ? nil : position(at: date).map { DriveMapCanvas.Place(aligned($0)) }
+        return DriveMapCanvas.Shown(showsTraffic: showTraffic, routeShape: routeShape, isDriving: driving, isFollowing: following, isADAS: adas, isAnchored: anchored,
+                                    occlusion: occlusion, routeColor: routeColor.color, routeWidth: routeWidth, routeBorder: routeBorder,
+                                    destination: destination, start: start, position: point, isCommaTrip: commaTrip,
+                                    basemap: basemap, studioStyle: studioStyle, styleOptions: styleOptions, isDark: colorScheme == .dark, labels: labels,
+                                    showsPlaces: showPlaces, mapboxLanes: adasEnabled && stream.telemetry.tuning.road == .automatic, carDisplay: carDisplay, ornaments: ornaments)
     }
 
     private func mapOrnaments(headerInset: CGFloat, panel: CGFloat, trailingInset: CGFloat, cards: CGFloat) -> OrnamentOptions {
@@ -854,12 +925,6 @@ struct MapboxDriveMap: View {
                      distanceToTurn: navigation.navigating ? navigation.distanceToTurn : 0,
                      roadColor: basemap == .standard ? styleOptions.colors["Roads"] ?? ADASMapDriver.roadColor : nil, brightness: styleOptions.brightness,
                      openHeight: isPhone ? max(240, (y + 60 - headerInMap) * 1.1) : 0, route: navigation.navigating ? routePoints : [], routeColor: routeColor.color)
-    }
-
-    private func destinationFeature(_ destination: NavigationPlace) -> Feature {
-        var feature = Feature(geometry: .point(Point(destination.coordinate)))
-        feature.properties = ["name": .string(destination.name)]
-        return feature
     }
 
     private func aligned(_ coordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {

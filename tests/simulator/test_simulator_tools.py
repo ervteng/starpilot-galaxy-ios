@@ -30,7 +30,7 @@ GOOD = {"event": "ready", "screen": "drive-map", "hasToken": True, "styleLoaded"
 
 
 TIMING = {"event": "timing", "seconds": 1.0, "optimised": True, "frames": 60, "fps": 59.8, "mapFps": 41.0, "gapMiddle": 16.7, "gapWorst": 640.0, "gapsOver25": 3, "gapsOver50": 1, "own": 1.2, "ownWorst": 5.0,
-          "parts": {"shapes": [.2, .4], "sending": [.7, 2.0]}, "packets": 20, "lateMiddle": .4, "lateWorst": 610.0, "sources": 3.0, "shapesLate": 21.0, "shapesLateWorst": 60.0, "uneven": .3, "unevenWorst": 3.0, "viewUpdates": 2, "laneReads": 1, "laneReadWorst": 90.0,
+          "parts": {"shapes": [.2, .4], "sending": [.7, 2.0]}, "packets": 20, "lateMiddle": .4, "lateWorst": 610.0, "sources": 3.0, "shapesLate": 21.0, "shapesLateWorst": 60.0, "uneven": .3, "unevenWorst": 3.0, "viewUpdates": 2, "laneReads": 1, "laneParts": 6, "laneShapes": 240, "laneShapesMost": 260, "laneReadWorst": 90.0,
           "map": {"render": 21.5, "renderWorst": 600.0, "drawCalls": 900, "upload": 1.0, "shadows": 4.0, "groups": [{"name": "3D", "ms": 9.0}], "layers": [{"name": "building", "ms": 4.0}]}}
 
 
@@ -393,6 +393,21 @@ class Whole(unittest.TestCase):
     self.assertIn("isn't road", capture.looks(scene((30, 50), True)[::2], state, "light")[0])
     self.assertIn("path doesn't show", capture.looks(scene((30, 70), False)[::2], state, "light")[0])
     self.assertEqual(capture.looks(scene((30, 50), False)[::2], state, "dark"), [])
+    # Under a bridge the path may be hidden, but only where the app says so.
+    self.assertEqual(capture.looks(scene((30, 70), False)[::2], {**state, "pathShown": 7.5}, "light"), [])
+    self.assertIn("path doesn't show", capture.looks(scene((30, 70), False)[::2], {**state, "pathShown": 25}, "light")[0])
+    self.assertIn("hides the path, 8 m of it are left", comma.remarks({**state, "pathShown": 7.6})[1])
+    self.assertEqual(comma.remarks({**state, "pathShown": 40}), ["road: painted"])
+
+  def test_standing_cars_and_what_the_lanes_say(self):
+    line = comma.remarks({**GOOD, "standing": [{"ahead": 26, "left": 8.1, "drawn": "towards us", "lanes": "nothing"}]})[1]
+    self.assertEqual(line, "a car stands 26 m ahead and 8.1 m to the left, drawn facing towards us. The lanes there say: nothing")
+
+  def test_lanes_that_came_late_are_played_again(self):
+    late = iter([2, 1, 0])
+    with mock.patch.object(comma.Comma, "ready", lambda *_: {**GOOD, "lateLaneTiles": next(late)}):
+      code, shots, printed, *_ = self.capture("drive", str(LOG), "--at", "20", "--look", "light", "--screen", "drive-map")
+    self.assertEqual((code, len(shots), printed.count("once more")), (0, 1, 2))
 
   def test_a_missing_path_on_a_raised_road_is_tried_the_other_way(self):
     with mock.patch.object(capture, "looks", lambda rows, state, look: [capture.NO_PATH]), mock.patch.dict(GOOD, roadHeight=1.9):

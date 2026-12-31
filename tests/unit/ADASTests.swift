@@ -1082,6 +1082,147 @@ final class ADASLaneDetailTests: XCTestCase {
         }
     }
 
+    /// The camera loses the lines in the middle of a lane change and finds them again in the next lane. The comma counts no crossing, but with the blinker on, the jump in the car's place says it.
+    func testALaneChangeThatTheCameraLostSightOf() throws {
+        for isWide in [true, false] {
+            for off in [-1.2, 0, 1.2] {
+                let drive = Drive(), detail = LaneDetail(), lanes = isWide ? 7 : 3
+                drive.packet.speed = 21; drive.packet.width = 3.5; drive.packet.oneWay = true
+                drive.packet.left = [Double](repeating: 1.75, count: 6); drive.packet.right = [Double](repeating: -1.75, count: 6)
+                if isWide { drive.packet.lanesLeft = [6, 0, 6, 6, 6, 6]; drive.packet.lanesRight = [0, 6, 6, 6, 6, 6] }
+                else { drive.packet.total = 3; drive.packet.sameWay = 3; drive.packet.lanesLeft = [6, 6, 0, 6, 6, 6]; drive.packet.lanesRight = [0, 6, 6, 6, 6, 6] }
+                drive.telemetry.laneDetail = detail
+                drive.run(0.1)
+                // the car starts in the middle of the lane at 0, which has `lanes - 1` or two lanes to its left
+                let left = isWide ? 4.0 : 2
+                detail.add(tile: "a", bounds: everywhere, features: road((0...lanes).map { (3.5 * (Double($0) - left - 0.5) - off, $0 == lanes ? "edge" : "lanes", "white") }))
+                drive.run(8)
+                XCTAssertEqual(drive.drawn.x + off, 0, accuracy: 0.15)
+                XCTAssertEqual(drive.telemetry.choice?.lane, isWide ? nil : 2)
+                let x = drive.x
+                var crossings = 0, was = true
+                drive.onFrame = { _ in let isRight = drive.drawn.x + off > -1.75; if isRight != was { crossings += 1; was = isRight } }
+                drive.packet.leftBlinker = true
+                for i in 1...80 {
+                    let share = Double(i) / 80, moved = -3.5 * share
+                    drive.x = x + moved
+                    drive.packet.heading = -atan(3.5 / 4 / 21) * 180 / .pi
+                    let isLost = share > 0.2 && share < 0.7
+                    drive.packet.leftProbability = isLost ? 0.02 : 0.9; drive.packet.rightProbability = isLost ? 0.02 : 0.9
+                    drive.packet.offCentre = isLost ? -0.7 : share < 0.5 ? moved : moved + 3.5
+                    drive.run(0.05)
+                }
+                drive.packet.heading = 0; drive.packet.offCentre = 0; drive.packet.leftBlinker = false
+                drive.run(4)
+                XCTAssertEqual(drive.drawn.x + off, -3.5, accuracy: 0.2, "in the next lane, with GPS off by \(off)")
+                XCTAssertEqual(drive.telemetry.choice?.lane, isWide ? nil : 1)
+                XCTAssertEqual(crossings, 1, "over the line once")
+            }
+        }
+    }
+
+    /// The bearing also gets corrected on a freeway wider than the comma can see across, and with one line in view.
+    func testTheLinesCorrectTheBearingWithoutALane() throws {
+        for hasRight in [true, false] {
+            let drive = Drive(), detail = LaneDetail()
+            drive.packet.speed = 25; drive.packet.width = 3.5; drive.packet.oneWay = true
+            drive.packet.left = [Double](repeating: 1.75, count: 6); drive.packet.right = [Double](repeating: -1.75, count: 6)
+            if !hasRight { drive.packet.rightProbability = 0.3; drive.packet.right = [Double](repeating: -3, count: 6) }
+            drive.packet.lanesLeft = [6, 0, 6, 6, 6, 6]; drive.packet.lanesRight = [0, 6, 6, 6, 6, 6]
+            drive.edit = { sent, _ in sent.heading -= 2 }
+            drive.telemetry.laneDetail = detail
+            drive.run(0.1)
+            detail.add(tile: "a", bounds: everywhere, features: road((0...7).map { (3.5 * Double($0) - 12.25, $0 == 7 ? "edge" : "lanes", "white") }))
+            drive.run(10)
+            XCTAssertNil(drive.telemetry.choice?.lane)
+            XCTAssertEqual(sin(try XCTUnwrap(drive.telemetry.drawn).h) * 180 / .pi, 0, accuracy: 0.2, "along the lane")
+        }
+    }
+
+    private func arrow(_ x: Double, _ y: Double, _ degrees: Double, _ type: String = "straight") -> LaneDetail.Feature {
+        .init(layer: "hd_road_point", properties: ["class": "road_marking", "type": type, "angle": degrees], shape: .point(ADASPoint(x: x, y: y)))
+    }
+
+    /// A junction from 0 to 30 m. Past it two lanes come towards us, with an island on their inner side and no yellow line until 60 m on.
+    func testWhichWayTrafficGoesAtAStopLine() {
+        let far = road([(-12, "edge", "white"), (-8.5, "lanes", "white"), (-5, "road_island", "white")], from: 30, to: 90) + road([(-3, "road_island", "white"), (0.5, "lanes", "white"), (4, "edge", "white")], from: 30, to: 90)
+        func at(_ x: Double, _ y: Double, _ marks: [LaneDetail.Feature]) -> Bool? {
+            let detail = LaneDetail()
+            detail.add(tile: "a", bounds: everywhere, features: far + marks)
+            return detail.isOncoming(at: DrivePose(x: x, y: y, h: 0), side: 1)
+        }
+        XCTAssertNil(at(-6.7, 33, []), "an island and no arrow say nothing")
+        let arrows = [arrow(-6.7, 40, 180, "left"), arrow(-10.2, 41, 180), arrow(2.2, 45, 0)]
+        for x in [-6.7, -10.2] { XCTAssertEqual(at(x, 33, arrows), true, "at the stop line") }
+        XCTAssertEqual(at(-6.7, 28, arrows), true, "with its nose over it")
+        XCTAssertEqual(at(-10.2, 33, [arrows[0]]), true, "the lane beside it has one")
+        XCTAssertEqual(at(2.2, 45, arrows), false)
+        XCTAssertNil(at(-6.7, 33, [arrow(2.2, 40, 180)]), "an arrow past the island is another road's")
+        XCTAssertNil(at(-6.7, 33, [arrow(-6.7, 40, 90)]), "an arrow across is another street's")
+        XCTAssertNil(at(-6.7, 33, [arrow(-6.7, 40, 180, "bicycle_lane_road_marking")]))
+        XCTAssertNil(at(-6.7, 33, [arrow(-6.7, 85, 180)]), "too far on")
+        // Yellow only begins 25 m past the car.
+        let detail = LaneDetail()
+        detail.add(tile: "a", bounds: everywhere, features: road([(-7, "edge", "white"), (0, "edge", "white")], from: 30, to: 55) + road([(-7, "edge", "white"), (-3.5, "lanes", "white"), (0, "lanes", "yellow"), (3.5, "edge", "white")], from: 55, to: 120))
+        XCTAssertEqual(detail.isOncoming(at: DrivePose(x: -1.75, y: 32, h: 0), side: 1), true)
+        // Arrows and lines that disagree.
+        detail.add(tile: "b", bounds: everywhere, features: [arrow(-1.75, 62, 0), arrow(-1.75, 60, 0)] + road([(-300, "edge", "white"), (-296, "edge", "white")]))
+        XCTAssertNil(detail.isOncoming(at: DrivePose(x: -1.75, y: 60, h: 0), side: 1))
+    }
+
+    /// Two cars wait at the far side of the junction, facing us. Nothing but the arrows says so.
+    func testCarsAtTheirStopLineFaceUs() {
+        let drive = Drive(), detail = LaneDetail()
+        drive.packet.speed = 0
+        drive.telemetry.laneDetail = detail
+        drive.run(0.1)
+        detail.add(tile: "a", bounds: everywhere, features: road([(-12, "edge", "white"), (-8.5, "lanes", "white"), (-5, "road_island", "white")], from: 28, to: 120)
+            + road([(-3, "road_island", "white"), (0.5, "lanes", "white"), (4, "edge", "white")], from: 28, to: 120) + [arrow(-6.7, 40, 180, "left"), arrow(-10.2, 40, 180)])
+        drive.packet.tracks = [(id: 1, kind: 2, distance: 26, left: 6.7, speed: 1.4), (id: 2, kind: 2, distance: 26, left: 10.2, speed: 1.9), (id: 3, kind: 2, distance: 30, left: -2.2, speed: 0)]
+        var turns = 0, last: [Bool] = []
+        drive.onFrame = { _ in
+            let next = drive.telemetry.smoothed?.cars.map(\.isOncoming) ?? []
+            if next.count == last.count, next != last { turns += 1 }
+            last = next
+        }
+        drive.run(3)
+        XCTAssertEqual(drive.telemetry.smoothed?.cars.map(\.isOncoming), [true, true, false])
+        XCTAssertLessThan(turns, 3, "each turns once, as it appears")
+        XCTAssertEqual(drive.telemetry.smoothed?.cars.first?.lanesNote, "towards us")
+    }
+
+    /// A bridge 6 m up crosses the road. Its deck hides what is behind and under it, seen from the camera, and nothing before it.
+    func testABridgeHidesWhatIsUnderIt() throws {
+        let detail = LaneDetail(), deck = [(-50.0, 20.0), (50, 20), (50, 32), (-50, 32), (-50, 20)].map { ADASPoint(x: $0.0, y: $0.1) }
+        detail.add(tile: "a", bounds: everywhere, features: road([(-3.5, "edge", "white"), (3.5, "edge", "white")]) + [
+            .init(layer: "hd_road_polygon", properties: ["class": "bridge", "3d_elevation_id": "up"], shape: .polygons([[deck]])),
+            .init(layer: "hd_road_elevation", properties: ["3d_elevation_id": "up", "version": "1.0.1", "type": "curve_meta", "fixed_height": 60_000.0], shape: .polygons([]))])
+        let eye = ADASEye(place: ADASPoint(x: 0, y: -30), height: 14)
+        func hides(_ y: Double, _ z: Double = 0.1) -> Bool { detail.isHidden(ADASPoint(x: 0, y: y), z: z, from: eye) }
+        XCTAssertFalse(hides(10), "before the bridge")
+        XCTAssertFalse(hides(48), "below the deck, and in view under it") // the sight line passes 6 m up at 15 m
+        XCTAssertTrue(hides(66))
+        XCTAssertFalse(hides(110), "seen over the bridge")
+        XCTAssertFalse(hides(66, 6.1), "on the deck's own level")
+        XCTAssertFalse(detail.isHidden(ADASPoint(x: 0, y: 66), z: 0, from: ADASEye(place: ADASPoint(x: 0, y: -30), height: 5)), "a camera under the deck")
+
+        // So the lead's label goes with the lead.
+        let drive = Drive()
+        drive.packet.speed = 0
+        drive.packet.tracks = [(id: 1, kind: 0, distance: 30, left: 0, speed: 0)]
+        drive.run(2)
+        let scale = ADASOverlayGeometry.Scale(latitude: 1, zoom: 20, pitch: 70, height: 240), roads = LaneDetail()
+        XCTAssertNotNil(ADASOverlayGeometry(drive.telemetry, scale: scale, stands: true, roads: roads).cars.first?.distance, "no bridge")
+        let car = try XCTUnwrap(ADASOverlayGeometry(drive.telemetry, scale: scale).cars.first), from = scale.eye(behind: drive.telemetry.drawn!, on: 0)
+        let share = (4 - 1.2) / (from.height - 1.2), middle = car.place.y + (from.place.y - car.place.y) * share // where the line of sight to its roof is 4 m up
+        let low = [(-9.0, middle - 2), (9, middle - 2), (9, middle + 2), (-9, middle + 2), (-9, middle - 2)].map { ADASPoint(x: $0.0, y: $0.1) }
+        roads.add(tile: "a", bounds: everywhere, features: [.init(layer: "hd_road_polygon", properties: ["class": "bridge", "3d_elevation_id": "up"], shape: .polygons([[low]])),
+            .init(layer: "hd_road_elevation", properties: ["3d_elevation_id": "up", "version": "1.0.1", "type": "curve_meta", "fixed_height": 40_000.0], shape: .polygons([]))])
+        XCTAssertGreaterThan(from.height, 5.5)
+        XCTAssertNil(ADASOverlayGeometry(drive.telemetry, scale: scale, stands: true, roads: roads).cars.first?.distance)
+        XCTAssertEqual(ADASOverlayGeometry(drive.telemetry, scale: scale, stands: true, roads: roads).cars.count, 1, "the car itself stays, and the bridge covers it")
+    }
+
     func testWhichWayTrafficGoes() {
         let detail = LaneDetail()
         detail.use(ADASPlane(latitude: 1, longitude: 1))
@@ -1345,6 +1486,66 @@ final class ADASLaneTileTests: XCTestCase {
         XCTAssertEqual(LaneDetailTiles.split(ends + answer).count, 3)
     }
 
+    /// What a Mapbox filter gives for a piece. Only the parts of the language that the app uses.
+    private func value(_ e: Any, _ piece: LaneDetailPiece) -> Any? {
+        guard let list = e as? [Any], let name = list.first as? String else { return e }
+        func at(_ i: Int) -> Any? { value(list[i], piece) }
+        func number(_ any: Any?) -> Double? { any as? Double ?? (any as? Int).map(Double.init) ?? (any as? String).flatMap(Double.init) }
+        switch name {
+        case "get": return piece.properties[list[1] as! String]
+        case "to-string": return at(1).map { "\($0)" } ?? ""
+        case "to-number": return number(at(1)) ?? number(at(2))
+        case "length": return Double((at(1) as! String).count)
+        case "coalesce": return list.dropFirst().lazy.compactMap { self.value($0, piece) }.first
+        case "%": return number(at(1))!.truncatingRemainder(dividingBy: number(at(2))!)
+        case "==", "!=":
+            let a = at(1), b = at(2), same = (a as? String).map { $0 == b as? String } ?? (number(a) != nil && number(a) == number(b))
+            return same == (name == "==")
+        case "has": return piece.properties[list[1] as! String] != nil
+        case "!": return !(at(1) as! Bool)
+        case "any": return list.dropFirst().contains { self.value($0, piece) as! Bool }
+        case "all": return list.dropFirst().allSatisfy { self.value($0, piece) as! Bool }
+        case "match": return (at(1) as? String).map { (list[2] as! [String]).contains($0) } ?? false ? at(3) : at(4)
+        default: fatalError(name)
+        }
+    }
+
+    /// Asked for in parts and put together again, the answer is the same as in one go, also when a tile comes in or goes on the way.
+    func testLanesInParts() throws {
+        func more(_ x: Int, _ id: Double) -> [LaneDetailPiece] {
+            road(x, 0, height: Double(x), points: 4) + (0..<6).map { LaneDetailPiece(layer: "hd_road_line", properties: ["class": "lanes", "3d_elevation_id": id + Double($0)], shape: .lines([[place(x, 0, Double($0) / 9, 0.45), place(x, 0, Double($0) / 9, 0.55)]])) }
+                + [("road_marking", "left", 90.0), ("road_marking", "bicycle_lane_road_marking", 91), ("tree", "", 3)].map { LaneDetailPiece(layer: "hd_road_point", properties: ["class": $0.0, "type": $0.1, "angle": $0.2], shape: .point(place(x, 0, 0.5, 0.5))) }
+        }
+        // `split` gives the real order, and the filter needs the type that real surfaces have.
+        let tiles = (0..<4).map { x in
+            more(x, Double(10 * x)).map { $0.layer == "hd_road_polygon" ? LaneDetailPiece(layer: $0.layer, properties: $0.properties.merging(["type": "drive"]) { a, _ in a }, shape: $0.shape) : $0 }
+        }
+        let filter = { (piece: LaneDetailPiece, filter: [Any]) in self.value(filter, piece) as! Bool }
+        func names(_ pieces: [LaneDetailPiece]) -> [String: [String]] {
+            Dictionary(uniqueKeysWithValues: LaneDetailTiles.split(pieces, zooms: [zoom]).map { ($0.key, $0.pieces.map { "\($0.layer) \($0.properties["elevation_idx"] ?? "") \($0.shape)" }.sorted()) })
+        }
+        let whole = tiles.flatMap { $0 }, used = whole.filter(LaneDetailParts.uses)
+        XCTAssertEqual(whole.filter { filter($0, LaneDetailParts.whole) }.count, whole.count - 4, "without the trees")
+        XCTAssertEqual(names(used).count, 4)
+        for n in 2...12 {
+            let parts = (0..<n).map { i in whole.filter { filter($0, LaneDetailParts.filter(i, of: n)) } }
+            XCTAssertEqual(parts.reduce(0) { $0 + $1.count }, used.count + (n - 1) * 4, "each once, and the surfaces in every part")
+            XCTAssertEqual(names(try XCTUnwrap(LaneDetailParts.join(parts))), names(used))
+            // The second tile is dropped halfway, and the last one comes in.
+            let changing = (0..<n).map { i in (i < n / 2 ? tiles.dropLast().flatMap { $0 } : (tiles.prefix(1) + tiles.dropFirst(2)).flatMap { $0 }).filter { filter($0, LaneDetailParts.filter(i, of: n)) } }
+            let kept = names(try XCTUnwrap(LaneDetailParts.join(changing)))
+            XCTAssertEqual(kept.count, 2)
+            for (key, pieces) in kept { XCTAssertEqual(pieces, names(used)[key]) }
+        }
+        // A tile with heights and no surface, right before another on the same road: nobody can tell their heights apart in every part.
+        let blind = tiles[1].filter { $0.layer != "hd_road_polygon" }, mixed = tiles[0] + blind + tiles[2]
+        XCTAssertNil(LaneDetailParts.join((0..<12).map { i in mixed.filter { filter($0, LaneDetailParts.filter(i, of: 12)) } }))
+        XCTAssertNil(LaneDetailParts.join([[], []])?.first)
+        XCTAssertEqual(LaneDetailParts.count(shapes: 200, surfaces: 20), 1)
+        XCTAssertEqual(LaneDetailParts.count(shapes: 1000, surfaces: 100), 6)
+        XCTAssertEqual(LaneDetailParts.count(shapes: 9000, surfaces: 900), 12)
+    }
+
     func testHeightsFromTheAnswer() {
         let detail = LaneDetail()
         detail.use(plane)
@@ -1453,7 +1654,7 @@ final class ADASLaneTileTests: XCTestCase {
     func testARaisedRoadLiftsEverything() {
         let telemetry = ADASTelemetry()
         var packet = Packet()
-        packet.tracks = [(id: 1, kind: 1, distance: 30, left: 0, speed: 0)]
+        packet.tracks = [(id: 1, kind: 1, distance: 30, left: 0, speed: 0), (id: 2, kind: 2, distance: 40, left: 4, speed: -35)] // one of them comes towards us
         for i in 0..<40 {
             packet.sequence = i; packet.milliseconds = 1000 + i * 50
             if let frame = ADASFrame(packet.data) { telemetry.take(frame, at: 10 + Double(i) * 0.05) }
@@ -1493,6 +1694,10 @@ final class ADASLaneTileTests: XCTestCase {
         for shape in path { XCTAssertGreaterThan((shape.height ?? 0) - lift.at(shape.ring[1].y - (telemetry.drawn?.y ?? 0)), 0.08, "above the road") }
         XCTAssertLessThan(path.count, 60, "no more pieces than it takes")
         XCTAssertEqual(raised.cars.first?.height ?? 0, lift.at(30 + 1.52 + 2.4), accuracy: 0.3)
+        let shade = raised.shapes.filter { $0.kind == .shade }
+        XCTAssertGreaterThan(shade.count, 3)
+        XCTAssertEqual(telemetry.smoothed?.cars.map(\.isOncoming), [false, true])
+        for shape in shade { XCTAssertEqual((shape.height ?? 0) - lift.at(shape.ring.map(\.y).reduce(0, +) / Double(shape.ring.count) - (telemetry.drawn?.y ?? 0)), 0.08, accuracy: 0.1, "the shadow lies on the slope") }
         XCTAssertEqual(flat.cars.first?.height, 0)
     }
 }

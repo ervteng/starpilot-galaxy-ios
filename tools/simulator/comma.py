@@ -96,11 +96,12 @@ class Comma:
       if now - keyed >= 1:
         keyed = now
         self._send(1, self.session.key_packet)
-      if self.held is not None and self.last:
+      held = self.held                                              # the next play() can clear it at any moment
+      if held is not None and self.last:
         data, since = self.last
         self.count += 1
         self._send(1, self.session.seal(spad.again(data, now - since, self.count)))
-        if now - self.held > 5:                                     # the app ignores a location that is over 15 s old
+        if now - held > 5:                                          # the app ignores a location that is over 15 s old
           self.held = now
           self._place(spad.Packet(data))
 
@@ -238,6 +239,9 @@ def problems(state, screen, guided=False):
   return bad
 
 
+HIDDEN = 12                                                          # metres of the path that show, or fewer, where a road above hides it
+
+
 def remarks(state):
   """What isn't wrong for sure, but worth a look."""
   if not state:
@@ -248,6 +252,10 @@ def remarks(state):
                              *([f"first problem: {state['laneProblem']}"] if state.get("laneProblem") else [])])]
   if state.get("roadHeight"):
     found.append(f"{state['roadHeight']} m above the ground")
+  if state.get("pathReach", 0) > 15 and state.get("pathShown", 40) <= HIDDEN:
+    found.append(f"a road above hides the path, {state['pathShown']:.0f} m of it are left, which is right under a bridge")
+  for car in state.get("standing", []):
+    found.append(f"a car stands {car['ahead']:.0f} m ahead and {abs(car['left'])} m to the {'left' if car['left'] > 0 else 'right'}, drawn facing {car['drawn']}. The lanes there say: {car['lanes']}")
   if state.get("laneTurn"):
     found.append(f"turned {state['laneTurn']} degrees onto the lane" + (f", which puts the lead {state['leadFromLane'][1]} m from the middle of its lane instead of {state['leadFromLane'][0]}" if state.get("leadFromLane") else ""))
   if state.get("carsOffRoad"):

@@ -107,6 +107,23 @@ final class ADASMapDriver: ObservableObject {
         return (isWhole, covers(pose.point), gap, off)
     }
 
+    private var eye: ADASEye?
+    /// How many metres of the path show, of the first 40. A road above can hide it.
+    func pathShown() -> Double? {
+        let telemetry = stream.telemetry
+        guard let eye, let pose = telemetry.drawn, let smoothed = telemetry.smoothed else { return nil }
+        return 2.5 * Double(stride(from: 2.5, through: min(40, smoothed.reach), by: 2.5).filter { x in
+            !stands || !stream.laneDetail.isHidden(pose.place(ahead: x, left: ADASMath.at(ADASFrame.pathX, smoothed.path, x)), z: lift.at(x) + 0.15, from: eye)
+        }.count)
+    }
+
+    /// Cars that stand: metres ahead and to the left, how they are drawn, and what the lanes say about their place.
+    func standingCars() -> [[String: Any]] {
+        (stream.telemetry.smoothed?.cars ?? []).filter { $0.opacity > 0.5 && $0.lead < 0.5 && $0.isParked }.map {
+            ["ahead": $0.distance.rounded(), "left": ($0.left * 10).rounded() / 10, "drawn": $0.isOncoming ? "towards us" : "our way", "lanes": $0.lanesNote]
+        }
+    }
+
     /// Metres from the lead to the middle of the nearest lane on the map: with the bearing from GPS alone, and as drawn. It may really drive off-centre.
     func leadFromLane() -> [Double]? {
         let telemetry = stream.telemetry
@@ -242,7 +259,10 @@ final class ADASMapDriver: ObservableObject {
         stream.timed(.road) { drawRoad(map, telemetry, pose: pose, plane: plane, screen: screen, dt: dt, feature: feature) }
         let scale = ADASOverlayGeometry.Scale(latitude: plane.coordinate(pose.point).latitude, zoom: zoom, pitch: telemetry.tuning.cameraPitch, height: 240)
         stream.timed(.route) { guide(map, pose: pose, plane: plane, screen: screen, eye: scale.eye(behind: pose, on: lift.ground)) }
-        let geometry = stream.timed(.shapes) { ADASOverlayGeometry(telemetry, scale: scale, lift: lift, stands: stands) }
+#if DEBUG
+        eye = scale.eye(behind: pose, on: lift.ground)
+#endif
+        let geometry = stream.timed(.shapes) { ADASOverlayGeometry(telemetry, scale: scale, lift: lift, stands: stands, roads: stands ? stream.laneDetail : nil) }
         stream.timed(.sending) { send(geometry, to: map, telemetry, pose: pose, plane: plane, screen: screen, ring: ring, feature: feature) }
         isDrawn = true
     }
@@ -725,9 +745,6 @@ struct ADASFrameClock: UIViewRepresentable {
     func updateUIView(_ view: ClockView, context: Context) { update(view) }
     static func dismantleUIView(_ view: ClockView, coordinator: ()) { view.stop() }
     private func update(_ view: ClockView) {
-#if DEBUG
-        ADASStream.shared.timing?.addView(at: ADASStream.now)
-#endif
         view.onFrame = onFrame
         view.framesPerSecond = framesPerSecond
     }

@@ -79,15 +79,17 @@ Where Mapbox has lane detail, the Standard style draws it: lanes, arrows, crossw
 
 The painted lane lines follow the ones that openpilot sees, and give way to them ahead of the car. Paint is never see-through on a mapped road. It narrows and ends on top of Mapbox's own road.
 
-**Under a bridge.** The map paints flat shapes over everything, a bridge above them too. So wherever Mapbox draws raised roads, the path, the shadows and the route are lifted a hand's width, and then a bridge hides them as it hides the cars.
+**Under a bridge.** The map paints flat shapes over everything, a bridge above them too. So wherever Mapbox draws raised roads, the path, the shadows and the route are lifted a hand's width, and then a bridge hides them as it hides the cars. The map draws labels over everything, so the lead's distance goes while a bridge hides the lead.
 
-**Which lane.** On a road wider than the comma can see across, its evidence fits no lane. Then the car goes to its place in the lane nearest to GPS, by the camera's distance to the lines, and stays with that lane. If GPS is off by more than half a lane, that is the lane beside the right one.
+**Which lane.** On a road wider than the comma can see across, its evidence fits no lane. Then the car goes to its place in the lane nearest to GPS, by the camera's distance to the lines, and stays with that lane. If GPS is off by more than half a lane, that is the lane beside the right one. A lane change takes the car one lane over. The camera can lose the lines halfway, and then the comma counts no crossing. The app sees it by the blinker and by where in its lane the car is afterwards.
 
-**Which way cars face.** A car that drives towards us faces us. One that stands is turned around if the only yellow line beside its lanes is on their outer side. Otherwise it points our way.
+**Which way cars face.** A car that drives towards us faces us. One that stands is turned around if an arrow painted on its lanes points towards us, or if the only yellow line beside them is on their outer side. If the two disagree, or neither is there, it points our way.
 
 **Known limits.** On a road below street level the overlay stays at street level. The satellite map has no lane detail and no painted road.
 
-**Direction.** GPS gives the car's bearing to about a degree, which moves a car 40 m ahead by most of a metre. Where the camera and the map show the same lane lines, the angle between them corrects it, averaged over the last 1.5 s. Other cars turn with ours and are never moved into a lane: they stay where the car's sensors put them.
+**Direction.** GPS gives the car's bearing to about a degree, which moves a car 40 m ahead by most of a metre. Where the camera and the map show the same lane lines, the angle between them corrects it, averaged over the last 1.5 s. One line is enough. Other cars turn with ours and are never moved into a lane: they stay where the car's sensors put them.
+
+**Reading the lanes.** Mapbox hands over its lanes on the main thread, and all at once they take about 50 ms, a late frame. So the app asks for them in parts of about 300 shapes, one in each frame, and puts them together in the background. If the parts ever hold less than the whole, it goes back to asking for all at once. The map also has a SwiftUI view of its own, so a new GPS fix doesn't make SwiftUI go through the map again.
 
 ## Directions
 

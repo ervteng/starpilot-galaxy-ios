@@ -349,6 +349,8 @@ final class ADASLink: ObservableObject {
             state["zoom"] = (driver.cameraZoom * 10).rounded() / 10
             state["pathDrawn"] = driver.isPathDrawn
             state["pathReach"] = (t.smoothed?.reach ?? 0).rounded()
+            if let shown = driver.pathShown() { state["pathShown"] = shown }
+            state["standing"] = driver.standingCars()
             state["pathTone"] = (t.smoothed?.engaged ?? 0) > 0.9 && (t.smoothed?.blinker ?? 0) < 0.1 ? "clear" : "other"
             state["laneTurn"] = (t.laneTurn * 1800 / .pi).rounded() / 10
             if let lead = driver.leadFromLane() { state["leadFromLane"] = lead }

@@ -27,7 +27,7 @@ struct ADASOverlayGeometry {
         let color: ADASColor
         /// How much of that colour covers the model's own, 0 to 1. Little enough that windows and lights still show.
         let tint: Double
-        /// Metres to the lead, for its label.
+        /// Metres to the lead, for its label. Nil while a road above hides the lead. The map draws labels over everything, so the number would seem to belong to the car beside it.
         let distance: Double?
         /// Metres above the ground, on a raised road.
         var height = 0.0
@@ -68,7 +68,8 @@ struct ADASOverlayGeometry {
         func at(_ ahead: Double) -> Double { perPoint * ADASMath.clamp((camera + ahead * tilt) / camera, 0.3, 40) }
     }
 
-    init(_ now: ADASTelemetry, scale: Scale, lift: ADASLift = ADASLift(), stands: Bool = false) {
+    /// `roads` where the map draws raised roads, which can hide what is under them.
+    init(_ now: ADASTelemetry, scale: Scale, lift: ADASLift = ADASLift(), stands: Bool = false, roads: LaneDetail? = nil) {
         self.lift = lift
         self.stands = stands || lift.isRaised
         eye = scale.eye(behind: now.drawn ?? DrivePose(x: 0, y: 0, h: 0), on: lift.ground)
@@ -80,7 +81,7 @@ struct ADASOverlayGeometry {
             brakeLights = true
             glow(behind: pose, now.opacity)
         }
-        for car in s.cars { add(car, s, pose, now.opacity) }
+        for car in s.cars { add(car, s, pose, now.opacity, roads) }
     }
 
     /// One piece. `x` is how far ahead of the car each end is.
@@ -165,26 +166,27 @@ struct ADASOverlayGeometry {
         }
     }
 
-    private mutating func add(_ car: ADASTelemetry.Car, _ s: ADASTelemetry.Smoothed, _ pose: DrivePose, _ opacity: Double) {
+    private mutating func add(_ car: ADASTelemetry.Car, _ s: ADASTelemetry.Smoothed, _ pose: DrivePose, _ opacity: Double, _ roads: LaneDetail?) {
         let ahead = car.distance + ADASTelemetry.bumper + Self.carHalfLength, place = pose.place(ahead: ahead, left: car.left)
         // Cars near our own path point along it, and one that comes the other way is turned around. Its lights are part of the model, so those that face us are white and never red.
         let x = min(ahead, 74), slope = ADASMath.cubic(ADASFrame.pathX, s.path, x + 0.5) - ADASMath.cubic(ADASFrame.pathX, s.path, x - 0.5)
-        let heading = pose.h - atan(ADASMath.clamp(slope, -0.5, 0.5)) * (abs(car.left) < 6 ? 1 : 0) + (car.isOncoming ? .pi : 0)
+        let along = pose.h - atan(ADASMath.clamp(slope, -0.5, 0.5)) * (abs(car.left) < 6 ? 1 : 0)
         let hot = ADASMath.clamp(car.warning, 0, 1), warn = Self.amber.mixed(Self.red, ADASMath.clamp(car.warning - 1, 0, 1))
         let calm = car.lead > 0.5 ? ADASColor(0.95, 0.96, 0.98) : ADASColor(0.80, 0.83, 0.89)
         // The car, its shadow and its label come and go together.
         let shown = max(0, opacity * car.opacity), size = 0.7 + 0.3 * shown
         guard shown > 0.25 else { return }
-        let turned = DrivePose(x: place.x, y: place.y, h: heading)
+        // Its shadow follows the slope ahead of us, whichever way it faces.
+        let turned = DrivePose(x: place.x, y: place.y, h: along)
         for (nest, (share, strength)) in [(1.0, 0.07), (0.88, 0.09), (0.76, 0.12)].enumerated() { // soft at its edge
             oval(.shade, at: turned, x: ahead, long: 2.95 * share * size, wide: 1.4 * share * size, opacity: shown * strength, color: ADASColor(0, 0, 0), nest: nest)
         }
         if car.lead > 0.02 {
             oval(.halo, at: turned, x: ahead, long: 3.6, wide: 2.1, opacity: shown * car.lead * (0.22 + 0.5 * hot), color: ADASColor(0.75, 0.82, 1).mixed(warn, hot), nest: 3)
         }
-        cars.append(CarMark(id: car.marker, place: place, heading: heading, size: size, color: calm.mixed(warn, hot * 0.85),
+        cars.append(CarMark(id: car.marker, place: place, heading: along + (car.isOncoming ? .pi : 0), size: size, color: calm.mixed(warn, hot * 0.85),
                             tint: max(ADASMath.lerp(0.2, 0.05, car.lead), 0.65 * hot),
-                            distance: car.lead > 0.5 ? car.distance : nil, height: lift.at(ahead)))
+                            distance: car.lead > 0.5 && roads?.isHidden(place, z: lift.at(ahead) + 1.2, from: eye) != true ? car.distance : nil, height: lift.at(ahead)))
     }
 }
 

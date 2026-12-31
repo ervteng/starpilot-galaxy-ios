@@ -30,9 +30,9 @@ struct ADASTiming {
     /// Frames that Mapbox finished, answers about its lanes and how long they took, and how often SwiftUI went through the map's view again.
     private(set) var mapFrames = 0, viewUpdates = 0
     var sources = 0
-    /// The wait for Mapbox's lanes, and all of it with our sorting in the background.
+    /// The wait for one part of Mapbox's lanes, and for all of them with our sorting in the background.
     private(set) var reads = Share(), wholeReads = Share()
-    private var shapesRead = 0, unusedRead = 0
+    private var shapesRead = 0, mostShapes = 0
     /// When each lot of shapes was handed to Mapbox, and how long until it had read them.
     private var sent: [Double] = []
     private var waits: [Double] = []
@@ -53,12 +53,12 @@ struct ADASTiming {
         Self.add(seconds, to: &shares[part, default: Share()])
         if part == .tiles { note(.lanesSorted, from: end - seconds, to: end) }
     }
-    mutating func addRead(until answer: Double, whole: Double, shapes: Int, unused: Int) {
-        Self.add(answer, to: &reads)
-        Self.add(whole, to: &wholeReads)
+    mutating func addLanes(wait: Double, shapes: Int) {
+        Self.add(wait, to: &reads)
         shapesRead += shapes
-        unusedRead += unused
+        mostShapes = max(mostShapes, shapes)
     }
+    mutating func addRead(whole: Double) { Self.add(whole, to: &wholeReads) }
     mutating func note(_ kind: ADASTimedEvent, from start: Double, to end: Double) { events.append((kind, start, end)) }
     mutating func addView(at now: Double) { viewUpdates += 1; note(.viewUpdate, from: now, to: now) }
     mutating func addMapFrame(from start: Double, to end: Double) {
@@ -126,8 +126,8 @@ struct ADASTiming {
             "sources": (Double(sources) / Double(frames) * 10).rounded() / 10, "viewUpdates": viewUpdates,
             "shapesLate": ms(middle(waits)), "shapesLateWorst": ms(waits.max() ?? 0),
             "uneven": (middle(offs.map(abs)) * 1000).rounded() / 10, "unevenWorst": ((offs.map(abs).max() ?? 0) * 1000).rounded() / 10,
-            "laneReads": reads.count, "laneReadWorst": ms(reads.worst), "laneReadWhole": ms(wholeReads.worst),
-            "laneShapes": shapesRead / max(1, reads.count), "laneShapesUnused": unusedRead / max(1, reads.count),
+            "laneReads": wholeReads.count, "laneParts": reads.count, "laneReadWorst": ms(reads.worst), "laneReadWhole": ms(wholeReads.worst),
+            "laneShapes": shapesRead / max(1, reads.count), "laneShapesMost": mostShapes,
             "late": late.frames, "lateWith": late.with, "map": map,
         ]
     }
