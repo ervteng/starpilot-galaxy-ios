@@ -6,7 +6,7 @@ struct ADASTuning: Equatable {
     /// Blocks are plain raised shapes, for comparing frame rates. They also stand in if a car model can't be loaded.
     enum CarStyle: String, CaseIterable { case models = "Models", blocks = "Plain blocks" }
     /// Lanes drawn by this app from Mapbox's lane data, and a painted road where there is none. The other two are for comparing: the Standard style's own drawing of the lanes, and no lanes.
-    enum Road: String, CaseIterable { case automatic = "Lanes, then painted", mapbox = "Drawn by Mapbox", painted = "Painted only" }
+    enum Road: String, CaseIterable { case automatic = "Drawn by Mapbox", own = "Drawn by this app", painted = "Painted only" }
     enum CountSource: String, CaseIterable { case mapboxFirst = "Mapbox, then comma", commaOnly = "Comma only" }
 
     var anchor = Anchor.lane
@@ -140,6 +140,10 @@ final class ADASTelemetry {
     private var keptShift: (value: Double, lane: Int, lanes: Int, time: Double)?
     private var isInDrawnLane = false
     private var shiftHeading: Double?
+    /// How much further right the car points than its bearing says, in radians, from the lines the camera sees and the same lines on the map.
+    private(set) var laneTurn = 0.0
+    private var laneTurnNews: (time: Double, seen: Double)?
+    private var shownTurn = 0.0
     private var drawnHeading: Double?
     private var cars: [(key: Int, car: Car)] = []
     private var nextMarker = 0
@@ -167,7 +171,7 @@ final class ADASTelemetry {
     private func startAgain() {
         side = RoadSide(); error = nil; guess = nil; turnedAt = -99; oddCut = nil; keptShift = nil; isInDrawnLane = false
         usedLanes = [:]; usedSteps = nil
-        shiftHeading = nil; drawnHeading = nil; cut = nil; chooser = LaneChooser(); choice = nil; clocks = []; nearLine = nil; sinceMapped = 99
+        shiftHeading = nil; drawnHeading = nil; laneTurn = 0; laneTurnNews = nil; shownTurn = 0; cut = nil; chooser = LaneChooser(); choice = nil; clocks = []; nearLine = nil; sinceMapped = 99
     }
 
     // MARK: Packets
@@ -202,6 +206,7 @@ final class ADASTelemetry {
         var lineLanes = 0
         if !commaOnly, fix != nil, let plane, let found = roads?.road(at: now, pose: filter.pose, speed: next.speed, plane: plane) { roadLine = found.line; lineLanes = found.lanes }
         place(next, fix: fix?.point, lineLanes: lineLanes, gap: gap)
+        turnWithLanes(next, gap: gap)
     }
 
     func take(_ fix: ADASPhoneFix) {
@@ -357,6 +362,38 @@ final class ADASTelemetry {
         return abs(right - left) < 0.5 ? nil : .shift(ADASMath.clamp(into((right < left ? 1 : -1) * f.wayOffset + slip), -Self.trust, Self.trust))
     }
 
+    /// GPS gives the direction of travel to about a degree. Forty metres ahead that is most of a metre, enough to put the lead on a lane line.
+    /// The camera sees our lane's lines to a tenth of that, so where the map has the same lines, the angle between the two is the error.
+    /// Averaged over the last 1.5 s. Without lines, as across a junction, it holds for 5 s and then lets go.
+    private func turnWithLanes(_ f: ADASFrame, gap: Double) {
+        if let angle = laneAngle(f) {
+            let seen = min(1.5, (laneTurnNews?.seen ?? 0) + max(gap, 0.02))
+            laneTurn += (angle - laneTurn) * min(1, max(gap, 0.02) / seen)
+            laneTurnNews = (f.stamp, seen)
+        } else if filter.isInCorner || laneTurnNews.map({ f.stamp - $0.time > 5 }) ?? true {
+            laneTurn *= exp(-gap / 1.5)
+            laneTurnNews = nil
+        }
+    }
+
+    private func laneAngle(_ f: ADASFrame) -> Double? {
+        guard let laneDetail, let cut, isInDrawnLane, let choice, let lane = choice.lane, choice.lanes == cut.count, chooser.wanted == nil,
+              f.hasLanes, min(f.leftProbability, f.rightProbability) > 0.5, f.speed > 2, abs(filter.turnRate) < 0.06 else { return nil }
+        let p = filter.pose, right = shift ?? 0
+        var points: [(x: Double, off: Double)] = []
+        for x in [2.0, 9, 16, 23] {
+            let seen = (ADASMath.cubic(ADASFrame.laneX, f.leftLine, x) + ADASMath.cubic(ADASFrame.laneX, f.rightLine, x)) / 2
+            let place = p.place(ahead: x, left: seen - right)
+            guard let there = laneDetail.cut(at: DrivePose(x: place.x, y: place.y, h: p.h), side: f.side, drawn: 0, allowed: [cut.count]), there.count == cut.count else { continue }
+            let off = (f.side > 0 ? there.centres : there.centres.reversed())[lane]
+            if abs(off) < 1.6 { points.append((x, off)) }
+        }
+        guard points.count > 2, let first = points.first, let last = points.last, last.x - first.x > 12 else { return nil }
+        let x = points.map(\.x).reduce(0, +) / Double(points.count), y = points.map(\.off).reduce(0, +) / Double(points.count)
+        let angle = points.reduce(0) { $0 + ($1.x - x) * ($1.off - y) } / points.reduce(0) { $0 + ($1.x - x) * ($1.x - x) }
+        return abs(angle) < 0.07 ? angle : nil // more than 4 degrees is another lane or road, not an error
+    }
+
     private enum Goal { case none, hold, shift(Double) }
 
     /// Where Mapbox's drawn lanes say the car belongs, as metres to the right of the position.
@@ -503,6 +540,7 @@ final class ADASTelemetry {
         let want = isSettled ? goal : shift ?? goal
         if let now = shift, !isFirst, smoothed != nil { shift = now + ADASMath.clamp((want - now) * share(tuning.pose.shiftEase), -rate * dt, rate * dt) }
         else { shift = want }
+        shownTurn += (laneTurn - shownTurn) * share(0.4)
     }
 
     /// Where to draw the car now.
@@ -510,7 +548,7 @@ final class ADASTelemetry {
         guard let p = pose else { return nil }
         guard tuning.anchor == .lane else { return p }
         let right = shift ?? 0
-        return DrivePose(x: p.x + cos(p.h) * right + sin(p.h) * forward, y: p.y - sin(p.h) * right + cos(p.h) * forward, h: p.h)
+        return DrivePose(x: p.x + cos(p.h) * right + sin(p.h) * forward, y: p.y - sin(p.h) * right + cos(p.h) * forward, h: p.h + shownTurn)
     }
 
     // MARK: Cars

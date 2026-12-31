@@ -32,6 +32,29 @@ struct ADASRouteLine: Equatable {
         }
         if lift.isRaised { self.heights = heights }
     }
+
+    /// The band on a raised road, as small level steps.
+    var pieces: [ADASShape] {
+        guard let heights, points.count > 1 else { return [] }
+        let sides = points.indices.map { i -> (ADASPoint, ADASPoint) in
+            let a = points[max(0, i - 1)], b = points[min(points.count - 1, i + 1)], length = max(0.01, a.distance(to: b))
+            let x = (b.y - a.y) / length * Self.width / 2, y = -(b.x - a.x) / length * Self.width / 2
+            return (ADASPoint(x: points[i].x - x, y: points[i].y - y), ADASPoint(x: points[i].x + x, y: points[i].y + y))
+        }
+        var out: [ADASShape] = []
+        for i in points.indices.dropLast() {
+            let steps = ADASOverlayGeometry.steps(heights[i + 1] - heights[i])
+            func at(_ u: Double) -> (ADASPoint, ADASPoint) {
+                (ADASPoint(x: ADASMath.lerp(sides[i].0.x, sides[i + 1].0.x, u), y: ADASMath.lerp(sides[i].0.y, sides[i + 1].0.y, u)),
+                 ADASPoint(x: ADASMath.lerp(sides[i].1.x, sides[i + 1].1.x, u), y: ADASMath.lerp(sides[i].1.y, sides[i + 1].1.y, u)))
+            }
+            for k in 0..<steps {
+                let a = at(Double(k) / Double(steps)), b = at(Double(k + 1) / Double(steps))
+                out.append(ADASShape(kind: .guide, ring: [a.0, b.0, b.1, a.1], opacity: 0.6, height: ADASMath.lerp(heights[i], heights[i + 1], (Double(k) + 0.5) / Double(steps))))
+            }
+        }
+        return out
+    }
 }
 
 /// The whole route in metres, prepared once.

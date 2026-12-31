@@ -2,11 +2,11 @@ import Foundation
 import CoreLocation
 @_spi(Experimental) import MapboxMaps
 
-/// Reads Mapbox's lanes from one map, their lines, surfaces and heights, for the shared LaneDetail. ADASMapDriver draws them.
+/// Has the Standard style draw its lanes (`showHdRoads`), and reads the same lanes, with their heights, for the shared LaneDetail.
 ///
 /// The Standard style doesn't give out its own shapes. So this adds the style's lane tiles to the map once more, as a layer too faint to see, and reads those.
 /// Mapbox doesn't document these tiles, so it can fail. Then the painted road stays.
-/// The style can draw the same lanes itself (`showHdRoads`), but it didn't in the first tries on iOS. That is kept as a choice for comparing. `setting` says whether the map took it.
+/// The setting has to be there when the style loads, as MapboxDriveView does. Set later, it was accepted on iOS and drew nothing. If the map doesn't take it, ADASMapDriver draws the lanes.
 @MainActor
 final class MapboxLaneDetail {
     enum State: String {
@@ -15,7 +15,7 @@ final class MapboxLaneDetail {
     static let id = "adas-lane-detail"
 
     private(set) var state = State.off
-    /// The style is asked to draw the lanes itself.
+    /// The style draws the lanes itself, as far as the map's own setting tells.
     private(set) var isShown = false
     /// Lanes have been read here.
     var hasLanes: Bool { hasRead }
@@ -103,7 +103,7 @@ final class MapboxLaneDetail {
         let road = telemetry.tuning.road
         guard road != .painted else { return stop(map) }
         guard isStyleReady else { return }
-        show(road == .mapbox, color: color, on: map, at: now)
+        show(road == .automatic, color: color, on: map, at: now)
         if let plane = telemetry.plane, detail.plane != plane {
             detail.use(plane)
             isStale = true
@@ -123,7 +123,7 @@ final class MapboxLaneDetail {
 
     /// The view gives the style the same setting when it loads. This makes sure: it asks the map what it has every second, and sets it only if that is something else.
     private func show(_ isOn: Bool, color: String, on map: MapboxMap, at now: Double) {
-        isShown = isOn
+        defer { isShown = isOn && setting == "on" }
         let isNew = applied?.isShown != isOn || applied?.color != color
         guard isNew || now - checkedAt > 1 else { return }
         checkedAt = now

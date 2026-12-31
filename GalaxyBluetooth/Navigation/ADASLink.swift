@@ -52,7 +52,7 @@ final class ADASLink: ObservableObject {
         self.port = NWEndpoint.Port(rawValue: port)!
         self.screen = screen
         switch UserDefaults.standard.string(forKey: "adas-road") {
-        case "mapbox": ADASStream.shared.telemetry.tuning.road = .mapbox
+        case "own": ADASStream.shared.telemetry.tuning.road = .own
         case "painted": ADASStream.shared.telemetry.tuning.road = .painted
         default: break
         }
@@ -305,6 +305,8 @@ final class ADASLink: ObservableObject {
             state["pathDrawn"] = driver.isPathDrawn
             state["pathReach"] = (t.smoothed?.reach ?? 0).rounded()
             state["pathTone"] = (t.smoothed?.engaged ?? 0) > 0.9 && (t.smoothed?.blinker ?? 0) < 0.1 ? "clear" : "other"
+            state["laneTurn"] = (t.laneTurn * 1800 / .pi).rounded() / 10
+            if let lead = driver.leadFromLane() { state["leadFromLane"] = lead }
             if let problem = driver.laneProblem { state["laneProblem"] = problem }
             state["laneTiles"] = stream.laneDetail.tileCount
             state["lateLaneTiles"] = driver.lateLaneTiles

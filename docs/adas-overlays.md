@@ -10,18 +10,18 @@ The Drive Map shows openpilot's planned path, its lane lines and the cars it see
 
 | | |
 | :--- | :--- |
-| Packets, decryption, position, lane choice, road and overlay shapes | Compiled on Linux. 59 unit tests pass, and position and lanes match the plan's browser demo |
+| Packets, decryption, position, lane choice, road and overlay shapes | Compiled on Linux. 60 unit tests pass, and position and lanes match the plan's browser demo |
 | Sorting Mapbox's lane tiles | Tested on Mapbox's public sample tiles |
-| Map, cars, path, simulator link, reading the lane tiles | An earlier version ran in the iOS Simulator |
-| Drawing the lanes on iOS, and the newest changes to the map code | Compiled only against hand-written stand-ins for Apple's and Mapbox's frameworks. Not seen on a Mac yet |
+| Map, Mapbox's lanes, cars, path, simulator link, reading the lane tiles | An earlier version ran in the iOS Simulator |
+| The newest changes to the map code, raised roads above all | Compiled only against hand-written stand-ins for Apple's and Mapbox's frameworks. Not seen on a Mac yet |
 | The calls that changed between the Mapbox versions | Compared in the SDKs' source. Parts that ship as binaries couldn't be compared |
 | Overlay during directions, `NavigationModel`, `MapboxDriveView`, `NavigationHome` | Checked for syntax |
 | **An iPhone, CarPlay, a comma's Bluetooth or a car** | **Never** |
 
 Unconfirmed until it runs with Mapbox's real binaries:
 
-- why the Standard style itself draws no lanes on iOS
-- shapes lifted onto raised roads
+- shapes lifted onto raised roads as fills with a height (`fillZOffset`). An earlier try with lifted lines drew nothing
+- the bearing corrected from the map's lane lines, on real lane data
 
 Expect to fix a few compile errors first.
 
@@ -71,14 +71,16 @@ If the stream stops, the overlay fades within about a second and the usual map r
 
 ## The road
 
-Where Mapbox has lane detail, the app draws those lanes from Mapbox's data: the road surface, islands, and white and yellow lines, solid or dashed. All of it is flat, with the car's own road on top of any road it crosses. Where Mapbox has none, or before its lanes have arrived, the app paints a road:
+Where Mapbox has lane detail, the Standard style draws it: lanes, arrows, crosswalks and raised roads. The car, path, route and other cars sit on the height of the car's own road. If the map doesn't take that setting, the app draws the same lanes itself, flat. Where Mapbox has none, or before its lanes have arrived, the app paints a road:
 
 - along the mapped line, as wide as the lanes that are known
 - along the car's own track and path, with the lanes beside it that other cars have used in the last few seconds. This covers corners, ramps and turn lanes that the map doesn't have.
 
 The painted lane lines follow the ones that openpilot sees, and give way to them ahead of the car. Paint is never see-through on a mapped road. It narrows and ends on top of Mapbox's own road.
 
-**Known limits.** Bridges and ramps are drawn flat, like the rest of the map. The satellite map has no lane detail and no painted road.
+**Known limits.** On a road below street level the overlay stays at street level. The satellite map has no lane detail and no painted road.
+
+**Direction.** GPS gives the car's bearing to about a degree, which moves a car 40 m ahead by most of a metre. Where the camera and the map show the same lane lines, the angle between them corrects it, averaged over the last 1.5 s. Other cars turn with ours and are never moved into a lane: they stay where the car's sensors put them.
 
 ## Directions
 
@@ -100,7 +102,7 @@ The script joins the parts and shrinks the picture, so that a car takes 4 or 5 d
 ## Mapbox
 
 - **Versions:** Maps SDK 11.37.1 and Navigation SDK 3.37.1, both exact. Each Navigation SDK takes exactly one Maps SDK, so update them together. Lane detail needs Maps 11.30 or later.
-- **Lane detail:** the app reads the Standard style's lane tiles through a layer that can't be seen, and draws them itself. The style can draw them too (`showHdRoads`, with raised roads), but it showed nothing in the first tries on iOS, though the same style does in a browser. **Drawn by Mapbox** in the tuning screen switches to it, to find out why. Shapes lifted onto raised roads belong to that mode only, and have not been seen on iOS either.
+- **Lane detail:** `showHdRoads` in the Standard style, from zoom 16. It has to be there when the style loads: set later, iOS accepted it and drew nothing. To know the lanes and road heights, the app reads the same tiles through a layer that can't be seen. **Road** in the tuning screen switches to the app's own drawing or the painted road.
 - **Lane counts:** they come from the active route, else the Navigation SDK's road graph, else the Directions service. The road graph is a public beta, and Mapbox may change its terms or price.
 - **Cost:** at most 300 Directions requests an hour and 20,000 a month, and 4 free-drive trips an hour and 500 a month, on this phone. Other apps on the same token count too. Check them against your plan at Mapbox.
 - **Storage:** no answer from Mapbox is saved.

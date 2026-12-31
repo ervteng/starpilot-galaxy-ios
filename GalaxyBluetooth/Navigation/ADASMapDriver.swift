@@ -57,13 +57,14 @@ final class ADASMapDriver: ObservableObject {
 #if DEBUG
     private var heldFrames = 0
     private var heldTiles = 0
+    private var viewed = (distance: 0.0, tilt: 0.0)
     private var shownSize: CGSize?
 #endif
     private var hadRoute = false
     private var checkedRoute = 0.0
     private(set) var framesPerSecond = 0.0
     /// Which road is under the car, for the debug screens and pictures.
-    var road: String { !stream.telemetry.areLanesOnMap || !isOnDetail ? (isRoadPainted ? "painted" : "plain") : lanes.isShown ? "lane detail, drawn by Mapbox" : "lane detail" }
+    var road: String { !stream.telemetry.areLanesOnMap || !isOnDetail ? (isRoadPainted ? "painted" : "plain") : lanes.isShown ? "lane detail" : "lane detail, drawn by the app" }
     /// The lane setting as the map gives it back, what went wrong first, and the zoom. Mapbox draws lanes from zoom 16.
     var laneSetting: String { lanes.setting }
     var laneProblem: String? { lanes.problem }
@@ -83,7 +84,9 @@ final class ADASMapDriver: ObservableObject {
         let telemetry = stream.telemetry
         guard let map, let size = shownSize, let pose = telemetry.drawn, let plane = telemetry.plane, let path = telemetry.smoothed?.path else { return nil }
         let isWhole = [(2.4, 1.0), (2.4, -1.0), (-2.6, 1.0), (-2.6, -1.0)].allSatisfy { corner in
-            let place = plane.coordinate(pose.place(ahead: ADASCarBody.ownMiddle + corner.0, left: corner.1))
+            // The map only knows places on the ground. A raised one looks the same as a place further on along the same line of sight.
+            let high = viewed.distance * cos(viewed.tilt) + lift.ground, share = high / max(1, high - lift.ground), back = viewed.distance * sin(viewed.tilt)
+            let place = plane.coordinate(pose.place(ahead: (ADASCarBody.ownMiddle + corner.0 + back) * share - back, left: corner.1 * share))
             let point = map.point(for: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)) // -1, -1 when it is off the screen
             return point.x >= 0 && point.y >= 0 && point.x <= size.width && point.y <= size.height
         }
@@ -93,6 +96,19 @@ final class ADASMapDriver: ObservableObject {
         let gap = stride(from: 0.0, through: reach, by: 2.5).first { !covers(pose.place(ahead: $0, left: ADASMath.at(ADASFrame.pathX, path, $0))) }
         let off = telemetry.smoothed?.cars.filter { $0.opacity > 0.5 && $0.distance < 50 && !covers(pose.place(ahead: $0.distance + ADASTelemetry.bumper + 2.4, left: $0.left)) }.count ?? 0
         return (isWhole, covers(pose.point), gap, off)
+    }
+
+    /// Metres from the lead to the middle of the nearest lane on the map: with the bearing from GPS alone, and as drawn. It may really drive off-centre.
+    func leadFromLane() -> [Double]? {
+        let telemetry = stream.telemetry
+        guard isOnDetail, let pose = telemetry.drawn, let frame = telemetry.frame, let lead = telemetry.smoothed?.cars.first(where: { $0.lead > 0.5 }) else { return nil }
+        func off(_ h: Double) -> Double? {
+            let from = DrivePose(x: pose.x, y: pose.y, h: h), place = from.place(ahead: lead.distance + ADASTelemetry.bumper + 2.4, left: lead.left)
+            let cut = stream.laneDetail.cut(at: DrivePose(x: place.x, y: place.y, h: h), side: frame.side, drawn: 0, allowed: nil)
+            return cut?.centres.map(abs).min().map { ($0 * 10).rounded() / 10 }
+        }
+        guard let before = off(pose.h - telemetry.laneTurn), let after = off(pose.h) else { return nil }
+        return [before, after]
     }
 #endif
 
@@ -142,6 +158,9 @@ final class ADASMapDriver: ObservableObject {
         let distance = ADASOverlayGeometry.Scale(latitude: plane.latitude, zoom: flat, pitch: telemetry.tuning.cameraPitch, height: Double(screen.size.height)).camera
         let view = lift.camera(distance: distance, pitch: telemetry.tuning.cameraPitch)
         let place = plane.coordinate(pose.place(ahead: view.ahead, left: 0))
+#if DEBUG
+        viewed = (distance, telemetry.tuning.cameraPitch * .pi / 180)
+#endif
         next.setCamera(to: CameraOptions(center: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude), padding: screen.padding,
                                          zoom: CGFloat(flat + view.zoom), bearing: degrees(pose.h), pitch: CGFloat(telemetry.tuning.cameraPitch)))
         guard isReady(next) else { return }
@@ -197,10 +216,11 @@ final class ADASMapDriver: ObservableObject {
             var feature = Feature(geometry: ring(shape.ring))
             feature.properties = ["kind": .string(shape.kind.rawValue), "opacity": .number(shape.opacity)]
             if let color = shape.color { feature.properties?["color"] = .string(color.css) }
+            if let height = shape.height { feature.properties?["z"] = .number(height) }
             return feature
         }
         // The painted road goes only once real lanes are on the map.
-        telemetry.areLanesOnMap = screen.roadColor != nil && isOnDetail && (lanes.isShown ? lanes.setting == "on" : drawLanes(map, telemetry, pose: pose, plane: plane, screen: screen))
+        telemetry.areLanesOnMap = screen.roadColor != nil && isOnDetail && (lanes.isShown || drawLanes(map, telemetry, pose: pose, plane: plane, screen: screen))
         if !telemetry.areLanesOnMap || lanes.isShown { clearLanes(map) }
         // The road is fixed to the ground, so it is sent again only when something about it changed.
         if let color = screen.roadColor, !telemetry.areLanesOnMap {
@@ -225,21 +245,9 @@ final class ADASMapDriver: ObservableObject {
         guide(map, pose: pose, plane: plane, screen: screen)
         let scale = ADASOverlayGeometry.Scale(latitude: plane.coordinate(pose.point).latitude, zoom: zoom, pitch: telemetry.tuning.cameraPitch, height: 240)
         let geometry = ADASOverlayGeometry(telemetry, scale: scale, lift: lift)
-        // On a raised road the flat shapes stay too: the raised ones didn't show in the first tries on iOS.
-        let shapes = lift.isRaised ? ADASOverlayGeometry(telemetry, scale: scale).shapes : geometry.shapes
-        set(map, ID.path, shapes.map(feature))
-        isPathDrawn = shapes.contains { $0.kind == .path }
-        if lift.isRaised || isDrawnRaised {
-            set(map, ID.raised, geometry.strips.map { strip in
-                var line = Feature(geometry: .lineString(LineString([strip.from, strip.to].map { point in
-                    let place = plane.coordinate(point)
-                    return CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)
-                })))
-                line.properties = ["width": .number(strip.width), "opacity": .number(strip.opacity), "color": .string(strip.color.css),
-                                   "heights": .array([.number(strip.fromHeight), .number(strip.toHeight)])]
-                return line
-            })
-        }
+        isPathDrawn = geometry.shapes.contains { $0.kind == .path }
+        set(map, ID.path, lift.isRaised ? [] : geometry.shapes.map(feature))
+        if lift.isRaised || isDrawnRaised { set(map, ID.raised, lift.isRaised ? geometry.shapes.map { feature(raises == .blocks ? Self.solid($0, on: screen.roadColor) : $0) } : []) }
         if lift.isRaised != isDrawnRaised {
             isDrawnRaised = lift.isRaised
             try? map.updateLayer(withId: ID.label, type: SymbolLayer.self) { layer in
@@ -339,14 +347,22 @@ final class ADASMapDriver: ObservableObject {
         }
         if guideColor != screen.routeColor {
             guideColor = screen.routeColor
-            for id in [ID.guideLayer, ID.raisedGuide] { try? map.updateLayer(withId: id, type: LineLayer.self) { $0.lineColor = .constant(StyleColor(screen.routeColor)) } }
+            try? map.updateLayer(withId: ID.guideLayer, type: LineLayer.self) { $0.lineColor = .constant(StyleColor(screen.routeColor)) }
+            if raises == .fills { try? map.updateLayer(withId: ID.raisedGuide, type: FillLayer.self) { $0.fillColor = .constant(StyleColor(screen.routeColor)) } }
+            else { try? map.updateLayer(withId: ID.raisedGuide, type: FillExtrusionLayer.self) { $0.fillExtrusionColor = .constant(StyleColor(screen.routeColor)) } }
         }
-        var feature = Feature(geometry: .lineString(LineString(line.points.map { point in
-            let place = plane.coordinate(point)
-            return CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)
-        })))
-        feature.properties = ["road": .string(line.heights == nil ? "flat" : "raised"), "heights": .array((line.heights ?? [0, 0]).map { .number($0) })]
-        set(map, ID.guide, [feature])
+        func spot(_ point: ADASPoint) -> CLLocationCoordinate2D { let place = plane.coordinate(point); return CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude) }
+        if line.heights == nil {
+            var feature = Feature(geometry: .lineString(LineString(line.points.map(spot))))
+            feature.properties = ["road": .string("flat")]
+            set(map, ID.guide, [feature])
+        } else {
+            set(map, ID.guide, line.pieces.map { piece in
+                var feature = Feature(geometry: .polygon(Polygon([(piece.ring + piece.ring.prefix(1)).map(spot)])))
+                feature.properties = ["road": .string("raised"), "z": .number(piece.height ?? 0), "opacity": .number(piece.opacity)]
+                return feature
+            })
+        }
         isRouteDrawn = true
     }
 
@@ -410,7 +426,6 @@ final class ADASMapDriver: ObservableObject {
                 source.data = .featureCollection(FeatureCollection(features: []))
                 source.tolerance = 0 // keep thin shapes as they are
                 source.maxzoom = 20
-                if id == ID.raised || id == ID.guide { source.lineMetrics = true } // for heights along a line
                 try map.addSource(source)
             }
             var road = FillLayer(id: ID.roadLayer, source: ID.road)
@@ -440,7 +455,7 @@ final class ADASMapDriver: ObservableObject {
                 try map.addLayer(lanes)
             }
 
-            try map.addLayer(Self.guideLayer(ID.guideLayer, isRaised: false))
+            try map.addLayer(Self.guideLayer())
 
             var ground = FillLayer(id: ID.ground, source: ID.path)
             ground.slot = .middle
@@ -474,30 +489,12 @@ final class ADASMapDriver: ObservableObject {
         } catch { stream.onEvent?("ADAS layers could not be added: \(error)") }
         // On their own, so that a problem with them leaves everything on flat roads.
         do {
-            var guide = Self.guideLayer(ID.raisedGuide, isRaised: true)
-            guide.lineElevationReference = .constant(.sea)
-            // Heights are for points at equal distances.
-            guide.lineZOffset = .expression(Exp(.atInterpolated) {
-                Exp(.product) { Exp(.lineProgress); Exp(.subtract) { Exp(.length) { Exp(.get) { "heights" } }; 1.0 } }
-                Exp(.get) { "heights" }
-            })
-            try map.addLayer(guide)
-
-            var raised = LineLayer(id: ID.raisedLayer, source: ID.raised)
-            raised.slot = .middle
-            raised.lineWidthUnit = .constant(.meters)
-            raised.lineWidth = .expression(Exp(.get) { "width" })
-            raised.lineCap = .constant(.butt)
-            raised.lineColor = .expression(Exp(.toColor) { Exp(.get) { "color" } })
-            raised.lineOpacity = .expression(Exp(.get) { "opacity" })
-            raised.lineEmissiveStrength = .constant(1)
-            // As in Mapbox's own example. Not seen on iOS yet.
-            raised.lineElevationReference = .constant(.sea)
-            raised.lineZOffset = .expression(Exp(.atInterpolated) {
-                Exp(.product) { Exp(.lineProgress); Exp(.subtract) { Exp(.length) { Exp(.get) { "heights" } }; 1.0 } }
-                Exp(.get) { "heights" }
-            })
-            try map.addLayer(raised)
+            do { try addRaised(map) } catch where raises == .fills {
+                stream.onEvent?("ADAS shapes for raised roads could not be lifted, using blocks: \(error)")
+                for id in [ID.raisedGuide, ID.raisedLayer] where map.layerExists(withId: id) { try map.removeLayer(withId: id) }
+                raises = .blocks
+                try addRaised(map)
+            }
         } catch { stream.onEvent?("ADAS shapes for raised roads could not be added: \(error)") }
         // On its own, so that a problem with the models leaves everything else, with blocks for cars.
         hasModels = false
@@ -522,10 +519,52 @@ final class ADASMapDriver: ObservableObject {
         } catch { stream.onEvent?("ADAS car models could not be loaded, showing blocks: \(error)") }
     }
 
-    private static func guideLayer(_ id: String, isRaised: Bool) -> LineLayer {
-        var line = LineLayer(id: id, source: ID.guide)
+    /// How shapes on a raised road are drawn: lifted fills, or thin blocks if the map doesn't take those.
+    private enum Raises { case fills, blocks }
+#if DEBUG
+    private var raises = UserDefaults.standard.string(forKey: "adas-raise") == "blocks" ? Raises.blocks : .fills
+#else
+    private var raises = Raises.fills
+#endif
+
+    /// Blocks can't be see-through one by one, so the road's colour is mixed in instead.
+    private static func solid(_ shape: ADASShape, on road: String?) -> ADASShape {
+        var shape = shape
+        let road = ADASColor(hex: road ?? roadColor) ?? ADASColor(0.73, 0.75, 0.83)
+        shape.color = road.mixed(shape.color ?? road, shape.opacity)
+        return shape
+    }
+
+    private func addRaised(_ map: MapboxMap) throws {
+        for (id, source) in [(ID.raisedGuide, ID.guide), (ID.raisedLayer, ID.raised)] {
+            let isGuide = id == ID.raisedGuide, z = Exp(.get) { "z" }, color = isGuide ? nil : Exp(.toColor) { Exp(.get) { "color" } }
+            if raises == .fills {
+                var fill = FillLayer(id: id, source: source)
+                fill.slot = .middle
+                fill.fillZOffset = .expression(z)
+                fill.fillOpacity = .expression(Exp(.get) { "opacity" })
+                fill.fillEmissiveStrength = .constant(1)
+                fill.fillAntialias = .constant(false)
+                if let color { fill.fillColor = .expression(color) } else { fill.filter = Exp(.eq) { Exp(.get) { "road" }; "raised" } }
+                try map.addLayer(fill)
+            } else {
+                var block = FillExtrusionLayer(id: id, source: source)
+                block.slot = .middle
+                block.fillExtrusionBase = .expression(z)
+                block.fillExtrusionHeight = .expression(Exp(.sum) { z; 0.03 })
+                block.fillExtrusionVerticalGradient = .constant(false)
+                block.fillExtrusionEmissiveStrength = .constant(1)
+                block.fillExtrusionCastShadows = .constant(false)
+                if let color { block.fillExtrusionColor = .expression(color) } else { block.filter = Exp(.eq) { Exp(.get) { "road" }; "raised" } }
+                try map.addLayer(block)
+            }
+        }
+    }
+
+    private static func guideLayer() -> LineLayer {
+        var line = LineLayer(id: ID.guideLayer, source: ID.guide)
         line.slot = .middle
-        line.filter = Exp(.eq) { Exp(.get) { "road" }; isRaised ? "raised" : "flat" }
+        line.filter = Exp(.eq) { Exp(.get) { "road" }; "flat" }
         line.lineWidthUnit = .constant(.meters)
         line.lineWidth = .constant(ADASRouteLine.width)
         line.lineJoin = .constant(.round)

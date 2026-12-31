@@ -101,11 +101,11 @@ def build(phone, args):
   return bundle
 
 
-def launch(phone, bundle, comma, screen, look, road="auto"):
+def launch(phone, bundle, comma, screen, look, road="auto", blocks=False):
   simctl("ui", phone[1], "appearance", look)
   settings = {"adas-port": comma.port, "adas-screen": screen, "galaxy.app.appearance": look, "galaxy.app.navigationEnabled": "YES", "galaxy.app.language": "en",
               "navigation.mapboxEnabled": "YES", "navigation.mapboxSetupSeen": "YES", "navigation.usePhoneOnlyDirections": "YES", "navigation.phoneRouter": "Automatic",
-              "navigation.calendar.promptHidden": "YES", "adas.enabled": "YES", **({"adas-road": road} if road != "auto" else {})}
+              "navigation.calendar.promptHidden": "YES", "adas.enabled": "YES", **({"adas-raise": "blocks"} if blocks else {}), **({"adas-road": road} if road != "auto" else {})}
   while not comma.events.empty():
     comma.events.get()
   # The token travels in the environment, which this command doesn't print.
@@ -161,6 +161,7 @@ def is_blank(rows):
 
 
 ROAD, NEAR = (185, 191, 212), 48
+NO_PATH = "the path doesn't show in the picture"
 
 
 def looks(rows, state, look):
@@ -175,7 +176,7 @@ def looks(rows, state, look):
   if state.get("pathReach", 0) > 15 and state.get("pathTone") == "clear":
     ahead = [at(.5 + dx / 100, y / 100) for y in range(45, 73) for dx in range(-25, 26)]
     if sum(b > r + 45 and g > r + 45 and g > b - 45 for r, g, b in ahead) < 4:
-      bad.append("the path doesn't show in the picture")
+      bad.append(NO_PATH)
   return bad
 
 
@@ -225,14 +226,14 @@ def drive(args):
   if not token():
     print(f"There is no Mapbox token in {TOKEN}, so the map will be empty. docs/simulator.md says how its owner adds one.")
   bundle, comma, album = build(phone, args), link.Comma(args.port, phone[1]), Album(args, phone, "invented" in Path(args.log[0]).name)
-  rounds = [(look, screen, args.road, moments) for look in args.look.split(",") for screen in args.screen.split(",")]
+  rounds = [(look, screen, args.road, moments, False) for look in args.look.split(",") for screen in args.screen.split(",")]
   if args.compare:
-    rounds.append((*rounds[0][:2], "mapbox", moments[:1]))
-  for look, screen, road, wanted in rounds:
-    launch(phone, bundle, comma, screen, look, road)
+    rounds.append((*rounds[0][:2], "own", moments[:1], False))
+  for look, screen, road, wanted, blocks in rounds:
+    launch(phone, bundle, comma, screen, look, road, blocks)
     now = None
     for moment in wanted:
-      path, bad, state = album.folder / f"ios{phone[0][0]}-{screen}-{look}-{moment.time:05.1f}s-{moment.name}{'' if road == 'auto' else '-' + road}.png", ["not taken"], None
+      path, bad, state = album.folder / f"ios{phone[0][0]}-{screen}-{look}-{moment.time:05.1f}s-{moment.name}{'' if road == 'auto' else '-' + road}{'-blocks' if blocks else ''}.png", ["not taken"], None
       comma.seek(log, moment.time, now=now)
       now = moment.time
       comma.hold()
@@ -242,6 +243,9 @@ def drive(args):
         if not bad or state is None:
           break
       album.add(path, moment.why, bad, state)
+      if NO_PATH in bad and not blocks and state.get("roadHeight", 0) > .3:
+        print("The path is missing on a raised road. Once more, with the app's other way to lift it", flush=True)
+        rounds.append((look, screen, road, [moment], True))
   comma.close()
   return album.close()
 
@@ -436,11 +440,11 @@ def main():
     task.add_argument("--at", type=float, action="append", default=[], metavar="SECONDS", help="a moment of your own, and again for more. Otherwise the best ones are found")
     task.add_argument("--screen", default={"drive": "car-map", "guided": "navigation", "watch": "drive-map"}[name])
     task.set_defaults(look="light")
-    task.add_argument("--road", choices=("auto", "mapbox", "painted"), default="auto", help="lanes drawn by the app from Mapbox's data (auto), the same lanes as Mapbox draws them, or always the painted road")
+    task.add_argument("--road", choices=("auto", "own", "painted"), default="auto", help="Mapbox's lanes (auto), the same lanes drawn by the app, or always the painted road")
     if name != "watch":
       task.add_argument("--full", action="store_true", help="every moment, both screens, light and dark. Slow")
     if name == "drive":
-      task.add_argument("--compare", action="store_true", help="then the first moment once more, with Mapbox's own drawing of the lanes")
+      task.add_argument("--compare", action="store_true", help="then the first moment once more, with the app's own drawing of the lanes")
     if name == "guided":
       task.add_argument("--route", choices=("router", "log"), help="directions from the app's router, or made from the log for a road that no router knows")
       task.add_argument("--name", default="Destination")

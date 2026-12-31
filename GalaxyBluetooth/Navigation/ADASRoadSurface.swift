@@ -1,29 +1,25 @@
 import Foundation
 
-/// A flat shape on the ground, in metres.
+/// A level shape, in metres. On the ground, or `height` metres above it.
 struct ADASShape: Equatable {
-    enum Kind: String { case road, mark, path, pathEdge = "edge", lane, shade, halo }
+    enum Kind: String { case road, mark, path, pathEdge = "edge", lane, shade, halo, guide }
     let kind: Kind
     /// Closed by whoever draws it.
     let ring: [ADASPoint]
     var opacity = 1.0
     /// 0 to 1 each. The road and its marks take the map's own colour instead.
     var color: ADASColor?
-}
-
-/// The same thing for a raised road: a straight piece with a width, climbing from one height to another. Mapbox can lift lines, but not filled shapes.
-struct ADASStrip: Equatable {
-    let from, to: ADASPoint
-    let width: Double
-    let fromHeight, toHeight: Double
-    var opacity = 1.0
-    var color: ADASColor
-    var isRound = false
+    var height: Double?
 }
 
 struct ADASColor: Equatable {
     var red, green, blue: Double
     init(_ red: Double, _ green: Double, _ blue: Double) { self.red = red; self.green = green; self.blue = blue }
+    /// "#RRGGBB"
+    init?(hex: String) {
+        guard hex.count == 7, hex.hasPrefix("#"), let value = Int(hex.dropFirst(), radix: 16) else { return nil }
+        self.init(Double(value >> 16) / 255, Double(value >> 8 & 255) / 255, Double(value & 255) / 255)
+    }
     func mixed(_ other: ADASColor, _ share: Double) -> ADASColor {
         ADASColor(ADASMath.lerp(red, other.red, share), ADASMath.lerp(green, other.green, share), ADASMath.lerp(blue, other.blue, share))
     }

@@ -887,6 +887,36 @@ final class ADASLaneDetailTests: XCTestCase {
         check(cut([Paint(at: -1.7, kind: "edge"), Paint(at: 1.8, kind: "edge")], extra: bridge), [0.05], "lines at another height don't count")
     }
 
+    /// GPS that points 1.5 degrees off. The camera's lines and the map's show it, and the car, its path and the lead turn onto the lane.
+    func testTheLinesCorrectTheBearing() throws {
+        for wrong in [1.5, -1.5, 0] {
+            let drive = Drive(), detail = LaneDetail()
+            drive.packet.speed = 12; drive.packet.oneWay = true; drive.packet.total = 3; drive.packet.sameWay = 3; drive.packet.width = 3.5
+            drive.packet.left = [Double](repeating: 1.75, count: 6); drive.packet.right = [Double](repeating: -1.75, count: 6)
+            drive.packet.lanesLeft = [6, 0, 6, 6, 6, 6]; drive.packet.lanesRight = [6, 0, 6, 6, 6, 6]
+            drive.edit = { sent, time in
+                sent.heading += wrong
+                if time > 14 { sent.leftProbability = 0.1; sent.rightProbability = 0.1 } // a junction
+            }
+            drive.telemetry.laneDetail = detail
+            drive.run(0.1)
+            func line(_ x: Double, _ kind: String, _ type: String) -> LaneDetail.Feature { .init(layer: "hd_road_line", properties: ["class": kind, "line_type": type, "color": "white"], shape: .lines([[ADASPoint(x: x, y: -50), ADASPoint(x: x, y: 500)]])) }
+            let ring = [(-5.25, -50.0), (5.25, -50), (5.25, 500), (-5.25, 500), (-5.25, -50)].map { ADASPoint(x: $0.0, y: $0.1) }
+            detail.add(tile: "a", bounds: .init(minX: -500, minY: -500, maxX: 500, maxY: 500), features: [
+                .init(layer: "hd_road_polygon", properties: ["class": "road"], shape: .polygons([[ring]])),
+                line(-5.25, "edge", "solid"), line(-1.75, "lanes", "dashed"), line(1.75, "lanes", "dashed"), line(5.25, "edge", "solid"),
+            ])
+            drive.run(13)
+            XCTAssertEqual(drive.telemetry.choice?.lane, 1)
+            XCTAssertEqual(drive.telemetry.laneTurn * 180 / .pi, -wrong, accuracy: 0.15)
+            XCTAssertEqual(sin(try XCTUnwrap(drive.telemetry.drawn).h) * 180 / .pi, 0, accuracy: 0.15, "along the lane")
+            drive.run(3)
+            XCTAssertEqual(sin(try XCTUnwrap(drive.telemetry.drawn).h) * 180 / .pi, 0, accuracy: 0.2, "held across a junction")
+            drive.run(12)
+            XCTAssertEqual(drive.telemetry.laneTurn, 0, accuracy: 0.004, "and let go")
+        }
+    }
+
     // MARK: Heights
 
     /// A road along x at y, or along y at x when it runs north, 8 m wide unless told otherwise. One height, a curve, on the ground, or raised with no heights.
@@ -1122,6 +1152,11 @@ final class ADASLaneTileTests: XCTestCase {
         XCTAssertEqual(heights.count, raised.points.count)
         XCTAssertEqual(heights[2], 6.05, accuracy: 1e-9)
         XCTAssertLessThan(try XCTUnwrap(heights.last), 5)
+        XCTAssertTrue(shown.pieces.isEmpty)
+        for (a, b) in zip(raised.pieces, raised.pieces.dropFirst()) {
+            XCTAssertEqual(a.ring[1].distance(to: b.ring[0]), 0, accuracy: 1e-9)
+            XCTAssertLessThan(abs((b.height ?? 0) - (a.height ?? 0)), 0.05)
+        }
     }
 
     func testARaisedRoadLiftsEverything() {
@@ -1138,12 +1173,16 @@ final class ADASLaneTileTests: XCTestCase {
         var lift = ADASLift()
         lift.step(to: (8, (0...20).map { Double($0) * 0.2 }), dt: 0, jumps: true)
         let raised = ADASOverlayGeometry(telemetry, scale: scale, lift: lift)
-        XCTAssertTrue(flat.strips.isEmpty)
-        XCTAssertTrue(raised.shapes.isEmpty)
+        XCTAssertTrue(flat.shapes.allSatisfy { $0.height == nil })
         XCTAssertGreaterThan(flat.shapes.count, 20)
-        XCTAssertEqual(raised.strips.count, flat.shapes.count, "the same picture")
-        XCTAssertTrue(raised.strips.allSatisfy { $0.fromHeight > 7.5 && $0.toHeight > 7.5 })
-        for (a, b) in zip(raised.strips, raised.strips.dropFirst(3)) where !a.isRound && !b.isRound && a.to == b.from { XCTAssertEqual(a.toHeight, b.fromHeight, accuracy: 1e-9, "no steps") }
+        XCTAssertEqual(Set(raised.shapes.map(\.kind.rawValue)), Set(flat.shapes.map(\.kind.rawValue)), "the same picture")
+        XCTAssertTrue(raised.shapes.allSatisfy { ($0.height ?? 0) > 7.5 })
+        let path = raised.shapes.filter { $0.kind == .path }
+        for (a, b) in zip(path, path.dropFirst()) {
+            XCTAssertEqual(a.ring[1].distance(to: b.ring[0]), 0, accuracy: 1e-9, "no holes")
+            XCTAssertLessThan((b.height ?? 0) - (a.height ?? 0), ADASOverlayGeometry.rise + 1e-9, "no steps to see")
+        }
+        for shape in path { XCTAssertGreaterThan((shape.height ?? 0) - lift.at(shape.ring[1].y - (telemetry.drawn?.y ?? 0)), 0.1, "above the road") }
         XCTAssertEqual(raised.cars.first?.height ?? 0, lift.at(30 + 1.52 + 2.4), accuracy: 0.3)
         XCTAssertEqual(flat.cars.first?.height, 0)
     }

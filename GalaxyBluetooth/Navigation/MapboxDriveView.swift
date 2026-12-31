@@ -705,7 +705,7 @@ struct MapboxDriveMap: View {
                         }
                     }
                 }
-                .mapStyle(basemap == .studio ? MapboxMaps.MapStyle(uri: GalaxyBasemap.studioURI(studioStyle) ?? .standard) : styleOptions.style(basemap: basemap, dark: colorScheme == .dark, labels: labels, places: showPlaces, driving: driving, adas: adas, mapboxLanes: adasEnabled && showsADAS && stream.telemetry.tuning.road == .mapbox))
+                .mapStyle(basemap == .studio ? MapboxMaps.MapStyle(uri: GalaxyBasemap.studioURI(studioStyle) ?? .standard) : styleOptions.style(basemap: basemap, dark: colorScheme == .dark, labels: labels, places: showPlaces, driving: driving, adas: adas, mapboxLanes: adasEnabled && stream.telemetry.tuning.road == .automatic))
                 .frameRate(range: carDisplay.map { min(30, $0.maximumFPS)...$0.maximumFPS }, preferred: carDisplay?.maximumFPS)
                 .usesSafeAreaInsetsAsPadding(!anchored)
                 .ornamentOptions(mapOrnaments(headerInset: headerInset, panel: panel, trailingInset: insets.trailing))

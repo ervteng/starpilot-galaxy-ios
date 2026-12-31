@@ -17,12 +17,13 @@ struct ADASOverlayGeometry {
         /// Metres above the ground, on a raised road.
         var height = 0.0
     }
-    /// Flat on the ground. Empty on a raised road, where `strips` has the same picture.
+    /// On a raised road each has a height, and a slope is a row of small level steps.
     private(set) var shapes: [ADASShape] = []
-    private(set) var strips: [ADASStrip] = []
     private let lift: ADASLift
-    /// Just above the road, so that it isn't hidden in it.
-    private static let above = 0.1
+    /// The highest step on a slope, in metres.
+    static let rise = 0.04
+    /// Just above the road, so that nothing is hidden in it, and what lies on top a little higher.
+    private static func above(_ kind: ADASShape.Kind) -> Double { switch kind { case .shade: 0.08; case .halo: 0.11; case .pathEdge: 0.18; default: 0.14 } }
     private(set) var cars: [CarMark] = []
     /// Our own car shows its brake lights. No other car ever does, because nothing says when they brake.
     private(set) var brakeLights = false
@@ -59,15 +60,18 @@ struct ADASOverlayGeometry {
         for car in s.cars { add(car, s, pose, now.opacity) }
     }
 
-    /// One piece, as a flat shape or as a raised strip. `x` is how far ahead of the car each end is.
+    /// One piece. `x` is how far ahead of the car each end is.
     private mutating func add(_ kind: ADASShape.Kind, _ a: (ADASPoint, ADASPoint), _ b: (ADASPoint, ADASPoint), x: (Double, Double), opacity: Double, color: ADASColor) {
         guard lift.isRaised else { return shapes.append(ADASShape(kind: kind, ring: Self.quad(a, b), opacity: opacity, color: color)) }
-        func middle(_ p: (ADASPoint, ADASPoint)) -> ADASPoint { ADASPoint(x: (p.0.x + p.1.x) / 2, y: (p.0.y + p.1.y) / 2) }
-        // The edges lie on the path, so they go a little higher.
-        let above = Self.above + (kind == .pathEdge ? 0.03 : 0)
-        strips.append(ADASStrip(from: middle(a), to: middle(b), width: (a.0.distance(to: a.1) + b.0.distance(to: b.1)) / 2,
-                                fromHeight: lift.at(x.0) + above, toHeight: lift.at(x.1) + above, opacity: opacity, color: color))
+        func between(_ p: ADASPoint, _ q: ADASPoint, _ u: Double) -> ADASPoint { ADASPoint(x: ADASMath.lerp(p.x, q.x, u), y: ADASMath.lerp(p.y, q.y, u)) }
+        let steps = Self.steps(lift.at(x.1) - lift.at(x.0))
+        for i in 0..<steps {
+            let u = Double(i) / Double(steps), v = Double(i + 1) / Double(steps)
+            shapes.append(ADASShape(kind: kind, ring: Self.quad((between(a.0, b.0, u), between(a.1, b.1, u)), (between(a.0, b.0, v), between(a.1, b.1, v))), opacity: opacity, color: color,
+                                    height: lift.at(ADASMath.lerp(x.0, x.1, (u + v) / 2)) + Self.above(kind)))
+        }
     }
+    static func steps(_ climb: Double) -> Int { min(15, max(1, Int((abs(climb) / rise).rounded(.up)))) }
 
     /// An oval on the ground, `long` and `wide` metres from its middle.
     private mutating func oval(_ kind: ADASShape.Kind, at place: DrivePose, x: Double, long: Double, wide: Double, opacity: Double, color: ADASColor) {
@@ -75,9 +79,9 @@ struct ADASOverlayGeometry {
             let ring = (0..<16).map { let a = Double($0) * .pi / 8; return place.place(ahead: cos(a) * long, left: sin(a) * wide) }
             return shapes.append(ADASShape(kind: kind, ring: ring, opacity: opacity, color: color))
         }
-        let straight = max(0.05, long - wide), below = kind == .shade ? 0.02 : 0
-        strips.append(ADASStrip(from: place.place(ahead: -straight, left: 0), to: place.place(ahead: straight, left: 0), width: 2 * min(long, wide),
-                                fromHeight: lift.at(x - straight) + Self.above - below, toHeight: lift.at(x + straight) + Self.above - below, opacity: opacity, color: color, isRound: true))
+        // Cut across into slices, each level.
+        func rim(_ i: Int) -> (ADASPoint, ADASPoint) { let a = Double(i) * .pi / 8; return (place.place(ahead: -cos(a) * long, left: sin(a) * wide), place.place(ahead: -cos(a) * long, left: -sin(a) * wide)) }
+        for i in 0..<8 { add(kind, rim(i), rim(i + 1), x: (x - cos(Double(i) * .pi / 8) * long, x - cos(Double(i + 1) * .pi / 8) * long), opacity: opacity, color: color) }
     }
 
     /// Four corners between two steps along a line.

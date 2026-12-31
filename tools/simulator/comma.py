@@ -240,8 +240,12 @@ def remarks(state):
     return []
   found = [f"road: {state['road']}"] if state.get("road") else []
   if "laneSetting" in state:                                        # enough to see from one picture why lanes don't show
-    found[-1:] = [", ".join([*found[-1:], f"Mapbox's own drawing {state['laneSetting']}", f"zoom {state.get('zoom')}", f"tiles: {state.get('laneDetail')} ({state.get('laneTiles', 0)})",
+    found[-1:] = [", ".join([*found[-1:], f"Mapbox's drawing {state['laneSetting']}", f"zoom {state.get('zoom')}", f"tiles: {state.get('laneDetail')} ({state.get('laneTiles', 0)})",
                              *([f"first problem: {state['laneProblem']}"] if state.get("laneProblem") else [])])]
+  if state.get("roadHeight"):
+    found.append(f"{state['roadHeight']} m above the ground")
+  if state.get("laneTurn"):
+    found.append(f"turned {state['laneTurn']} degrees onto the lane" + (f", which puts the lead {state['leadFromLane'][1]} m from the middle of its lane instead of {state['leadFromLane'][0]}" if state.get("leadFromLane") else ""))
   if state.get("carsOffRoad"):
     found.append(f"{state['carsOffRoad']} other cars are beside the painted road, which is right only for cars on another road")
   return found

@@ -346,10 +346,16 @@ class Whole(unittest.TestCase):
     self.assertIn("path doesn't show", capture.looks(scene((30, 70), False)[::2], state, "light")[0])
     self.assertEqual(capture.looks(scene((30, 50), False)[::2], state, "dark"), [])
 
+  def test_a_missing_path_on_a_raised_road_is_tried_the_other_way(self):
+    with mock.patch.object(capture, "looks", lambda rows, state, look: [capture.NO_PATH]), mock.patch.dict(GOOD, roadHeight=1.9):
+      code, shots, printed, mac, *_ = self.capture("drive", str(LOG), "--at", "20")
+    self.assertEqual((code, len(shots), shots[1]["file"].endswith("-blocks.png")), (1, 2, True))
+    self.assertIn("blocks", [words for words, _ in mac.calls if "launch" in words][-1])
+
   def test_a_comparison_is_one_more_picture(self):
     code, shots, _, mac, *_ = self.capture("drive", str(LOG), "--at", "20", "--at", "44", "--compare")
-    self.assertEqual((len(shots), shots[2]["file"].endswith("020.0s-chosen-mapbox.png")), (3, True))
-    self.assertEqual([words[-1] for words, _ in mac.calls if "launch" in words][-1], "mapbox")
+    self.assertEqual((len(shots), shots[2]["file"].endswith("020.0s-chosen-own.png")), (3, True))
+    self.assertEqual([words[-1] for words, _ in mac.calls if "launch" in words][-1], "own")
 
   def test_a_bad_picture_is_called_bad(self):
     code, shots, *_ = self.capture("drive", str(LOG), "--at", "20", "--look", "light", "--screen", "drive-map", picture=lambda x, y: (0, 0, 0))
@@ -365,18 +371,20 @@ class Whole(unittest.TestCase):
     lanes = {**GOOD, "road": "painted", "laneSetting": "on", "zoom": 18.7, "laneDetail": "the lane tiles can't be read", "laneProblem": "no tiles"}
     self.assertEqual(comma.problems(lanes, "car-map"), [])
     line, = comma.remarks(lanes)
-    for word in ("Mapbox's own drawing on", "18.7", "can't be read", "first problem: no tiles"):
+    for word in ("Mapbox's drawing on", "18.7", "can't be read", "first problem: no tiles"):
       self.assertIn(word, line)
+    raised = comma.remarks({**GOOD, "roadHeight": 1.9, "laneTurn": -1.2, "leadFromLane": [1.6, .7]})
+    self.assertEqual(raised[-2:], ["1.9 m above the ground", "turned -1.2 degrees onto the lane, which puts the lead 0.7 m from the middle of its lane instead of 1.6"])
     self.assertIn("neither lanes nor paint", "; ".join(comma.problems({**GOOD, "road": "plain"}, "car-map")))
     self.assertIn("the path isn't drawn", comma.problems({**GOOD, "pathDrawn": False, "pathReach": 40}, "car-map"))
 
   def test_a_drive_with_directions(self):
-    code, shots, printed, mac, *_ = self.capture("guided", str(LOG), "--screen", "navigation", "--road", "mapbox")
+    code, shots, printed, mac, *_ = self.capture("guided", str(LOG), "--screen", "navigation", "--road", "own")
     self.assertEqual((code, {shot["verdict"] for shot in shots}, [shot["why"] for shot in shots if shot["why"]]), (0, {"GOOD"}, []))
     self.assertLessEqual({"before-1-turn", "lane-change"}, {shot["file"].split("s-", 1)[1][:-4] for shot in shots})
     self.assertEqual([c["do"] for c in mac.apps[0].commands() if c["do"] not in ("settle", "pace")], ["destination", "keep", "go", "end"])
     self.assertNotIn("Invented Road", json.dumps(shots) + printed, "no street names in what is kept")
-    self.assertEqual(next(words for words, _ in mac.calls if "launch" in words)[-1], "mapbox")
+    self.assertEqual(next(words for words, _ in mac.calls if "launch" in words)[-1], "own")
 
   def test_directions_that_go_wrong(self):
     wrong = lambda **change: self.capture("guided", str(LOG), "--screen", "car-map", "--at", "30", state={**GOOD, **change})
