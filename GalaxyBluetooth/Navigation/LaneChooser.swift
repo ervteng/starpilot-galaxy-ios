@@ -10,6 +10,7 @@ struct LaneRoad: Equatable {
     /// An odd total with no split given can have the extra lane on either side. This is the other possible count for our direction.
     var otherSameWay: Int?
 
+    /// The most that a bare count is believed for. Lanes that Mapbox draws are there to see, so they have no limit.
     static let most = 6
 
     /// The comma's map: a total for the road, and sometimes a count for our direction.
@@ -67,9 +68,12 @@ struct LaneChooser {
     private var stuck = 0.0
 
     /// Every lane of every possible split, higher is better.
+    /// The comma scores up to five lanes to a side, and Mapbox draws roads that are wider. More than five then counts as five: whatever speaks
+    /// against five speaks against six too, and near either edge of the road the other side still settles the lane.
     static func scores(_ road: LaneRoad, _ evidence: ADASFrame.LaneEvidence) -> [Score] {
-        [road.sameWay, road.otherSameWay].compactMap { $0 }.flatMap { lanes in
-            (0..<lanes).map { (evidence.lanesLeft[$0] + evidence.lanesRight[lanes - 1 - $0], lanes, $0) }
+        func score(_ side: [Double], _ lanes: Int) -> Double { lanes < side.count ? side[lanes] : side.last ?? 0 }
+        return [road.sameWay, road.otherSameWay].compactMap { $0 }.flatMap { lanes in
+            (0..<max(0, lanes)).map { (score(evidence.lanesLeft, $0) + score(evidence.lanesRight, lanes - 1 - $0), lanes, $0) }
         }
     }
     private static func best(_ road: LaneRoad, _ evidence: ADASFrame.LaneEvidence) -> Double { scores(road, evidence).map(\.value).max() ?? 0 }

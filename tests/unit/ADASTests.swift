@@ -349,6 +349,35 @@ final class LaneChooserTests: XCTestCase {
         XCTAssertEqual(chooser.source, .comma)
     }
 
+    /// The comma scores up to five lanes to a side. Freeways are wider than that, and Mapbox draws every lane.
+    func testRoadsWiderThanTheEvidence() {
+        let all = evidence(left: 9, right: 9, sure: 0)
+        for lanes in 1...20 {
+            for road in [LaneRoad.drawn(sameWay: lanes, comma: nil), LaneRoad(sameWay: lanes, total: 2 * lanes + 1, oneWay: false, otherSameWay: lanes + 1)] {
+                XCTAssertEqual(LaneChooser.scores(road, all).count, road.sameWay + (road.otherSameWay ?? 0))
+            }
+        }
+        XCTAssertEqual(LaneChooser.scores(LaneRoad(sameWay: 3, total: 3, oneWay: true), .init(width: 3.5, right: 0, lanesLeft: [], lanesRight: [], steps: 0)).count, 3)
+        for lanes in 7...9 {
+            let road = LaneRoad.drawn(sameWay: lanes, comma: nil)
+            for right in 0...2 { // near the outer edge, with more lanes to the left than the comma can count
+                setUp()
+                let open = Evidence(width: 3.5, right: 0, lanesLeft: [-6, -6, 0, 0, 0, 0], lanesRight: evidence(left: 0, right: right, sure: 6).lanesRight, steps: 0)
+                let choice = run(2, open, mapbox: road)
+                XCTAssertEqual(choice?.lane, lanes - 1 - right, "\(lanes) lanes, \(right) to the right")
+                XCTAssertEqual(choice?.offset ?? 0, 3.5 * (Double(lanes - 1) / 2 - Double(right)), accuracy: 1e-9)
+            }
+            setUp()
+            XCTAssertEqual(run(2, Evidence(width: 3.5, right: 0, lanesLeft: evidence(left: 1, right: 0, sure: 6).lanesLeft, lanesRight: [-6, -6, 0, 0, 0, 0], steps: 0), mapbox: road)?.lane, 1, "near the inner edge")
+            // A lane change where the count to the left runs out: the comma can only guess at its last score.
+            setUp()
+            run(2, Evidence(width: 3.5, right: 0, lanesLeft: [-6, -6, 0, 0, 0, 0], lanesRight: evidence(left: 0, right: 0, sure: 6).lanesRight, steps: 0), mapbox: road)
+            XCTAssertEqual(run(3, Evidence(width: 3.5, right: 0, lanesLeft: [0, 0, 0, 0, 0, -3], lanesRight: [-3, 0, -6, -6, -6, -6], steps: 255), mapbox: road)?.lane, lanes - 2)
+        }
+        setUp()
+        XCTAssertNil(run(3, nothing, mapbox: LaneRoad.drawn(sameWay: 8, comma: nil))?.lane, "no lane until something supports one")
+    }
+
     func testSideOfAOneWayRoad() {
         var side = RoadSide(), picked: Double?
         for i in 0..<400 { // 3 m right of the line, GPS 0.4 m off
@@ -914,6 +943,32 @@ final class ADASLaneDetailTests: XCTestCase {
             XCTAssertEqual(sin(try XCTUnwrap(drive.telemetry.drawn).h) * 180 / .pi, 0, accuracy: 0.2, "held across a junction")
             drive.run(12)
             XCTAssertEqual(drive.telemetry.laneTurn, 0, accuracy: 0.004, "and let go")
+        }
+    }
+
+    /// Eight lanes one way, as on a wide freeway, with GPS 1.2 m off. The comma's packet has room for six.
+    func testAWideFreeway() throws {
+        for (lane, left, right) in [(7, [6.0, 6, 0, 0, 0, 0], [0.0, 6, 6, 6, 6, 6]), (6, [6, 6, 0, 0, 0, 0], [6, 0, 6, 6, 6, 6]), (0, [0, 6, 6, 6, 6, 6], [6, 6, 0, 0, 0, 0]), (1, [6, 0, 6, 6, 6, 6], [6, 6, 0, 0, 0, 0])] {
+            for hasCount in [true, false] {
+                let drive = Drive(), detail = LaneDetail(), start = 3.5 * (Double(lane) - 3.5) + 1.2
+                drive.x = start
+                drive.packet.speed = 25; drive.packet.width = 3.5; drive.packet.oneWay = true
+                if hasCount { drive.packet.total = 8; drive.packet.sameWay = 8 }
+                drive.packet.left = [Double](repeating: 1.75, count: 6); drive.packet.right = [Double](repeating: -1.75, count: 6)
+                drive.packet.lanesLeft = left; drive.packet.lanesRight = right
+                drive.telemetry.laneDetail = detail
+                drive.run(0.1)
+                func line(_ x: Double, _ kind: String, _ type: String) -> LaneDetail.Feature { .init(layer: "hd_road_line", properties: ["class": kind, "line_type": type, "color": "white"], shape: .lines([[ADASPoint(x: x - start, y: -50), ADASPoint(x: x - start, y: 900)]])) }
+                let ring = [(-14.0, -50.0), (14, -50), (14, 900), (-14, 900), (-14, -50)].map { ADASPoint(x: $0.0 - start, y: $0.1) }
+                var features: [LaneDetail.Feature] = [.init(layer: "hd_road_polygon", properties: ["class": "road"], shape: .polygons([[ring]]))]
+                for i in 0...8 { features.append(i % 8 == 0 ? line(3.5 * Double(i) - 14, "edge", "solid") : line(3.5 * Double(i) - 14, "lanes", "dashed")) }
+                detail.add(tile: "a", bounds: .init(minX: -900, minY: -900, maxX: 900, maxY: 900), features: features)
+                drive.run(8)
+                XCTAssertEqual(drive.telemetry.cut?.count, 8)
+                XCTAssertEqual(drive.telemetry.choice?.lane, lane)
+                XCTAssertEqual(drive.drawn.x, 3.5 * (Double(lane) - 3.5), accuracy: 0.1, "in the middle of its lane")
+                XCTAssertNotNil(ADASRoadSurface(drive.telemetry))
+            }
         }
     }
 
