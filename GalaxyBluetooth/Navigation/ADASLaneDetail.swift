@@ -1,7 +1,7 @@
 import Foundation
 
 // Mapbox's own lanes: the lane lines, road surfaces and heights that its Standard style draws where it has lane detail.
-// Showing them needs Maps SDK 11.30 or later, and this app is on 11.16.0, so nothing feeds this file yet. MapboxLanes.swift says what is missing.
+// MapboxLaneDetail.swift reads them from the map, and ADASLaneTiles.swift sorts them into tiles.
 // The layer names and properties are not documented by Mapbox. Everything here can fail, and then the lane count takes over.
 
 /// The row of lanes beside the car, cut straight across the road at one point. Offsets are metres to the right of that point.
@@ -27,6 +27,11 @@ protocol LaneDetailSource: AnyObject {
     /// drawn: how far right of the pose the car was last drawn. allowed: lane counts the comma's map allows, to settle a doubtful outer lane.
     func cut(at pose: DrivePose, side: Double, drawn: Double, allowed: [Int]?) -> LaneCut?
     func restart()
+    /// Metres are measured from another place now.
+    func use(_ plane: ADASPlane)
+}
+extension LaneDetailSource {
+    func use(_ plane: ADASPlane) {}
 }
 
 final class LaneDetail: LaneDetailSource {
@@ -85,6 +90,10 @@ final class LaneDetail: LaneDetailSource {
     private var heights: [Height] = []
     private var gap = 0.0
     private(set) var isHere = false
+    /// What the tiles' metres are measured from.
+    private(set) var plane: ADASPlane?
+    var tileCount: Int { tiles.count }
+    var tileKeys: Set<String> { Set(tiles.keys) }
     /// Height of the road the car is on, or nil before one is known.
     var height: Double? { heights.first?.z }
 
@@ -140,6 +149,12 @@ final class LaneDetail: LaneDetailSource {
         if case .point(let at) = feature.shape { curve.points.append(.init(x: at.x, y: at.y, z: raw / 1e4, index: Int(number("elevation_idx") ?? 0))) }
         else if curve.fixed == nil { curve.fixed = raw / 1e4 }
         tile.curves[id] = curve
+    }
+
+    func use(_ next: ADASPlane) {
+        guard plane != next else { return }
+        plane = next
+        removeAll()
     }
 
     func removeAll() {

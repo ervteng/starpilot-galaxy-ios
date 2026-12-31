@@ -911,6 +911,109 @@ final class ADASLaneDetailTests: XCTestCase {
     }
 }
 
+/// What the map answers about its lanes, sorted back into tiles, and the climb onto a raised road.
+final class ADASLaneTileTests: XCTestCase {
+    /// Tiles at zoom 17 near 1 N 1 E, at sea.
+    private let plane = ADASPlane(latitude: 1, longitude: 1), zoom = 17
+    private var corner: (x: Int, y: Int) {
+        let n = pow(2, Double(zoom)), s = sin(1 * Double.pi / 180)
+        return (Int((1.0 / 360 + 0.5) * n), Int((0.5 - log((1 + s) / (1 - s)) / (4 * .pi)) * n))
+    }
+    /// A place in a tile, from 0 to 1 across and down.
+    private func place(_ x: Int, _ y: Int, _ across: Double, _ down: Double) -> LaneDetailPiece.Place {
+        let box = LaneDetailTile(zoom: zoom, x: corner.x + x, y: corner.y + y, pieces: []).box(on: plane)
+        let at = plane.coordinate(ADASPoint(x: ADASMath.lerp(box.minX, box.maxX, across), y: ADASMath.lerp(box.maxY, box.minY, down)))
+        return .init(longitude: at.longitude, latitude: at.latitude)
+    }
+    /// A raised road across a tile and a little past it, numbered from 0, with `height` in metres.
+    private func road(_ x: Int, _ y: Int, height: Double, points: Int = 4) -> [LaneDetailPiece] {
+        (0..<points).map { i in
+            LaneDetailPiece(layer: "hd_road_elevation", properties: ["3d_elevation_id": 7.0, "version": "1.0.1", "type": "curve_point", "elevation_idx": Double(i), "height": (height + Double(i)) * 1e4],
+                            shape: .point(place(x, y, -0.03 + 1.06 * Double(i) / Double(points - 1), 0.5)))
+        } + [
+            LaneDetailPiece(layer: "hd_road_polygon", properties: ["class": "road", "3d_elevation_id": 7.0], shape: .polygons([[[place(x, y, -0.05, 0.4), place(x, y, 1.05, 0.4), place(x, y, 1.05, 0.6), place(x, y, -0.05, 0.6), place(x, y, -0.05, 0.4)]]])),
+            LaneDetailPiece(layer: "hd_road_line", properties: ["class": "edge"], shape: .lines([[place(x, y, -0.05, 0.4), place(x, y, 1.05, 0.4)]])),
+        ]
+    }
+    private func keys(_ tiles: [LaneDetailTile]) -> [String] { tiles.map { "\($0.x - corner.x),\($0.y - corner.y):\($0.pieces.count)" } }
+
+    func testPiecesGoBackToTheirTiles() {
+        let answer = road(0, 0, height: 2) + road(1, 0, height: 5) + road(1, 1, height: 9)
+        XCTAssertEqual(keys(LaneDetailTiles.split(answer, zooms: [zoom])), ["0,0:6", "1,0:6", "1,1:6"])
+        XCTAssertEqual(keys(LaneDetailTiles.split(answer, zooms: [])), ["0,0:6", "1,0:6", "1,1:6"], "without knowing the zoom")
+        XCTAssertEqual(LaneDetailTiles.split([]).count, 0)
+        // In another order, places decide. Points just past a border then go to the next tile.
+        let mixed = LaneDetailTiles.split(answer.sorted { LaneDetailTiles.layers.firstIndex(of: $0.layer)! < LaneDetailTiles.layers.firstIndex(of: $1.layer)! }, zooms: [zoom])
+        XCTAssertEqual(mixed.reduce(0) { $0 + $1.pieces.count }, answer.count)
+        for tile in mixed where (0...1).contains(tile.x - corner.x) && (0...1).contains(tile.y - corner.y) && tile.pieces.count > 2 { XCTAssertEqual(tile.pieces.filter { $0.layer == "hd_road_polygon" }.count, 1) }
+    }
+
+    func testHeightsFromTheAnswer() {
+        let detail = LaneDetail()
+        detail.use(plane)
+        for tile in LaneDetailTiles.split(road(0, 0, height: 2) + road(1, 0, height: 5), zooms: [zoom]) { detail.add(tile: tile.key, bounds: tile.box(on: plane), features: tile.features(on: plane)) }
+        XCTAssertEqual(detail.tileCount, 2)
+        let left = place(0, 0, 0.5, 0.5), at = plane.point(latitude: left.latitude, longitude: left.longitude)
+        detail.follow(DrivePose(x: at.x, y: at.y, h: .pi / 2))
+        XCTAssertTrue(detail.isHere)
+        XCTAssertEqual(detail.height ?? 0, 3.5, accuracy: 0.05)
+        detail.use(ADASPlane(latitude: 1.1, longitude: 1))
+        XCTAssertEqual(detail.tileCount, 0, "measured from somewhere else, they have to be read again")
+    }
+
+    func testFindsTheTilesInTheStyle() throws {
+        func style(_ value: [String: Any]) throws -> Data { try JSONSerialization.data(withJSONObject: value) }
+        let inner: [String: Any] = ["sources": ["a": ["type": "vector", "url": "mapbox://made.up-roads"], "b": ["type": "vector", "url": "mapbox://made.up-lanes"]],
+                                    "layers": [["id": "1", "source": "a", "source-layer": "road"], ["id": "2", "type": "background"], ["id": "3", "source": "b", "source-layer": "hd_road_polygon"]]]
+        XCTAssertEqual(LaneDetailTiles.source(in: try style(inner)), "mapbox://made.up-lanes")
+        XCTAssertEqual(LaneDetailTiles.source(in: try style(["imports": [["id": "basemap", "data": inner]]])), "mapbox://made.up-lanes")
+        XCTAssertNil(LaneDetailTiles.source(in: try style(["sources": [:], "layers": [["id": "1", "source": "a", "source-layer": "road"]]])))
+        XCTAssertNil(LaneDetailTiles.source(in: Data("no".utf8)))
+    }
+
+    func testTheCameraClimbsWithTheRoad() {
+        var lift = ADASLift()
+        XCTAssertFalse(lift.isRaised)
+        XCTAssertEqual(lift.camera(distance: 40, pitch: 70).zoom, 0, accuracy: 1e-12)
+        lift.step(to: (8, (0...20).map { Double($0) * 0.1 }), dt: 0, jumps: true)
+        XCTAssertEqual(lift.at(0), 8)
+        XCTAssertEqual(lift.at(52.5), 9.05, accuracy: 1e-9)
+        XCTAssertEqual(lift.at(-5), 7.9, accuracy: 1e-9)
+        // The camera itself: 8 m higher than before, over the same spot.
+        let pitch = 70.0 * .pi / 180, before = 40.0, view = lift.camera(distance: before, pitch: 70), after = before / pow(2, view.zoom)
+        XCTAssertEqual(after * cos(pitch), before * cos(pitch) + 8, accuracy: 1e-9)
+        XCTAssertEqual(view.ahead - after * sin(pitch), -before * sin(pitch), accuracy: 1e-9)
+        for _ in 0..<120 { lift.step(to: nil, dt: 1.0 / 60) }
+        XCTAssertFalse(lift.isRaised, "back on the ground")
+        lift.step(to: (-5, [0]), dt: 0, jumps: true)
+        XCTAssertEqual(lift.ground, 0, "a sunken road keeps the overlay at street level")
+    }
+
+    func testARaisedRoadLiftsEverything() {
+        let telemetry = ADASTelemetry()
+        var packet = Packet()
+        packet.tracks = [(id: 1, kind: 1, distance: 30, left: 0, speed: 0)]
+        for i in 0..<40 {
+            packet.sequence = i; packet.milliseconds = 1000 + i * 50
+            if let frame = ADASFrame(packet.data) { telemetry.take(frame, at: 10 + Double(i) * 0.05) }
+            telemetry.step(to: 10.02 + Double(i) * 0.05)
+        }
+        let scale = ADASOverlayGeometry.Scale(latitude: 1, zoom: 20, pitch: 70, height: 240)
+        let flat = ADASOverlayGeometry(telemetry, scale: scale)
+        var lift = ADASLift()
+        lift.step(to: (8, (0...20).map { Double($0) * 0.2 }), dt: 0, jumps: true)
+        let raised = ADASOverlayGeometry(telemetry, scale: scale, lift: lift)
+        XCTAssertTrue(flat.strips.isEmpty)
+        XCTAssertTrue(raised.shapes.isEmpty)
+        XCTAssertGreaterThan(flat.shapes.count, 20)
+        XCTAssertEqual(raised.strips.count, flat.shapes.count, "the same picture")
+        XCTAssertTrue(raised.strips.allSatisfy { $0.fromHeight > 7.5 && $0.toHeight > 7.5 })
+        for (a, b) in zip(raised.strips, raised.strips.dropFirst(3)) where !a.isRound && !b.isRound && a.to == b.from { XCTAssertEqual(a.toHeight, b.fromHeight, accuracy: 1e-9, "no steps") }
+        XCTAssertEqual(raised.cars.first?.height ?? 0, lift.at(30 + 1.52 + 2.4), accuracy: 0.3)
+        XCTAssertEqual(flat.cars.first?.height, 0)
+    }
+}
+
 #if canImport(MapKit)
 /// Only in Xcode: the app's own route decoder keeps Mapbox's lanes.
 final class ADASRouteLaneTests: XCTestCase {

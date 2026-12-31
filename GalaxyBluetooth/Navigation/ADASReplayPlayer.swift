@@ -211,6 +211,7 @@ struct ADASTuningView: View {
         Section("Tuning") {
             Picker("Place the car by", selection: $tuning.anchor) { ForEach(ADASTuning.Anchor.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
             Picker("Lane count", selection: $tuning.countSource) { ForEach(ADASTuning.CountSource.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            Picker("Road", selection: $tuning.road) { ForEach(ADASTuning.Road.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
             Picker("Cars", selection: $tuning.carStyle) { ForEach(ADASTuning.CarStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
             slider("Sideways smoothing", $tuning.sideShare, 0.03...1)
             slider("Distance smoothing", $tuning.distanceShare, 0.03...1)

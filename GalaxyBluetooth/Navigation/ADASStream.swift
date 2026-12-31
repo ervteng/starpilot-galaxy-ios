@@ -14,6 +14,8 @@ final class ADASStream: ObservableObject {
     static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
 
     let telemetry = ADASTelemetry()
+    /// Mapbox's own lanes near the car, read from whichever map shows them. In memory only.
+    let laneDetail = LaneDetail()
     /// Packets arrive and there is a position to draw at. The map's camera follows the telemetry only while this is true.
     @Published private(set) var isLive = false
     /// The comma sends, but this phone can't read it. It has to be paired again.

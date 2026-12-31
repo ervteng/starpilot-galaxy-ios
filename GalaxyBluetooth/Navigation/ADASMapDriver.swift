@@ -1,6 +1,6 @@
 import SwiftUI
 import CoreLocation
-@_spi(Experimental) import MapboxMaps // for the car models
+@_spi(Experimental) import MapboxMaps // for the car models and for line widths in metres
 
 /// Draws the overlay on one Mapbox map and moves its camera, once for every frame of that screen.
 ///
@@ -22,8 +22,8 @@ final class ADASMapDriver: ObservableObject {
 
     static let roadColor = "#B9BFD4"
     private enum ID {
-        static let road = "adas-road-source", path = "adas-path-source", models = "adas-leads-source", blocks = "adas-blocks-source", labels = "adas-labels-source"
-        static let roadLayer = "adas-road", marks = "adas-marks", ground = "adas-ground", modelLayer = "adas-cars", blockLayer = "adas-car-blocks", label = "adas-labels"
+        static let road = "adas-road-source", path = "adas-path-source", models = "adas-leads-source", blocks = "adas-blocks-source", labels = "adas-labels-source", raised = "adas-raised-source"
+        static let roadLayer = "adas-road", marks = "adas-marks", ground = "adas-ground", modelLayer = "adas-cars", blockLayer = "adas-car-blocks", label = "adas-labels", raisedLayer = "adas-raised"
         static let route = "galaxy-selected-route"
     }
 
@@ -34,6 +34,12 @@ final class ADASMapDriver: ObservableObject {
     private weak var map: MapboxMap?
     private var subscriptions = Set<AnyCancelable>()
     private var painter = ADASRoadPainter()
+    private let lanes = MapboxLaneDetail()
+    private var lift = ADASLift()
+    private var profile: (ground: Double, ahead: [Double])?
+    private var profiledAt = -Double.infinity
+    private var offDetailSince: Double?
+    private var isDrawnRaised = false
     private var last: Double?
     private var zoom: Double?
     private var isDrawn = false
@@ -41,14 +47,28 @@ final class ADASMapDriver: ObservableObject {
     private var hasModels = false
 #if DEBUG
     private var heldFrames = 0
+    private var heldTiles = 0
 #endif
     private var hadRoute = false
     private var checkedRoute = 0.0
     private(set) var framesPerSecond = 0.0
+    /// Which road is under the car, for the debug screens and pictures.
+    var road: String { isOnDetail ? "lane detail" : isRoadPainted ? "painted" : "plain" }
+    var laneDetailState: String { lanes.state.rawValue }
+    var lateLaneTiles: Int { lanes.lateTiles }
+    var roadHeight: Double { lift.ground }
+    /// Mapbox draws its own lanes where the car is.
+    private var isOnDetail = false
 
     /// Everything off this map again. The camera goes back to the app.
     func stop() {
         if let map, isReady(map) { clear(map) }
+        if let map { lanes.stop(map) }
+        stream.telemetry.laneDetail = nil
+        isOnDetail = false
+        offDetailSince = nil
+        lift = ADASLift()
+        profile = nil
         last = nil
         zoom = nil
     }
@@ -56,9 +76,12 @@ final class ADASMapDriver: ObservableObject {
     func frame(on next: MapboxMap?, at now: Double, fix: CLLocation?, screen: Screen) {
         guard let next else { return }
         attach(next)
+        readLanes(next, at: now, color: screen.roadColor)
 #if DEBUG
         // Held for a picture: a few more frames of the same moment, then none, so that the map can finish loading and come to rest.
         heldFrames = stream.isHeld ? heldFrames + 1 : 0
+        if stream.isHeld, stream.laneDetail.tileCount != heldTiles { heldFrames = 0 } // lanes that came late still count
+        heldTiles = stream.laneDetail.tileCount
         if heldFrames > 30 { return }
 #endif
         let now = stream.willDraw(at: now, fix: fix)
@@ -67,6 +90,7 @@ final class ADASMapDriver: ObservableObject {
         last = now
         telemetry.step(to: now)
         guard let pose = telemetry.drawn, let plane = telemetry.plane, screen.size.height > 0 else { return }
+        climb(telemetry, pose: pose, at: now, dt: dt)
 
         // The app's own zoom for this speed, moved in, and eased over 2 s.
         let speed = telemetry.smoothed?.speed ?? telemetry.filter.speed
@@ -75,16 +99,48 @@ final class ADASMapDriver: ObservableObject {
         let eased = zoom.map { $0 + (wanted - $0) * (1 - exp(-dt / 2)) } ?? wanted
         zoom = eased
         let shown = eased + telemetry.tuning.cameraCloser + screen.zoomAdjustment - log2(screen.zoomFactor)
-        let place = plane.coordinate(pose.point)
+        // On a raised road the camera is raised too. Mapbox's camera looks at the ground, so it looks further ahead from further away.
+        let view = lift.camera(distance: ADASOverlayGeometry.Scale(latitude: plane.latitude, zoom: shown, pitch: telemetry.tuning.cameraPitch, height: 240).camera, pitch: telemetry.tuning.cameraPitch)
+        let place = plane.coordinate(pose.place(ahead: view.ahead, left: 0))
         // Small screens show the same stretch of road as large ones.
         next.setCamera(to: CameraOptions(center: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude), padding: screen.padding,
-                                         zoom: CGFloat(shown + log2(Double(screen.size.height) / 240)), bearing: degrees(pose.h), pitch: CGFloat(telemetry.tuning.cameraPitch)))
+                                         zoom: CGFloat(shown + view.zoom + log2(Double(screen.size.height) / 240)), bearing: degrees(pose.h), pitch: CGFloat(telemetry.tuning.cameraPitch)))
         guard isReady(next) else { return }
         arrange(next, at: now)
         draw(next, telemetry, pose: pose, plane: plane, zoom: shown, screen: screen, dt: dt)
     }
 
     private func degrees(_ radians: Double) -> Double { (radians * 180 / .pi).truncatingRemainder(dividingBy: 360) + (radians < 0 ? 360 : 0) }
+
+    // MARK: Mapbox's lanes
+
+    private func readLanes(_ map: MapboxMap, at now: Double, color: String?) {
+#if DEBUG
+        let isHeld = stream.isHeld
+#else
+        let isHeld = false
+#endif
+        // Only the standard map has them.
+        if let color { lanes.update(map, stream.telemetry, stream.laneDetail, color: color, at: now, isHeld: isHeld) } else { lanes.stop(map) }
+        stream.telemetry.laneDetail = lanes.isShown ? stream.laneDetail : nil
+    }
+
+    /// Whether the car is on Mapbox's lanes, and how high that road is.
+    private func climb(_ telemetry: ADASTelemetry, pose: DrivePose, at now: Double, dt: Double) {
+        let detail = stream.laneDetail
+        if lanes.isShown, detail.isHere { offDetailSince = nil } else if offDetailSince == nil { offDetailSince = now }
+        // A short gap between tiles is no reason to paint a road there, or to come down.
+        isOnDetail = lanes.isShown && (detail.isHere || (isOnDetail && offDetailSince.map { now - $0 < 1 } ?? true))
+        var jumps = false
+#if DEBUG
+        jumps = stream.isHeld
+#endif
+        if jumps || abs(now - profiledAt) >= 0.1 {
+            profiledAt = now
+            profile = isOnDetail ? detail.profile(at: pose, path: telemetry.smoothed?.path ?? [Double](repeating: 0, count: ADASFrame.pathX.count)) : nil
+        }
+        lift.step(to: profile, dt: dt, jumps: jumps)
+    }
 
     // MARK: Drawing
 
@@ -104,7 +160,7 @@ final class ADASMapDriver: ObservableObject {
             return feature
         }
         // The road is fixed to the ground, so it is sent again only when something about it changed.
-        if let color = screen.roadColor {
+        if let color = screen.roadColor, !isOnDetail, telemetry.tuning.road != .detail {
             if let shapes = painter.paint(ADASRoadSurface(telemetry), at: pose.point, dt: dt) {
                 set(map, ID.road, shapes.map(feature))
                 isRoadPainted = !shapes.isEmpty
@@ -123,37 +179,55 @@ final class ADASMapDriver: ObservableObject {
             isRoadPainted = false
         }
 
-        let geometry = ADASOverlayGeometry(telemetry, scale: .init(latitude: plane.coordinate(pose.point).latitude, zoom: zoom, pitch: telemetry.tuning.cameraPitch, height: 240))
+        let geometry = ADASOverlayGeometry(telemetry, scale: .init(latitude: plane.coordinate(pose.point).latitude, zoom: zoom, pitch: telemetry.tuning.cameraPitch, height: 240), lift: lift)
         set(map, ID.path, geometry.shapes.map(feature))
+        if lift.isRaised || isDrawnRaised {
+            set(map, ID.raised, geometry.strips.map { strip in
+                var line = Feature(geometry: .lineString(LineString([strip.from, strip.to].map { point in
+                    let place = plane.coordinate(point)
+                    return CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)
+                })))
+                line.properties = ["width": .number(strip.width), "opacity": .number(strip.opacity), "color": .string(strip.color.css), "cap": .string(strip.isRound ? "round" : "butt"),
+                                   "heights": .array([.number(strip.fromHeight), .number(strip.toHeight)])]
+                return line
+            })
+        }
+        if lift.isRaised != isDrawnRaised {
+            isDrawnRaised = lift.isRaised
+            try? map.updateLayer(withId: ID.label, type: SymbolLayer.self) { layer in
+                layer.symbolZElevate = .constant(lift.isRaised)
+                layer.symbolZOffset = .expression(Exp(.get) { "height" })
+            }
+        }
         var models: [Feature] = [], blocks: [Feature] = [], labels: [Feature] = []
         let usesModels = hasModels && telemetry.tuning.carStyle == .models
-        func add(_ car: Car, _ place: DrivePose, _ color: ADASColor, tint: Double, size: Double) {
+        func add(_ car: Car, _ place: DrivePose, _ color: ADASColor, tint: Double, size: Double, height: Double) {
             guard usesModels else {
                 for layer in ADASCarBody.layers(at: place, color: color, rise: size, brakes: car == .ownBraking) {
                     var block = Feature(geometry: ring(layer.ring))
-                    block.properties = ["base": .number(layer.base), "top": .number(layer.top), "color": .string(layer.color.css)]
+                    block.properties = ["base": .number(height + layer.base), "top": .number(height + layer.top), "color": .string(layer.color.css)]
                     blocks.append(block)
                 }
                 return
             }
             let middle = plane.coordinate(place.point)
             var model = Feature(geometry: .point(Point(CLLocationCoordinate2D(latitude: middle.latitude, longitude: middle.longitude))))
-            model.properties = ["model": .string(car.rawValue), "color": .string(color.css), "tint": .number(tint),
+            model.properties = ["model": .string(car.rawValue), "color": .string(color.css), "tint": .number(tint), "lift": .array([.number(0), .number(0), .number(height)]),
                                 "rotation": .array([.number(0), .number(0), .number(degrees(place.h))]), "scale": .array([.number(size), .number(size), .number(size)])]
             models.append(model)
         }
         for car in geometry.cars {
-            add(.other, DrivePose(x: car.place.x, y: car.place.y, h: car.heading), car.color, tint: car.tint, size: car.size)
+            add(.other, DrivePose(x: car.place.x, y: car.place.y, h: car.heading), car.color, tint: car.tint, size: car.size, height: car.height)
             guard let distance = car.distance else { continue }
             let above = plane.coordinate(car.place)
             var label = Feature(geometry: .point(Point(CLLocationCoordinate2D(latitude: above.latitude, longitude: above.longitude))))
-            label.properties = ["text": .string(Self.text(distance))]
+            label.properties = ["text": .string(Self.text(distance)), "height": .number(car.height)]
             labels.append(label)
         }
         let middle = pose.place(ahead: ADASCarBody.ownMiddle, left: 0), own = DrivePose(x: middle.x, y: middle.y, h: pose.h)
-        add(geometry.brakeLights ? .ownBraking : .own, own, ADASOverlayGeometry.white, tint: 0, size: 1)
+        add(geometry.brakeLights ? .ownBraking : .own, own, ADASOverlayGeometry.white, tint: 0, size: 1, height: lift.ground)
         // The other version stays on the map, too small to see inside the car, so that it is loaded and ready when the lights change.
-        if usesModels { add(geometry.brakeLights ? .own : .ownBraking, own, ADASOverlayGeometry.white, tint: 0, size: 0.001) }
+        if usesModels { add(geometry.brakeLights ? .own : .ownBraking, own, ADASOverlayGeometry.white, tint: 0, size: 0.001, height: lift.ground + 0.5) }
         set(map, ID.models, models)
         set(map, ID.blocks, blocks)
         set(map, ID.labels, labels)
@@ -173,7 +247,7 @@ final class ADASMapDriver: ObservableObject {
 
     private func clear(_ map: MapboxMap) {
         guard isDrawn || isRoadPainted else { return }
-        for id in [ID.road, ID.path, ID.models, ID.blocks, ID.labels] { set(map, id, []) }
+        for id in [ID.road, ID.path, ID.models, ID.blocks, ID.labels, ID.raised] { set(map, id, []) }
         painter.reset()
         isDrawn = false
         isRoadPainted = false
@@ -201,13 +275,16 @@ final class ADASMapDriver: ObservableObject {
         paint = nil
         isDrawn = false
         isRoadPainted = false
+        isDrawnRaised = false
         hadRoute = false
+        lanes.styleLoaded()
         do {
-            for id in [ID.road, ID.path, ID.models, ID.blocks, ID.labels] {
+            for id in [ID.road, ID.path, ID.models, ID.blocks, ID.labels, ID.raised] {
                 var source = GeoJSONSource(id: id)
                 source.data = .featureCollection(FeatureCollection(features: []))
                 source.tolerance = 0 // keep thin shapes as they are
                 source.maxzoom = 20
+                if id == ID.raised { source.lineMetrics = true } // a height at each end
                 try map.addSource(source)
             }
             var road = FillLayer(id: ID.roadLayer, source: ID.road)
@@ -255,6 +332,20 @@ final class ADASMapDriver: ObservableObject {
             label.textIgnorePlacement = .constant(true)
             try map.addLayer(label)
         } catch { stream.onEvent?("ADAS layers could not be added: \(error)") }
+        // On their own, so that a problem with them leaves everything on flat roads.
+        do {
+            var raised = LineLayer(id: ID.raisedLayer, source: ID.raised)
+            raised.slot = .middle
+            raised.lineWidthUnit = .constant(.meters)
+            raised.lineWidth = .expression(Exp(.get) { "width" })
+            raised.lineCap = .expression(Exp(.get) { "cap" })
+            raised.lineColor = .expression(Exp(.toColor) { Exp(.get) { "color" } })
+            raised.lineOpacity = .expression(Exp(.get) { "opacity" })
+            raised.lineEmissiveStrength = .constant(1)
+            raised.lineElevationReference = .constant(.ground)
+            raised.lineZOffset = .expression(Exp(.atInterpolated) { Exp(.lineProgress); Exp(.get) { "heights" } })
+            try map.addLayer(raised)
+        } catch { stream.onEvent?("ADAS shapes for raised roads could not be added: \(error)") }
         // On its own, so that a problem with the models leaves everything else, with blocks for cars.
         hasModels = false
         do {
@@ -267,6 +358,7 @@ final class ADASMapDriver: ObservableObject {
             cars.modelId = .expression(Exp(.get) { "model" })
             cars.modelType = .constant(.common3d)
             cars.modelRotation = .expression(Exp(.get) { "rotation" })
+            cars.modelTranslation = .expression(Exp(.get) { "lift" })
             cars.modelScale = .expression(Exp(.get) { "scale" })
             cars.modelColor = .expression(Exp(.toColor) { Exp(.get) { "color" } })
             cars.modelColorMixIntensity = .expression(Exp(.get) { "tint" })

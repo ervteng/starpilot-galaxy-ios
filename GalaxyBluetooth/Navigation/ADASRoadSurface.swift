@@ -11,6 +11,16 @@ struct ADASShape: Equatable {
     var color: ADASColor?
 }
 
+/// The same thing for a raised road: a straight piece with a width, climbing from one height to another. Mapbox can lift lines, but not filled shapes.
+struct ADASStrip: Equatable {
+    let from, to: ADASPoint
+    let width: Double
+    let fromHeight, toHeight: Double
+    var opacity = 1.0
+    var color: ADASColor
+    var isRound = false
+}
+
 struct ADASColor: Equatable {
     var red, green, blue: Double
     init(_ red: Double, _ green: Double, _ blue: Double) { self.red = red; self.green = green; self.blue = blue }

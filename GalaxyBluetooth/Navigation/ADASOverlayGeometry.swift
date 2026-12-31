@@ -14,8 +14,15 @@ struct ADASOverlayGeometry {
         let tint: Double
         /// Metres to the lead, for its label.
         let distance: Double?
+        /// Metres above the ground, on a raised road.
+        var height = 0.0
     }
+    /// Flat on the ground. Empty on a raised road, where `strips` has the same picture.
     private(set) var shapes: [ADASShape] = []
+    private(set) var strips: [ADASStrip] = []
+    private let lift: ADASLift
+    /// Just above the road, so that it isn't hidden in it.
+    private static let above = 0.1
     private(set) var cars: [CarMark] = []
     /// Our own car shows its brake lights. No other car ever does, because nothing says when they brake.
     private(set) var brakeLights = false
@@ -39,7 +46,8 @@ struct ADASOverlayGeometry {
         func at(_ ahead: Double) -> Double { perPoint * ADASMath.clamp((camera + ahead * tilt) / camera, 0.3, 40) }
     }
 
-    init(_ now: ADASTelemetry, scale: Scale) {
+    init(_ now: ADASTelemetry, scale: Scale, lift: ADASLift = ADASLift()) {
+        self.lift = lift
         guard let s = now.smoothed, let pose = now.drawn, now.opacity > 0.01 else { return }
         path(s, pose, now, scale)
         lane(s.leftLine, s.leftOpacity * (1 - now.mapDrawsLanes) * now.opacity, pose, scale)
@@ -49,6 +57,27 @@ struct ADASOverlayGeometry {
             glow(behind: pose, now.opacity)
         }
         for car in s.cars { add(car, s, pose, now.opacity) }
+    }
+
+    /// One piece, as a flat shape or as a raised strip. `x` is how far ahead of the car each end is.
+    private mutating func add(_ kind: ADASShape.Kind, _ a: (ADASPoint, ADASPoint), _ b: (ADASPoint, ADASPoint), x: (Double, Double), opacity: Double, color: ADASColor) {
+        guard lift.isRaised else { return shapes.append(ADASShape(kind: kind, ring: Self.quad(a, b), opacity: opacity, color: color)) }
+        func middle(_ p: (ADASPoint, ADASPoint)) -> ADASPoint { ADASPoint(x: (p.0.x + p.1.x) / 2, y: (p.0.y + p.1.y) / 2) }
+        // The edges lie on the path, so they go a little higher.
+        let above = Self.above + (kind == .pathEdge ? 0.03 : 0)
+        strips.append(ADASStrip(from: middle(a), to: middle(b), width: (a.0.distance(to: a.1) + b.0.distance(to: b.1)) / 2,
+                                fromHeight: lift.at(x.0) + above, toHeight: lift.at(x.1) + above, opacity: opacity, color: color))
+    }
+
+    /// An oval on the ground, `long` and `wide` metres from its middle.
+    private mutating func oval(_ kind: ADASShape.Kind, at place: DrivePose, x: Double, long: Double, wide: Double, opacity: Double, color: ADASColor) {
+        guard lift.isRaised else {
+            let ring = (0..<16).map { let a = Double($0) * .pi / 8; return place.place(ahead: cos(a) * long, left: sin(a) * wide) }
+            return shapes.append(ADASShape(kind: kind, ring: ring, opacity: opacity, color: color))
+        }
+        let straight = max(0.05, long - wide), below = kind == .shade ? 0.02 : 0
+        strips.append(ADASStrip(from: place.place(ahead: -straight, left: 0), to: place.place(ahead: straight, left: 0), width: 2 * min(long, wide),
+                                fromHeight: lift.at(x - straight) + Self.above - below, toHeight: lift.at(x + straight) + Self.above - below, opacity: opacity, color: color, isRound: true))
     }
 
     /// Four corners between two steps along a line.
@@ -72,10 +101,9 @@ struct ADASOverlayGeometry {
         for i in 1...steps {
             let u = Double(i) / Double(steps), middle = u - 0.5 / Double(steps), next = rim(u)
             let tip = min(1, (1 - middle) / 0.28), tint = near.mixed(far, middle)
-            shapes.append(ADASShape(kind: .path, ring: Self.quad(last.outer, next.outer), opacity: shown * tip * 0.62 * ADASMath.lerp(1, 0.72, middle), color: tint))
-            for (a, b) in [(last.left, next.left), (last.right, next.right)] {
-                shapes.append(ADASShape(kind: .pathEdge, ring: Self.quad(a, b), opacity: shown * tip * 0.95, color: tint.mixed(Self.white, 0.35)))
-            }
+            let x = (Self.nose + length * Double(i - 1) / Double(steps), Self.nose + length * u)
+            add(.path, last.outer, next.outer, x: x, opacity: shown * tip * 0.62 * ADASMath.lerp(1, 0.72, middle), color: tint)
+            for (a, b) in [(last.left, next.left), (last.right, next.right)] { add(.pathEdge, a, b, x: x, opacity: shown * tip * 0.95, color: tint.mixed(Self.white, 0.35)) }
             last = next
         }
     }
@@ -90,7 +118,7 @@ struct ADASOverlayGeometry {
         var last = rim(0)
         for i in 1...steps {
             let u = Double(i) / Double(steps), middle = u - 0.5 / Double(steps), next = rim(u)
-            shapes.append(ADASShape(kind: .lane, ring: Self.quad(last, next), opacity: opacity * min(1, (1 - middle) / 0.35, 0.25 + middle * 6) * 0.95, color: Self.white))
+            add(.lane, last, next, x: (65 * Double(i - 1) / Double(steps), 65 * u), opacity: opacity * min(1, (1 - middle) / 0.35, 0.25 + middle * 6) * 0.95, color: Self.white)
             last = next
         }
     }
@@ -98,8 +126,8 @@ struct ADASOverlayGeometry {
     /// The faint red light on the road behind our car.
     private mutating func glow(behind pose: DrivePose, _ opacity: Double) {
         for (size, strength) in [(1.0, 0.10), (0.75, 0.12), (0.5, 0.14)] {
-            let ring = (0..<16).map { let a = Double($0) * .pi / 8; return pose.place(ahead: ADASCarBody.ownMiddle - Self.carHalfLength - 0.5 + cos(a) * 1.3 * size, left: sin(a) * 1.5 * size) }
-            shapes.append(ADASShape(kind: .halo, ring: ring, opacity: opacity * strength, color: Self.red))
+            let x = ADASCarBody.ownMiddle - Self.carHalfLength - 0.5, middle = pose.place(ahead: x, left: 0)
+            oval(.halo, at: DrivePose(x: middle.x, y: middle.y, h: pose.h), x: x, long: 1.3 * size, wide: 1.5 * size, opacity: opacity * strength, color: Self.red)
         }
     }
 
@@ -113,14 +141,13 @@ struct ADASOverlayGeometry {
         let ghost = ADASMath.lerp(car.isParked ? 0.5 : 0.82, 1, car.lead), shown = max(0, opacity * car.opacity * ghost)
         guard shown > 0.01 else { return }
         let turned = DrivePose(x: place.x, y: place.y, h: heading)
-        func oval(_ long: Double, _ wide: Double) -> [ADASPoint] { (0..<16).map { let a = Double($0) * .pi / 8; return turned.place(ahead: cos(a) * long, left: sin(a) * wide) } }
-        shapes.append(ADASShape(kind: .shade, ring: oval(2.8, 1.25), opacity: shown * 0.4, color: ADASColor(0, 0, 0)))
+        oval(.shade, at: turned, x: ahead, long: 2.8, wide: 1.25, opacity: shown * 0.4, color: ADASColor(0, 0, 0))
         if car.lead > 0.02 {
-            shapes.append(ADASShape(kind: .halo, ring: oval(3.6, 2.1), opacity: shown * car.lead * (0.22 + 0.5 * hot), color: ADASColor(0.75, 0.82, 1).mixed(warn, hot)))
+            oval(.halo, at: turned, x: ahead, long: 3.6, wide: 2.1, opacity: shown * car.lead * (0.22 + 0.5 * hot), color: ADASColor(0.75, 0.82, 1).mixed(warn, hot))
         }
         cars.append(CarMark(id: car.marker, place: place, heading: heading, size: max(0, opacity * car.opacity), color: calm.mixed(warn, hot * 0.85),
                             tint: max(ADASMath.lerp(car.isParked ? 0.5 : 0.3, 0.05, car.lead), 0.65 * hot),
-                            distance: car.lead > 0.5 && opacity * car.opacity > 0.25 ? car.distance : nil))
+                            distance: car.lead > 0.5 && opacity * car.opacity > 0.25 ? car.distance : nil, height: lift.at(ahead)))
     }
 }
 

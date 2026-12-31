@@ -16,9 +16,7 @@ enum GalaxyNavigationSDK {
         routing.rerouteConfig.detectsReroute = prefs.object(forKey: "navigation.sdkReroute") as? Bool ?? true
         if prefs.object(forKey: "navigation.sdkFasterRoutes") as? Bool == false { routing.fasterRouteDetectionConfig = nil }
         if prefs.object(forKey: "navigation.offerAlternatives") as? Bool == false { routing.alternativeRoutesDetectionConfig = nil }
-        let units = prefs.string(forKey: NavigationDistanceUnits.key)
         let config = CoreConfig(credentials: .init(accessToken: token), routingConfig: routing,
-                                unitOfMeasurement: units == "metric" ? .metric : units == "imperial" ? .imperial : .auto,
                                 // Only used after startUpdatingEHorizon(), which MapboxLanes calls for the road ahead.
                                 electronicHorizonConfig: ElectronicHorizonConfig(length: 500, expansionLevel: 1, branchLength: 50, minTimeDeltaBetweenUpdates: nil),
                                 ttsConfig: prefs.bool(forKey: "navigation.sdkLocalVoice") ? .localOnly : .default)
@@ -55,6 +53,11 @@ struct MapboxNavigatorScreen: View {
         }.task {
             let options = NavigationRouteOptions(coordinates: [origin, destination])
             let prefs = UserDefaults.standard
+            switch prefs.string(forKey: NavigationDistanceUnits.key) {
+            case "metric": options.unitMeasurementSystem = .metric
+            case "imperial": options.unitMeasurementSystem = .imperial
+            default: break // the phone's own region decides
+            }
             options.includesAlternativeRoutes = prefs.object(forKey: "navigation.offerAlternatives") as? Bool ?? true
             if prefs.bool(forKey: "navigation.avoidTolls") { options.roadClassesToAvoid.insert(.toll) }
             if prefs.bool(forKey: "navigation.avoidMotorways") { options.roadClassesToAvoid.insert(.motorway) }

@@ -804,7 +804,7 @@ struct MapboxDriveMap: View {
         if let link = ADASLink.shared {
             Color.clear.allowsHitTesting(false).task {
                 while !Task.isCancelled {
-                    if let map = proxy.map { link.watch(map); return }
+                    if let map = proxy.map { link.watch(map, adasDriver); return }
                     try? await Task.sleep(for: .milliseconds(200))
                 }
             }

@@ -5,11 +5,14 @@ struct ADASTuning: Equatable {
     enum Anchor: String, CaseIterable { case lane = "Lane", gps = "GPS only" }
     /// Blocks are plain raised shapes, for comparing frame rates. They also stand in if a car model can't be loaded.
     enum CarStyle: String, CaseIterable { case models = "Models", blocks = "Plain blocks" }
+    /// Mapbox's own lanes where they can be read, else our painted road. The other two are for comparing.
+    enum Road: String, CaseIterable { case automatic = "Lanes, then painted", detail = "Mapbox lanes only", painted = "Painted only" }
     enum CountSource: String, CaseIterable { case mapboxFirst = "Mapbox, then comma", commaOnly = "Comma only" }
 
     var anchor = Anchor.lane
     var countSource = CountSource.mapboxFirst
     var carStyle = CarStyle.models
+    var road = Road.automatic
     var sideShare = 0.20
     var distanceShare = 0.28
     var showLaneAbove = 0.50
@@ -233,7 +236,12 @@ final class ADASTelemetry {
 
     /// Metres are measured from a nearby origin. After a long drive it moves along, and everything remembered moves with it.
     private func anchorPlane(_ latitude: Double, _ longitude: Double) {
-        guard let old = plane else { plane = ADASPlane(latitude: latitude, longitude: longitude); return }
+        guard let old = plane else {
+            let new = ADASPlane(latitude: latitude, longitude: longitude)
+            plane = new
+            laneDetail?.use(new)
+            return
+        }
         let there = old.point(latitude: latitude, longitude: longitude)
         guard hypot(there.x, there.y) > 20_000 else { return }
         let new = ADASPlane(latitude: latitude, longitude: longitude)
@@ -245,6 +253,7 @@ final class ADASTelemetry {
         cut = nil
         roads?.restart()
         laneDetail?.restart()
+        laneDetail?.use(new)
     }
 
     // MARK: Lane

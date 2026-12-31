@@ -39,6 +39,7 @@ final class ADASLink: ObservableObject {
     private var frames = ADASLinkFrames()
     private weak var model: AppModel?
     private weak var map: MapboxMap?
+    private weak var driver: ADASMapDriver?
     private var watching = Set<AnyCancelable>()
     private var idleAt = 0.0
     private var mapErrors: [String: Int] = [:]
@@ -47,6 +48,11 @@ final class ADASLink: ObservableObject {
     private init(port: UInt16, screen: Screen) {
         self.port = NWEndpoint.Port(rawValue: port)!
         self.screen = screen
+        switch UserDefaults.standard.string(forKey: "adas-road") {
+        case "detail": ADASStream.shared.telemetry.tuning.road = .detail
+        case "painted": ADASStream.shared.telemetry.tuning.road = .painted
+        default: break
+        }
         // The token comes from the Mac's own file, through the environment, so that it isn't in the command line.
         if let token = ProcessInfo.processInfo.environment["ADAS_MAPBOX_TOKEN"].flatMap(NavigationMapPreference.publicToken) {
             UserDefaults.standard.set(token, forKey: NavigationMapPreference.tokenKey)
@@ -186,7 +192,8 @@ final class ADASLink: ObservableObject {
     // MARK: Ready for a picture
 
     /// Follows the map that is on screen, to know when it has finished loading.
-    func watch(_ next: MapboxMap) {
+    func watch(_ next: MapboxMap, _ driver: ADASMapDriver) {
+        self.driver = driver
         guard map !== next else { return }
         watching.removeAll()
         map = next
@@ -226,10 +233,17 @@ final class ADASLink: ObservableObject {
             "navigating": nav?.navigating ?? false, "routes": nav?.routes.count ?? 0, "hasLocation": nav?.goodLocation != nil, "navigationError": !(nav?.error ?? "").isEmpty,
             "map": [mapFrame.minX, mapFrame.minY, mapFrame.width, mapFrame.height].map { Int($0.rounded()) },
         ]
+        if let driver {
+            state["road"] = driver.road
+            state["laneDetail"] = driver.laneDetailState
+            state["laneTiles"] = stream.laneDetail.tileCount
+            state["lateLaneTiles"] = driver.lateLaneTiles
+            state["roadHeight"] = (driver.roadHeight * 10).rounded() / 10
+        }
         if let choice = t.choice { state["lanes"] = choice.lanes; if let lane = choice.lane { state["lane"] = lane + 1 } }
         send(state)
         // No place names or coordinates here, so this line can be shared.
-        print("ADAS-LINK READY screen=\(screen.rawValue) mapIdle=\(isIdle) live=\(stream.isLive) overlay=\(t.opacity) packets=\(stream.received)")
+        print("ADAS-LINK READY screen=\(screen.rawValue) mapIdle=\(isIdle) road=\(driver?.road ?? "none") live=\(stream.isLive) overlay=\(t.opacity) packets=\(stream.received)")
     }
 }
 
