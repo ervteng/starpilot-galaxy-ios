@@ -799,7 +799,7 @@ struct MapboxDriveMap: View {
         }
     }
 
-    @ViewBuilder private func adasClock(_ proxy: MapProxy, size: CGSize, anchor: CGPoint) -> some View {
+    @ViewBuilder private func adasClock(_ proxy: MapboxMaps.MapProxy, size: CGSize, anchor: CGPoint) -> some View {
 #if DEBUG && targetEnvironment(simulator)
         if let link = ADASLink.shared {
             Color.clear.allowsHitTesting(false).task {
