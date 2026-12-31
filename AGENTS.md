@@ -5,6 +5,7 @@
 
 ## Rules
 
+- **Keep test runs short:** the two commands in docs/simulator.md, a few minutes after the build. Test only what changed, and ask before running more.
 - This repository is public. Never commit a drive log, a picture of a real drive, a coordinate, a street or place name from a log, a token, an email address or a device ID.
 - Drive logs stay outside the clone. Read them from the path the owner gives you.
 - Never print, paste or commit the Mapbox token. The tools read it from the owner's file themselves. Don't open that file.

@@ -70,6 +70,15 @@ def load(paths, plugin=None, starpilot=None, lamp=None):
     return read(out)
 
 
+FEW = "brake-lights", "bend", "corner", "lane-change", "most-cars", "fastest"
+
+
+def few(log, limit=4):
+  """The handful that shows the most."""
+  found = {moment.name: moment for moment in moments(log)}
+  return sorted([found[name] for name in FEW if name in found][:limit]) or moments(log)[:limit]
+
+
 def moments(log, limit=9):
   """Moments that show something, from the packets alone. The first 12 s are left out, so that the lane and position have settled."""
   drive = [(at, Packet(data)) for at, data in log]

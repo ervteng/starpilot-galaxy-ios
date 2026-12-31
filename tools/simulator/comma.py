@@ -22,7 +22,7 @@ import seal
 import spad
 
 PORT = 7714
-RUN_IN, STEADY, QUICK = 25, 5, 4                                   # seconds before a moment, how many of them in real time, and the rate for the rest
+RUN_IN, STEADY, QUICK = 25, 2, 5                                   # seconds before a moment, how many of them in real time, and the rate for the rest
 
 
 class Phone:
@@ -166,11 +166,15 @@ class Comma:
         self._place(packet, next((spad.Packet(later) for then, later in seconds[index:] if then >= when + 1), None) if rate == 1 else None)
     return end
 
-  def seek(self, log, moment, interrupted=lambda: False):
-    """To a moment by way of the seconds before it, because the lane and the position are worked out from the past."""
+  def seek(self, log, moment, interrupted=lambda: False, now=None):
+    """To a moment by way of the seconds before it, because the lane and the position are worked out from the past.
+    `now`: where the app already is in the log. If that is only a little earlier, it plays on from there."""
     first = max(log[0][0], moment - RUN_IN)
+    if now is not None and first <= now < moment:
+      first = now
+    else:
+      self.command("restart")
     steady = max(first, moment - STEADY)
-    self.command("restart")
     at = self.play(log, first, steady, QUICK, interrupted) if steady > first else first
     return self.play(log, steady, moment, 1, interrupted) if at >= steady else at
 

@@ -3,11 +3,12 @@
 
   python3 tools/simulator/capture.py check                                   what this Mac has, and what is missing
   python3 tools/simulator/capture.py build --ios 27                          build and install only
-  python3 tools/simulator/capture.py drive ~/drives/mine.spadlog --ios 27    the overlay at the log's best moments
-  python3 tools/simulator/capture.py guided ~/drives/mine.spadlog --ios 27   the same drive with turn-by-turn directions running
+  python3 tools/simulator/capture.py drive ~/drives/mine.spadlog             the overlay at the log's four best moments
+  python3 tools/simulator/capture.py guided ~/drives/mine.spadlog            the same drive with turn-by-turn directions running
   python3 tools/simulator/capture.py navigation --from LAT,LON --to LAT,LON  saved places, route preview and guidance
   python3 tools/simulator/capture.py watch ~/drives/mine.spadlog             live, until you type quit
 
+drive and guided take a few pictures in a few minutes. --full takes every moment, on both screens, in light and dark, and is slow.
 Pictures go to captures/, which git ignores. Each one is checked, and captures.json says GOOD or BAD and why.
 See docs/simulator.md.
 """
@@ -112,7 +113,6 @@ def launch(phone, bundle, comma, screen, look, road="auto"):
          env={**os.environ, **({"SIMCTL_CHILD_ADAS_MAPBOX_TOKEN": token()} if token() else {})})
   if comma.wait("hello", 40) is None:
     raise SystemExit("The app started but never connected. Look for a crash: xcrun simctl spawn booted log show --last 2m --predicate 'process == \"GalaxyBluetooth\"'")
-  time.sleep(2)
 
 
 # Checking a picture
@@ -199,18 +199,20 @@ class Album:
 
 def drive(args):
   phone, log = pick(args), spad.load(args.log, args.plugin, args.starpilot, args.lamp)
-  moments = [spad.Moment(at, "chosen", "Chosen moment") for at in args.at] or spad.moments(log)
+  moments = [spad.Moment(at, "chosen", "Chosen moment") for at in args.at] or (spad.moments(log) if args.full else spad.few(log))
   if not token():
     print(f"There is no Mapbox token in {TOKEN}, so the map will be empty. docs/simulator.md says how its owner adds one.")
   bundle, comma, album = build(phone, args), link.Comma(args.port, phone[1]), Album(args, phone, "invented" in Path(args.log[0]).name)
   for look in args.look.split(","):
     for screen in args.screen.split(","):
       launch(phone, bundle, comma, screen, look, args.road)
+      now = None
       for moment in moments:
         path, bad, state = album.folder / f"ios{phone[0][0]}-{screen}-{look}-{moment.time:05.1f}s-{moment.name}.png", ["not taken"], None
+        comma.seek(log, moment.time, now=now)
+        now = moment.time
+        comma.hold()
         for attempt in range(2):                                    # map tiles are often there the second time
-          comma.seek(log, moment.time)
-          comma.hold()
           state = comma.ready()
           bad = picture(phone, path, state, screen)
           if not bad or state is None:
@@ -249,7 +251,9 @@ def guided(args):
       start = f"ios{phone[0][0]}-guided-{screen}-{look}"
       comma.phone.move(fixes[0].place)
       launch(phone, bundle, comma, screen, look, args.road)
-      time.sleep(4)                                                 # the first location
+      for _ in range(8):                                            # the first location
+        if (comma.ready(3) or {}).get("hasLocation"):
+          break
       goal = {"name": args.name, "address": "Destination", "latitude": end[0], "longitude": end[1]}
       comma.command("destination", place=goal, **({"document": json.dumps(guide.document(packets, fixes, end))} if source == "log" else {}))
       event = comma.wait("route", 40)
@@ -268,11 +272,13 @@ def guided(args):
         continue
       comma.command("keep")
       comma.command("go")
-      time.sleep(3)
-      moments = [spad.Moment(at, "chosen", "Chosen moment") for at in sorted(args.at)] or guide.moments(packets, fixes, route)
+      while (note := comma.wait("note", 10)) and not note.get("text", "").startswith("Guidance"):
+        pass
+      moments = [spad.Moment(at, "chosen", "Chosen moment") for at in sorted(args.at)] or guide.moments(packets, fixes, route, 12 if args.full else 5)
+      slow = guide.slowly(fixes, route)
       followed, now, reroutes = route.follow(fixes), log[0][0], 0
       for moment in moments:
-        for a, b, rate in guide.runs(packets, now, moment.time):
+        for a, b, rate in guide.runs(now, moment.time, slow):
           comma.play(log, a, b, rate)
         now = moment.time
         comma.hold()
@@ -404,10 +410,12 @@ def main():
     task = tasks.add_parser(name, parents=[common])
     link.add_log_options(task)
     task.add_argument("--at", type=float, action="append", default=[], metavar="SECONDS", help="a moment of your own, and again for more. Otherwise the best ones are found")
-    task.add_argument("--screen", default={"drive": "drive-map,car-map", "guided": "navigation,car-map", "watch": "drive-map"}[name])
+    task.add_argument("--screen", default={"drive": "car-map", "guided": "navigation", "watch": "drive-map"}[name])
+    task.set_defaults(look="light")
     task.add_argument("--road", choices=("auto", "detail", "painted"), default="auto", help="Mapbox's own lanes where it has them (auto), only those, or always the painted road")
+    if name != "watch":
+      task.add_argument("--full", action="store_true", help="every moment, both screens, light and dark. Slow")
     if name == "guided":
-      task.set_defaults(look="light")                               # it plays the whole log for every look and screen
       task.add_argument("--route", choices=("router", "log"), help="directions from the app's router, or made from the log for a road that no router knows")
       task.add_argument("--name", default="Destination")
   task = tasks.add_parser("navigation", parents=[common])
@@ -418,6 +426,10 @@ def main():
   task.add_argument("--name", default="Destination")
   task.add_argument("--speed", type=float, default=14, help="metres a second")
   args = parser.parse_args()
+  if getattr(args, "full", False):                                  # what was asked for by name still counts
+    given = " ".join(sys.argv)
+    args.look = args.look if "--look" in given else "light,dark"
+    args.screen = args.screen if "--screen" in given else {"drive": "drive-map,car-map", "guided": "navigation,car-map"}[args.task]
   if args.task == "build":
     build(pick(args), args)
     return 0

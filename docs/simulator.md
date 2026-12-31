@@ -28,27 +28,27 @@ cd starpilot-galaxy-ios
 git switch -c local/lane-detail-fixes                                  # your fixes go here
 python3 tools/simulator/capture.py check                               # what is missing on this Mac
 
-python3 tools/simulator/capture.py drive tests/Fixtures/invented-road.spadlog --ios 27   # invented road at sea: does it work at all?
-python3 tools/simulator/capture.py drive ~/starpilot-logs/drive.spadlog --ios 27         # the real drive
-python3 tools/simulator/capture.py drive ~/starpilot-logs/drive.spadlog --ios 26
-
-python3 tools/simulator/capture.py guided tests/Fixtures/invented-road.spadlog --ios 27  # the same two, with directions running
-python3 tools/simulator/capture.py guided ~/starpilot-logs/drive.spadlog --ios 27
+python3 tools/simulator/capture.py drive ~/starpilot-logs/drive.spadlog              # four pictures of the real drive
+python3 tools/simulator/capture.py guided ~/starpilot-logs/drive.spadlog --no-build  # five, with directions running
 ```
+
+**Keep it short.** These two are the whole test: one simulator, one screen, light mode. After the build they should take a few minutes together. Check only what changed. Don't add screens, looks, iOS 26, `--full` or the invented road unless the owner asks. If something looks wrong, take that one moment again with `--at`.
 
 The first build after a change of branch downloads the newer Mapbox packages, which takes a while.
 
-Each `drive` run builds, installs, starts the app and takes every moment in light and dark, as the full screen (`drive-map`) and in the shape of a car screen (`car-map`). Pictures go to `captures/DATE/`, which git ignores, with a `captures.json` that says GOOD or BAD for each.
+`drive` builds, installs and starts the app, and takes the log's four best moments in the shape of a car screen (`car-map`). Pictures go to `captures/DATE/`, which git ignores, with a `captures.json` that says GOOD or BAD for each.
 
 | Option | |
 | :--- | :--- |
 | `--at 145 --at 165` | Your own moments, in seconds into the log |
-| `--look dark`, `--screen car-map` | Only some of the pictures |
+| `--look dark`, `--screen drive-map` | Another look or screen, or several with a comma between them |
+| `--full` | Every moment, both screens, light and dark. Slow, so only when the owner asks |
+| `--ios 26` | Another iOS. Otherwise 27 |
 | `--road painted`, `--road detail` | Only our painted road, or only Mapbox's lanes, to compare them. Otherwise Mapbox's lanes where it has them |
 | `--no-build` | Use the last build |
 | `--udid UDID` | A certain simulator |
 
-On the invented road there is no land, so a plain blue map around the road is right there.
+`tests/Fixtures/invented-road.spadlog` works with every command and shows nothing real. Use it when there is no real log. There is no land, so a plain blue map around the road is right there.
 
 ### Watch it live
 
@@ -94,13 +94,13 @@ Each line and each entry in `captures.json` says which road is under the car:
 
 ### The drive with directions
 
-`guided` plays the whole log once for each screen, with turn-by-turn directions running. The position comes from the log, and the directions from the app's own router, to a place 800 m past the log's end.
+`guided` goes through the whole log once, with turn-by-turn directions running, on the phone's guidance page. The position comes from the log, and the directions from the app's own router, to a place 800 m past the log's end.
 
 1. It checks that the route follows the road that was really driven. If the router prefers another one, it asks again through places on the drive. If that doesn't help, the picture is BAD and it stops. `--route log` then makes the directions from the log itself.
-2. It holds before each maneuver, in the big turns, after them, and in a lane change. Long stops are played faster.
+2. It holds on the way to the big turns, in them, and in a lane change. In between it plays five times as fast. Around each maneuver it plays in real time, so that the app doesn't miss one.
 3. Each picture has to show a live overlay, running guidance, the route under the path, and the right next maneuver. If the app left the route and asked for a new one, the picture is BAD, because the log and the route are the same road.
 
-The invented road isn't on any map, so its directions are made from the log. A five-minute log takes about five minutes for each screen, `navigation` (the phone's guidance page) and `car-map`.
+The invented road isn't on any map, so its directions are made from the log. `--screen car-map` shows the same in a car screen's shape.
 
 The route is a wide band under the path. It starts in the car's own lane and joins the router's line about 120 m ahead.
 
@@ -206,6 +206,6 @@ Maps and routes come from Mapbox and Apple, so those two receive the positions w
 
 `ADASLink.swift` takes the place of Bluetooth. It hands each packet to the same closure that the Bluetooth connection calls. It exists only in debug builds for the simulator, and does nothing unless the app is started with `-adas-port`. The encryption key is a fixed one that anyone may know, and it opens nothing else.
 
-To reach a moment, the sender first plays the 25 seconds before it, because the app works out the lane and position from the past. To hold it, the app's clock stops at that packet while the same packet keeps coming with new numbers and times, so the stream stays live.
+To reach a moment, the sender first plays the 25 seconds before it, five times as fast up to the last two, because the app works out the lane and position from the past. On a five-minute drive this put the car within 0.4 m of where the whole drive in real time puts it, always in the same lane. When the next moment is that close, it plays on without starting again. To hold it, the app's clock stops at that packet while the same packet keeps coming with new numbers and times, so the stream stays live.
 
 The older way still works: **Map appearance → Replay and tuning** opens a log from the Files app.

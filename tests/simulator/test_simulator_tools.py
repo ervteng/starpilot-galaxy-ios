@@ -57,6 +57,8 @@ class App:
         self.messages.append((time.monotonic(), kind, data if kind == 1 else json.loads(data)))
         if kind == 2 and self.messages[-1][2]["do"] == "settle":
           self.say({**self.state, **self.guidance()})
+        if kind == 2 and self.messages[-1][2]["do"] == "go":
+          self.say({"event": "note", "text": "Guidance has started"})
         if kind == 2 and self.messages[-1][2]["do"] in ("destination", "via"):
           self.route = self.answer(self.messages[-1][2])
           self.say(self.route)
@@ -187,6 +189,15 @@ class Playing(unittest.TestCase):
     self.assertEqual(len(app.packets()), 60)
     self.assertEqual([c["do"] for c in app.commands()], ["restart", "pace", "pace"])
 
+  def test_the_next_moment_plays_on_from_this_one(self):
+    app = self.app()
+    with mock.patch.multiple(comma, RUN_IN=3, STEADY=.2):
+      self.comma.seek(self.log, 30, now=29)
+      time.sleep(.1)
+      self.assertEqual((len(app.packets()), [c["do"] for c in app.commands()]), (20, ["pace", "pace"]))
+      self.comma.seek(self.log, 29, now=30)
+    self.assertEqual(app.commands()[2]["do"], "restart", "back in time, or far ahead, starts again")
+
   def test_the_app_comes_back(self):
     self.app().link.close()
     self.comma.play(self.log, 0, .2)
@@ -237,11 +248,20 @@ class Guiding(unittest.TestCase):
     self.assertTrue(4 < len(places) <= 9)
     self.assertTrue(all(0 <= way < 360 for _, _, way in places))
 
-  def test_stops_are_played_faster(self):
-    packet = lambda speed: types.SimpleNamespace(speed=speed)
-    drive = [(at / 10, packet(0 if 100 <= at < 400 else 9)) for at in range(600)]
-    self.assertEqual(guide.runs(drive, 0, 60), [(0, 11, 1), (11, 38, 4), (38, 60, 1)])
-    self.assertEqual(guide.runs(drive, 0, 12), [(0, 12, 1)])
+  def test_fast_except_where_it_matters(self):
+    self.assertEqual(guide.runs(0, 60), [(0, 58, 5), (58, 60, 1)])
+    self.assertEqual(guide.runs(0, 60, [(20, 28)]), [(0, 20, 5), (20, 28, 1), (28, 58, 5), (58, 60, 1)])
+    self.assertEqual(guide.runs(20, 60, [(10, 24), (50, 59)]), [(20, 24, 1), (24, 50, 5), (50, 60, 1)])
+    self.assertEqual(guide.runs(59, 60), [(59, 60, 1)])
+    route = guide.Route(App.answer(None, {"document": json.dumps(guide.document(self.drive, self.fixes, self.end))}))
+    (start, end), = guide.slowly(self.fixes, route)
+    turn, = guide.turns(self.drive)
+    self.assertTrue(start < turn.start < end < start + 15)
+
+  def test_few_moments_that_show_the_most(self):
+    log = spad.read(LOG)
+    self.assertLessEqual(len(spad.few(log)), 4)
+    self.assertLessEqual({"brake-lights", "bend", "lane-change"}, {moment.name for moment in spad.few(log)})
 
 
 class Pictures(unittest.TestCase):
@@ -292,14 +312,14 @@ class Whole(unittest.TestCase):
         App.sent = data
         return seal_one(session, data)
 
-      with mock.patch.object(seal.Session, "seal", sealed), mock.patch.object(guide, "runs", lambda drive, start, end: [(start, end, 40)]), mock.patch.multiple(capture, run=mac.run, BUILD=build, TOKEN=secret), mock.patch.multiple(comma, RUN_IN=.4, STEADY=.2), mock.patch.object(comma.Phone, "move", lambda phone, *place: moved.append(place)), \
+      with mock.patch.object(seal.Session, "seal", sealed), mock.patch.object(guide, "runs", lambda start, end, slow: [(start, end, 40)]), mock.patch.multiple(capture, run=mac.run, BUILD=build, TOKEN=secret), mock.patch.multiple(comma, RUN_IN=.4, STEADY=.2), mock.patch.object(comma.Phone, "move", lambda phone, *place: moved.append(place)), \
            mock.patch.object(capture.time, "sleep", lambda seconds: time.monotonic()), mock.patch.object(sys, "argv", ["capture.py", *words, "--no-build", "--port", "0", "--out", folder + "/out"]), \
            contextlib.redirect_stdout(printed):
         code = capture.main()
       return code, json.loads((Path(folder) / "out/captures.json").read_text()), printed.getvalue(), mac, moved, sorted(os.listdir(folder + "/out"))
 
   def test_a_drive(self):
-    code, shots, printed, mac, moved, files = self.capture("drive", str(LOG), "--ios", "26", "--at", "20", "--at", "44", "--look", "dark")
+    code, shots, printed, mac, moved, files = self.capture("drive", str(LOG), "--ios", "26", "--at", "20", "--at", "44", "--look", "dark", "--full")
     self.assertEqual((code, len(shots), {shot["verdict"] for shot in shots}), (0, 4, {"GOOD"}))
     self.assertEqual(files, sorted([shot["file"] for shot in shots] + ["captures.json"]))
     launches = [(words, env) for words, env in mac.calls if "launch" in words]
@@ -309,6 +329,12 @@ class Whole(unittest.TestCase):
     self.assertNotIn("pk.", printed + json.dumps(shots) + json.dumps([words for words, _ in mac.calls]), "the token shows nowhere")
     self.assertEqual({shot["shows"] for shot in shots}, {"invented road, nothing real"})
     self.assertTrue(moved)
+
+  def test_a_drive_is_short_unless_asked(self):
+    code, shots, _, mac, *_ = self.capture("drive", str(LOG))
+    self.assertEqual((code, len(mac.apps)), (0, 1), "one screen in one look, from one start of the app")
+    self.assertTrue(2 < len(shots) <= 4)
+    self.assertTrue(all("-car-map-light-" in shot["file"] for shot in shots))
 
   def test_a_bad_picture_is_called_bad(self):
     code, shots, *_ = self.capture("drive", str(LOG), "--at", "20", "--look", "light", "--screen", "drive-map", picture=lambda x, y: (0, 0, 0))
@@ -340,7 +366,7 @@ class Whole(unittest.TestCase):
     self.assertIn("guidance is not running", wrong(navigating=False)[1][0]["why"])
     # A router with another road in mind: asked once more through the drive's own places, then given up as bad.
     code, shots, printed, mac, *_ = self.capture("guided", str(LOG), "--screen", "car-map", "--route", "router")
-    self.assertEqual([c["do"] for c in mac.apps[0].commands()], ["destination", "via"])
+    self.assertEqual([c["do"] for c in mac.apps[0].commands() if c["do"] != "settle"], ["destination", "via"])
     self.assertIn("leaves the road that was driven", shots[0]["why"][0])
     self.assertEqual(code, 1)
 

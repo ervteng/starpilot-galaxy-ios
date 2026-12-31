@@ -142,21 +142,22 @@ def document(drive, fixes, end, road="Invented Road"):
   return {"code": "Ok", "routes": [{"geometry": shape(points), "distance": round(whole, 1), "duration": round(whole / 14, 1), "legs": [{"summary": road, "steps": steps}]}]}
 
 
-def moments(drive, fixes, route, limit=12):
-  """What a picture with directions should show: the way to each maneuver, the turns themselves, what comes after them, and a lane change."""
-  found, last = [], drive[-1][0] - .1
+def moments(drive, fixes, route, limit=5):
+  """What a picture with directions should show, the most telling first: the way to each big turn, the turn, a lane change. Then the rest."""
+  before, big, after, last = [], [], [], drive[-1][0] - .1
   followed = route.follow(fixes)
   for number, (end, kind, _) in enumerate(route.steps, 1):
     speed = lambda at: drive[min(bisect.bisect_left(drive, at, key=lambda item: item[0]), len(drive) - 1)][1].speed
-    before = [(abs(end - along - max(80, 5 * speed(fix.time))), fix.time) for fix, along, off in followed if off < NEAR and SOON + 25 < end - along < max(100, 7 * speed(fix.time))]
-    if before and kind != "arrive":
-      found.append(spad.Moment(min(before)[1], f"before-{number}-{kind.replace(' ', '-') or 'maneuver'}", "On the way to the next maneuver"))
+    near = [(abs(end - along - max(80, 5 * speed(fix.time))), fix.time) for fix, along, off in followed if off < NEAR and SOON + 25 < end - along < max(100, 7 * speed(fix.time))]
+    if near and kind != "arrive":
+      before.append(spad.Moment(min(near)[1], f"before-{number}-{kind.replace(' ', '-') or 'maneuver'}", "On the way to the next maneuver"))
   for number, turn in enumerate(turns(drive, 45), 1):
-    found.append(spad.Moment(turn.middle, f"turn-{number}", f"In a turn of {abs(turn.angle):.0f} degrees"))
-    found.append(spad.Moment(turn.end + 4, f"after-turn-{number}", "On the new road"))
-  found += [moment for moment in spad.moments(drive_log(drive)) if moment.name in ("lane-change", "brake-lights")]
+    big += [moment for moment in before if turn.start - 20 < moment.time < turn.start][-1:]
+    big.append(spad.Moment(turn.middle, f"turn-{number}", f"In a turn of {abs(turn.angle):.0f} degrees"))
+    after.append(spad.Moment(turn.end + 4, f"after-turn-{number}", "On the new road"))
+  own = {moment.name: moment for moment in spad.moments(drive_log(drive))}
   kept = []
-  for moment in found:
+  for moment in [*big, *([own["lane-change"]] if "lane-change" in own else []), *before, *after, *([own["brake-lights"]] if "brake-lights" in own else [])]:
     if 3 < moment.time <= last and all(abs(moment.time - other.time) > 2 for other in kept):
       kept.append(moment._replace(time=round(moment.time, 1)))
   return sorted(kept[:limit])
@@ -166,18 +167,25 @@ def drive_log(drive):
   return [(at, packet.data) for at, packet in drive]
 
 
-def runs(drive, start, end, quick=4):
-  """The seconds from start to end, with long stops played faster: [(from, to, rate)]"""
-  out, since = [], None
-  for at, packet in [*((at, packet) for at, packet in drive if start <= at < end), (end, None)]:
-    if packet is not None and packet.speed < .2:
-      since = at if since is None else since
-      continue
-    if since is not None and at - since > 6:
-      out.append((since + 1, at - 2))
-    since = None
-  pieces, now = [], start
-  for a, b in out:
-    pieces += [(now, a, 1), (a, b, quick)]
-    now = b
-  return [piece for piece in [*pieces, (now, end, 1)] if piece[1] > piece[0]]
+def slowly(fixes, route):
+  """The seconds around each maneuver: the app moves on to the next one only if it gets a position within 35 m of it, and it gets one a second."""
+  followed, windows = route.follow(fixes), []
+  for end, _, _ in route.steps:
+    for time in (fix.time for fix, along, _ in followed if abs(end - along) < SOON + 10):
+      if windows and time - 2 <= windows[-1][1] + 1:                # a long wait at a light in between is played fast
+        windows[-1] = windows[-1][0], max(windows[-1][1], time + 2)
+      else:
+        windows.append((time - 2, time + 2))
+  return windows
+
+
+def runs(start, end, slow=(), quick=5, steady=2):
+  """The seconds from start to end, played fast except around maneuvers and just before the end: [(from, to, rate)]"""
+  cuts = sorted({start, end, *(max(start, min(end, at)) for window in [*slow, (end - steady, end)] for at in window)})
+  out = []
+  for a, b in zip(cuts, cuts[1:]):
+    rate = 1 if b > end - steady or any(x <= a and b <= y for x, y in slow) else quick
+    if out and out[-1][2] == rate:
+      a = out.pop()[0]
+    out.append((a, b, rate))
+  return out
