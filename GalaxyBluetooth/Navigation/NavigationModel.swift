@@ -1182,6 +1182,15 @@ final class NavigationModel: NSObject, ObservableObject, @preconcurrency CLLocat
         else if let route { camera = .rect(route.polyline.boundingMapRect) }
     }
 
+#if DEBUG && targetEnvironment(simulator)
+    /// A route from the simulator link, in place of the router's own. It stays, without the usual new one every two minutes. Leaving it still asks for another.
+    func useRoute(_ next: PhoneRoute) {
+        routes = [next]; selectedRoute = 0; stepIndex = 0
+        offRouteSamples = 0; lastCalculation = .distantFuture; error = ""; notice = ""
+        if let fix = goodLocation { updateProgress(next, at: fix) }
+    }
+#endif
+
     func resetLocalNavigation() {
         commandGeneration = UUID(); revision = UUID()
         directions?.cancel(); directions = nil

@@ -50,11 +50,14 @@ struct NavigationMapLayer: View {
 struct TripBarFollowMarker: View {
     let markerPerspective: DriveMarkerPerspective
     @ObservedObject var navigation: NavigationModel
+    @ObservedObject private var stream = ADASStream.shared
+    @AppStorage(ADASStream.enabledKey) private var adasEnabled = true
     @AppStorage(NavigationMapPreference.enabledKey) private var useMapbox = true
     @AppStorage(NavigationMapPreference.tokenKey) private var token = ""
 
     var body: some View {
-        if useMapbox && token.hasPrefix("pk.") && navigation.navigating && navigation.followsUser {
+        // With the comma's driving data the map shows the car itself.
+        if useMapbox && token.hasPrefix("pk.") && navigation.navigating && navigation.followsUser && !(adasEnabled && stream.isLive) {
             TimelineView(.periodic(from: .now, by: 1)) { clock in
                 let fresh = navigation.usingComma
                     ? navigation.commaFeedReady && navigation.commaPosition != nil &&

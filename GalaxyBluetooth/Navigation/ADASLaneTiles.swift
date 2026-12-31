@@ -10,12 +10,10 @@ struct LaneDetailPiece: @unchecked Sendable { // the values are only strings and
     let properties: [String: Any]
     let shape: Shape
 
+    /// The outlines of a surface.
     fileprivate var places: [Place] {
-        switch shape {
-        case .point(let place): [place]
-        case .lines(let all): all.flatMap { $0 }
-        case .polygons(let all): all.flatMap { $0.first ?? [] }
-        }
+        guard case .polygons(let all) = shape else { return [] }
+        return all.flatMap { $0.first ?? [] }
     }
 }
 
@@ -51,35 +49,29 @@ enum LaneDetailTiles {
     static let layers = ["hd_road_elevation", "hd_road_polygon", "hd_road_line"]
     /// All that LaneDetail reads.
     static let keys: Set<String> = ["class", "color", "line_type", "type", "version", "3d_elevation_id", "elevation_idx", "height", "height_relative", "fixed_height", "fixed_height_relative"]
-    /// How far a tile's shapes reach past it, as a share of its width.
-    private static let margin = 0.08
+    /// Road surfaces reach this far past their tile, as a share of its width. Lines reach half a tile and heights a whole one, so only surfaces say which tile it is.
+    private static let margin = 0.055
 
     /// The numbers along a raised road start again in every tile, so each tile's pieces have to stay together.
     /// The map answers tile by tile, and layer by layer within a tile. So a layer that comes round again starts the next tile.
-    /// Pieces that then don't fit in one tile are sorted by where they are.
+    /// If the surfaces in one group don't fit in one tile, the answer came in another order. Then nothing is certain, heights least of all, and the group is left out.
+    /// A group with no surface holds only the ends of its neighbours' lines.
     /// `zooms`: the zoom levels the map has loaded tiles at, if it said.
     static func split(_ pieces: [LaneDetailPiece], zooms: Set<Int> = []) -> [LaneDetailTile] {
         let levels = (zooms.isEmpty ? Set(12...18) : zooms).sorted(by: >)
-        var runs: [[LaneDetailPiece]] = [], rank = Int.max
+        var groups: [[LaneDetailPiece]] = [], rank = Int.max
         for piece in pieces {
             guard let next = layers.firstIndex(of: piece.layer) else { continue }
-            if next < rank { runs.append([]) }
+            if next < rank { groups.append([]) }
             rank = next
-            runs[runs.count - 1].append(piece)
+            groups[groups.count - 1].append(piece)
         }
-        var tiles: [LaneDetailTile] = [], places: [String: Int] = [:]
-        func put(_ pieces: [LaneDetailPiece], _ at: (zoom: Int, x: Int, y: Int)) {
-            let tile = LaneDetailTile(zoom: at.zoom, x: at.x, y: at.y, pieces: pieces)
-            if let known = places[tile.key] { tiles[known].pieces += pieces } else {
-                places[tile.key] = tiles.count
-                tiles.append(tile)
-            }
+        var seen: Set<String> = []
+        return groups.compactMap { group in
+            guard let at = home(group.filter { $0.layer == "hd_road_polygon" }, levels) else { return nil }
+            let tile = LaneDetailTile(zoom: at.zoom, x: at.x, y: at.y, pieces: group)
+            return seen.insert(tile.key).inserted ? tile : nil
         }
-        for run in runs {
-            if let home = home(run, levels) { put(run, home) }
-            else { for piece in run { if let home = home([piece], levels) ?? middle([piece], levels[0]) { put([piece], home) } } }
-        }
-        return tiles
     }
 
     /// 0 to 1 across the world, east and south.
@@ -88,32 +80,13 @@ enum LaneDetailTiles {
         return (place.longitude / 360 + 0.5, 0.5 - log((1 + s) / (1 - s)) / (4 * .pi))
     }
 
-    private static func bounds(_ pieces: [LaneDetailPiece]) -> (minX: Double, minY: Double, maxX: Double, maxY: Double)? {
-        var found: (minX: Double, minY: Double, maxX: Double, maxY: Double)?
-        for piece in pieces {
-            for place in piece.places {
-                let p = world(place)
-                guard let f = found else { found = (p.x, p.y, p.x, p.y); continue }
-                found = (min(f.minX, p.x), min(f.minY, p.y), max(f.maxX, p.x), max(f.maxY, p.y))
-            }
-        }
-        return found
-    }
-
-    private static func middle(_ pieces: [LaneDetailPiece], _ zoom: Int) -> (zoom: Int, x: Int, y: Int)? {
-        bounds(pieces).map { box in
-            let n = pow(2, Double(zoom))
-            return (zoom, Int((box.minX + box.maxX) / 2 * n), Int((box.minY + box.maxY) / 2 * n))
-        }
-    }
-
-    /// The smallest tile that holds all of them.
-    private static func home(_ pieces: [LaneDetailPiece], _ levels: [Int]) -> (zoom: Int, x: Int, y: Int)? {
-        guard let box = bounds(pieces) else { return nil }
+    /// The smallest tile that holds all of these surfaces.
+    private static func home(_ surfaces: [LaneDetailPiece], _ levels: [Int]) -> (zoom: Int, x: Int, y: Int)? {
+        let places = surfaces.flatMap(\.places).map(world)
+        guard let minX = places.map(\.x).min(), let maxX = places.map(\.x).max(), let minY = places.map(\.y).min(), let maxY = places.map(\.y).max() else { return nil }
         for zoom in levels {
-            guard let at = middle(pieces, zoom) else { return nil }
-            let n = pow(2, Double(zoom)), x = Double(at.x), y = Double(at.y)
-            if box.minX * n >= x - margin, box.minY * n >= y - margin, box.maxX * n <= x + 1 + margin, box.maxY * n <= y + 1 + margin { return at }
+            let n = pow(2, Double(zoom)), x = ((minX + maxX) / 2 * n).rounded(.down), y = ((minY + maxY) / 2 * n).rounded(.down)
+            if minX * n >= x - margin, minY * n >= y - margin, maxX * n <= x + 1 + margin, maxY * n <= y + 1 + margin { return (zoom, Int(x), Int(y)) }
         }
         return nil
     }

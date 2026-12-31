@@ -21,6 +21,7 @@ class Packet:
     cars = data[66]
     if magic != b"SPAD" or version != 1 or cars > 6 or len(data) < 90 + 10 * cars:
       raise ValueError("not a SPAD v1 packet")
+    self.data = data
     self.stamp, self.speed, self.heading = stamp / 1000, speed / 100, heading / 100
     self.latitude, self.longitude = lat / 1e7, lon / 1e7
     self.engaged, self.blinker, self.changing, self.steering, self.has_position = bool(flags & 1), bool(flags & 6), bool(flags & 8), bool(flags & 32), bool(flags & 128)

@@ -112,6 +112,15 @@ final class ADASTelemetry {
     /// Cars that stood beside us while we drove past: when, metres to the right, id.
     private(set) var curb: [(time: Double, right: Double, id: UInt8)] = []
     var corner: Int { chooser.corners }
+    /// How many lanes to either side of ours other cars have used in the last few seconds, going our way or waiting beside us, and how far ahead they were.
+    var lanesBeside: (left: Int, right: Int, farLeft: Double, farRight: Double) {
+        let used = usedLanes.filter { $0.value.seconds >= 0.8 }
+        func far(_ isMine: (Int) -> Bool) -> Double { used.filter { isMine($0.key) }.map(\.value.far).max() ?? 0 }
+        return (used.keys.filter { $0 < 0 }.map(-).max() ?? 0, used.keys.filter { $0 > 0 }.max() ?? 0, far { $0 < 0 }, far { $0 > 0 })
+    }
+    /// By lane, counted to the right from ours.
+    private var usedLanes: [Int: (seconds: Double, last: Double, far: Double)] = [:]
+    private var usedSteps: Int?
 
     private var time: Double?
     private var arrived: Double?
@@ -155,6 +164,7 @@ final class ADASTelemetry {
     /// Another run of the comma's plugin. Its clock, counters and lane memory began again, but the car didn't move.
     private func startAgain() {
         side = RoadSide(); error = nil; guess = nil; turnedAt = -99; oddCut = nil; keptShift = nil; isInDrawnLane = false
+        usedLanes = [:]; usedSteps = nil
         shiftHeading = nil; drawnHeading = nil; cut = nil; chooser = LaneChooser(); choice = nil; clocks = []; nearLine = nil; sinceMapped = 99
     }
 
@@ -274,6 +284,7 @@ final class ADASTelemetry {
             turnedAt = f.stamp
             cut = nil
             keptShift = nil
+            usedLanes = [:]
             readDrawnLanes(f, hasPosition: fix != nil)
             side = RoadSide()
             error = nil
@@ -538,8 +549,32 @@ final class ADASTelemetry {
             cars[index].car = car
         }
         while let first = curb.first, first.time < now - 6 { curb.removeFirst() }
+        noteLanes(f, ours: ours, at: now, dt)
         for i in cars.indices { cars[i].car.opacity = cars[i].car.isSeen ? min(1, cars[i].car.opacity + dt / 0.2) : cars[i].car.opacity - dt / 0.3 }
         cars.removeAll { $0.car.opacity <= 0 && !$0.car.isSeen }
+    }
+
+    /// Lanes that other cars use. Cross traffic passes through each lane too quickly to count.
+    private func noteLanes(_ f: ADASFrame, ours: Double, at now: Double, _ dt: Double) {
+        if let usedSteps, usedSteps != f.evidence.steps {
+            let moved = Int(Int8(truncatingIfNeeded: f.evidence.steps - usedSteps))
+            usedLanes = abs(moved) > 2 ? [:] : Dictionary(uniqueKeysWithValues: usedLanes.map { ($0.key - moved, $0.value) })
+        }
+        usedSteps = f.evidence.steps
+        let width = f.evidence.width > 0 ? f.evidence.width : 3.5
+        var seen: Set<Int> = []
+        for (_, car) in cars where car.isSeen && car.distance < 55 {
+            let speed = car.speed + ours
+            guard speed > 1.5 || (ours < 1.5 && abs(speed) < 1.2) else { continue }
+            let path = ADASMath.at(ADASFrame.pathX, f.path, min(74, car.distance + Self.bumper + 2.4)), lane = Int(((path - car.left) / width).rounded())
+            guard lane != 0, abs(lane) <= 3 else { continue }
+            var used = usedLanes[lane] ?? (0, now, 0)
+            if seen.insert(lane).inserted { used.seconds = min(2, used.seconds + dt) }
+            used.last = now
+            used.far = max(used.far - 4 * dt, car.distance + 6)
+            usedLanes[lane] = used
+        }
+        usedLanes = usedLanes.filter { now - $0.value.last < ($0.value.seconds < 0.8 ? 0.4 : 5) }
     }
 
     /// Time to contact alone isn't enough: an ordinary stop at a light would turn the lead red. So the braking needed to stop closing 2 m short counts too.

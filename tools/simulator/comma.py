@@ -197,8 +197,8 @@ class Comma:
         self.app = None
 
 
-def problems(state, screen):
-  """Why a picture can't be used, in plain words. Empty when it is good."""
+def problems(state, screen, guided=False):
+  """Why a picture can't be used, in plain words. Empty when it is good. `guided`: turn-by-turn directions with the overlay on them."""
   if state is None:
     return ["the app did not answer: it may have crashed"]
   bad = []
@@ -208,19 +208,37 @@ def problems(state, screen):
     bad.append("the map style did not load: check the internet connection and the token")
   elif not state.get("mapIdle"):
     bad.append("the map was still loading: take it again")
-  if screen != "navigation":
+  if screen != "navigation" or guided:
     if state.get("needsPairing") or not state.get("packets"):
       bad.append("the packets did not open")
     elif not state.get("live"):
       bad.append("the stream was not live")
     elif state.get("overlay", 0) < .9 or state.get("age", 9) > .5:
       bad.append("the overlay was faded: the last packet was too old")
+    if state.get("ownCarWhole") is False:
+      bad.append("our own car is cut off by the edge of the map")
+    if state.get("ownCarOnRoad") is False:
+      bad.append("our own car isn't on a road")
+    if "roadGap" in state:
+      bad.append(f"the road has a hole under the path, {state['roadGap']:.0f} m ahead")
+    if state.get("lateLaneTiles"):
+      bad.append("part of Mapbox's lanes was still loading: take it again")
   return bad
+
+
+def remarks(state):
+  """What isn't wrong for sure, but worth a look."""
+  if not state:
+    return []
+  found = [f"road: {state['road']}"] if state.get("road") else []
+  if state.get("carsOffRoad"):
+    found.append(f"{state['carsOffRoad']} other cars are beside the painted road, which is right only for cars on another road")
+  return found
 
 
 def show(state, screen="drive-map"):
   bad = problems(state, screen)
-  print("NOT READY: " + "; ".join(bad) if bad else "READY " + " ".join(f"{key}={state[key]}" for key in ("screen", "position", "lane", "lanes", "cars", "brakeLights", "overlay", "seconds") if key in state), flush=True)
+  print("NOT READY: " + "; ".join(bad) if bad else "READY " + " ".join(f"{key}={state[key]}" for key in ("screen", "road", "position", "lane", "lanes", "cars", "brakeLights", "overlay", "seconds") if key in state), flush=True)
   return not bad
 
 

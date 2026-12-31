@@ -20,12 +20,13 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools" / "simulator"))
 import capture
 import comma
+import guide
 import seal
 import spad
 
 LOG = ROOT / "tests" / "Fixtures" / "invented-road.spadlog"
 GOOD = {"event": "ready", "screen": "drive-map", "hasToken": True, "styleLoaded": True, "mapIdle": True, "live": True, "packets": 9, "overlay": 1.0, "age": .1,
-        "needsPairing": False, "map": [0, 0, 60, 36], "hasLocation": True, "routes": 2, "navigating": True}
+        "needsPairing": False, "map": [0, 0, 60, 36], "hasLocation": True, "routes": 2, "navigating": True, "road": "painted", "ownCarWhole": True, "ownCarOnRoad": True}
 
 
 def png(path, colour, size=(60, 130)):
@@ -36,6 +37,7 @@ def png(path, colour, size=(60, 130)):
 
 class App:
   """What the app does on its end, as far as the Mac can see."""
+  sent = None                                                      # the last packet before it was sealed
 
   def __init__(self, port, state=GOOD):
     self.messages, self.state = [], state
@@ -54,11 +56,28 @@ class App:
         data = stream.read(size)
         self.messages.append((time.monotonic(), kind, data if kind == 1 else json.loads(data)))
         if kind == 2 and self.messages[-1][2]["do"] == "settle":
-          self.say(self.state)
-        if kind == 2 and self.messages[-1][2]["do"] == "destination":
-          self.say({"event": "route", "points": [[1, 1], [1.001, 1], [1.001, 1.001]]})
+          self.say({**self.state, **self.guidance()})
+        if kind == 2 and self.messages[-1][2]["do"] in ("destination", "via"):
+          self.route = self.answer(self.messages[-1][2])
+          self.say(self.route)
     except (OSError, ValueError):
       pass
+
+  def answer(self, asked):
+    if "document" not in asked:
+      return {"event": "route", "points": [[1, 1], [1.001, 1], [1.001, 1.001]], "steps": []}
+    route = json.loads(asked["document"])["routes"][0]
+    steps = route["legs"][0]["steps"]
+    return {"event": "route", "points": [[lat, lon] for lon, lat in route["geometry"]["coordinates"]],
+            "steps": [{"type": after["maneuver"]["type"], "modifier": "", "text": after["maneuver"]["instruction"], "distance": step["distance"]} for step, after in zip(steps, steps[1:])]}
+
+  def guidance(self):
+    """The next maneuver, worked out as the app does: on to the one after it within 35 m of its place."""
+    if not App.sent or not (getattr(self, "route", None) or {}).get("steps"):
+      return {}
+    route, here = guide.Route(self.route), spad.Packet(App.sent)
+    along = route.place((here.latitude, here.longitude))[0]
+    return {"instruction": next((text for end, _, text in route.steps if end > along + 35), ""), "routeDrawn": True, "reroutes": 0}
 
   def packets(self):
     return [(at, data) for at, kind, data in self.messages if kind == 1 and len(data) == 180]
@@ -185,6 +204,46 @@ class Playing(unittest.TestCase):
     self.assertTrue(comma.problems(None, "drive-map"))
 
 
+class Guiding(unittest.TestCase):
+  def setUp(self):
+    self.drive = [(at, spad.Packet(data)) for at, data in spad.read(LOG)]
+    self.fixes = guide.track(self.drive)
+    self.end = guide.beyond(self.fixes)
+
+  def test_the_turns(self):
+    turn, = guide.turns(self.drive)
+    self.assertTrue(18 < turn.start < turn.middle < turn.end < 27)
+    self.assertAlmostEqual(turn.angle, 38, delta=3)
+    self.assertEqual(guide.turns(self.drive, 45), [])
+
+  def test_the_route_is_the_road_that_was_driven(self):
+    route = guide.Route(App.answer(None, {"document": json.dumps(guide.document(self.drive, self.fixes, self.end))}))
+    self.assertEqual(route.strays(self.fixes), [])
+    self.assertEqual([kind for _, kind, _ in route.steps], ["turn", "arrive"])
+    turn = route.steps[0][0]
+    self.assertEqual(route.says(turn - 200), {"Turn right onto Invented Road"})
+    self.assertEqual(len(route.says(turn - 35)), 2, "either one just where it changes")
+    self.assertEqual(route.says(turn), {"You have arrived"})
+    along = [along for _, along, _ in route.follow(self.fixes)]
+    self.assertEqual(along, sorted(along))
+    straight = guide.Route({"points": [self.fixes[0].place, guide.offset(self.fixes[0].place, 2000, self.fixes[0].heading)], "steps": []})
+    self.assertGreater(straight.strays(self.fixes)[0], 20, "it goes straight on where the drive turned")
+    back = guide.Route({"points": [self.end, *(fix.place for fix in reversed(self.fixes))], "steps": []})
+    self.assertTrue(back.strays(self.fixes), "the other way along the same road isn't the same route")
+
+  def test_places_to_pass(self):
+    places = guide.through(self.fixes, self.end)
+    self.assertEqual(tuple(places[-1][:2]), self.end)
+    self.assertTrue(4 < len(places) <= 9)
+    self.assertTrue(all(0 <= way < 360 for _, _, way in places))
+
+  def test_stops_are_played_faster(self):
+    packet = lambda speed: types.SimpleNamespace(speed=speed)
+    drive = [(at / 10, packet(0 if 100 <= at < 400 else 9)) for at in range(600)]
+    self.assertEqual(guide.runs(drive, 0, 60), [(0, 11, 1), (11, 38, 4), (38, 60, 1)])
+    self.assertEqual(guide.runs(drive, 0, 12), [(0, 12, 1)])
+
+
 class Pictures(unittest.TestCase):
   def test_blank(self):
     with tempfile.TemporaryDirectory() as folder:
@@ -227,7 +286,13 @@ class Whole(unittest.TestCase):
       secret = Path(folder) / "token"
       secret.write_text("pk." + "invented0token\n")
       printed, moved = io.StringIO(), []
-      with mock.patch.multiple(capture, run=mac.run, BUILD=build, TOKEN=secret), mock.patch.multiple(comma, RUN_IN=.4, STEADY=.2), mock.patch.object(comma.Phone, "move", lambda phone, *place: moved.append(place)), \
+      seal_one = seal.Session.seal
+
+      def sealed(session, data):
+        App.sent = data
+        return seal_one(session, data)
+
+      with mock.patch.object(seal.Session, "seal", sealed), mock.patch.object(guide, "runs", lambda drive, start, end: [(start, end, 40)]), mock.patch.multiple(capture, run=mac.run, BUILD=build, TOKEN=secret), mock.patch.multiple(comma, RUN_IN=.4, STEADY=.2), mock.patch.object(comma.Phone, "move", lambda phone, *place: moved.append(place)), \
            mock.patch.object(capture.time, "sleep", lambda seconds: time.monotonic()), mock.patch.object(sys, "argv", ["capture.py", *words, "--no-build", "--port", "0", "--out", folder + "/out"]), \
            contextlib.redirect_stdout(printed):
         code = capture.main()
@@ -248,6 +313,36 @@ class Whole(unittest.TestCase):
   def test_a_bad_picture_is_called_bad(self):
     code, shots, *_ = self.capture("drive", str(LOG), "--at", "20", "--look", "light", "--screen", "drive-map", picture=lambda x, y: (0, 0, 0))
     self.assertEqual((code, shots[0]["verdict"], shots[0]["why"]), (1, "BAD", ["the picture is one flat colour"]))
+
+  def test_what_the_app_sees_wrong_is_bad(self):
+    for change, word in (({"ownCarWhole": False}, "cut off"), ({"ownCarOnRoad": False}, "isn't on a road"), ({"roadGap": 12.5}, "hole"), ({"lateLaneTiles": 2}, "still loading")):
+      self.assertIn(word, "; ".join(comma.problems({**GOOD, **change}, "drive-map")))
+      self.assertIn(word, "; ".join(comma.problems({**GOOD, **change}, "navigation", guided=True)))
+      self.assertEqual(comma.problems({**GOOD, **change}, "navigation"), [])
+    self.assertEqual(comma.remarks({**GOOD, "carsOffRoad": 2})[0], "road: painted")
+    self.assertIn("2 other cars", comma.remarks({**GOOD, "carsOffRoad": 2})[1])
+
+  def test_a_drive_with_directions(self):
+    code, shots, printed, mac, *_ = self.capture("guided", str(LOG), "--screen", "navigation", "--road", "detail")
+    self.assertEqual((code, {shot["verdict"] for shot in shots}, [shot["why"] for shot in shots if shot["why"]]), (0, {"GOOD"}, []))
+    self.assertLessEqual({"before-1-turn", "lane-change"}, {shot["file"].split("s-", 1)[1][:-4] for shot in shots})
+    self.assertEqual([c["do"] for c in mac.apps[0].commands() if c["do"] not in ("settle", "pace")], ["destination", "keep", "go", "end"])
+    self.assertNotIn("Invented Road", json.dumps(shots) + printed, "no street names in what is kept")
+    self.assertEqual(next(words for words, _ in mac.calls if "launch" in words)[-1], "detail")
+
+  def test_directions_that_go_wrong(self):
+    wrong = lambda **change: self.capture("guided", str(LOG), "--screen", "car-map", "--at", "30", state={**GOOD, **change})
+    with mock.patch.object(App, "guidance", lambda app: {"instruction": "Turn left", "routeDrawn": False, "reroutes": 1}):
+      code, shots, *_ = wrong()
+    self.assertEqual((code, len(shots)), (1, 1))
+    for word in ("banner", "isn't drawn", "asked for a new one"):
+      self.assertIn(word, "; ".join(shots[0]["why"]))
+    self.assertIn("guidance is not running", wrong(navigating=False)[1][0]["why"])
+    # A router with another road in mind: asked once more through the drive's own places, then given up as bad.
+    code, shots, printed, mac, *_ = self.capture("guided", str(LOG), "--screen", "car-map", "--route", "router")
+    self.assertEqual([c["do"] for c in mac.apps[0].commands()], ["destination", "via"])
+    self.assertIn("leaves the road that was driven", shots[0]["why"][0])
+    self.assertEqual(code, 1)
 
   def test_navigation(self):
     code, shots, printed, mac, moved, _ = self.capture("navigation", "--from=1,1", "--to=1.001,1.001", "--look", "light")

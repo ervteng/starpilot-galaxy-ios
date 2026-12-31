@@ -44,6 +44,9 @@ final class ADASLink: ObservableObject {
     private var idleAt = 0.0
     private var mapErrors: [String: Int] = [:]
     private var settling: Task<Void, Never>?
+    private var routeChanges: AnyCancellable?
+    /// While guiding: new routes because the car had left the old one, and the app's own refresh every two minutes.
+    private var reroutes = 0, refreshes = 0
 
     private init(port: UInt16, screen: Screen) {
         self.port = NWEndpoint.Port(rawValue: port)!
@@ -138,6 +141,10 @@ final class ADASLink: ObservableObject {
         var place: Place?
         var places: [Place]?
         var timeout: Double?
+        /// Latitude, longitude and bearing of places the route has to pass. The last one is the destination.
+        var via: [[Double]]?
+        /// A whole answer in the form of Mapbox Directions, for a road that no router knows.
+        var document: String?
     }
 
     private func run(_ command: Command) {
@@ -149,19 +156,36 @@ final class ADASLink: ObservableObject {
         case "places": save(command.places ?? [])
         case "destination":
             guard let nav = model?.navigationServices.navigation, let place = command.place else { return }
+            nav.setActive(true)
             Task {
-                await nav.select(Self.place(place))
+                if let document = command.document {
+                    nav.destination = Self.place(place)
+                    nav.sendToComma = false
+                    nav.followsUser = false
+                    if let next = try? PhoneRoute.decodeMapboxRoutes(Data(document.utf8)).first { nav.useRoute(next) }
+                } else { await nav.select(Self.place(place)) }
                 report(nav.route == nil ? "No route was found" : "The route is ready")
-                sendRoute(nav)
+                sendRoute(nav, why: "asked")
             }
+        case "via":
+            guard let nav = model?.navigationServices.navigation, let via = command.via else { return }
+            Task {
+                if let next = await Self.route(from: nav.goodLocation, via: via) { nav.useRoute(next) } else { report("No route was found through those places") }
+                sendRoute(nav, why: "asked")
+            }
+        case "keep": // the route as it is, with no new one every two minutes
+            guard let nav = model?.navigationServices.navigation, let route = nav.route else { return }
+            nav.useRoute(route)
         case "go":
             guard let services = model?.navigationServices else { return }
+            watchRoutes(services.navigation)
             Task {
                 await services.navigation.start(connection: services.connection)
                 report(services.navigation.navigating ? "Guidance has started" : "Guidance did not start")
             }
         case "end":
             guard let services = model?.navigationServices else { return }
+            routeChanges = nil
             guard services.navigation.navigating else { return }
             Task { await services.navigation.end(connection: services.connection, phoneOnly: true) }
         default: report("An unknown command arrived")
@@ -181,12 +205,45 @@ final class ADASLink: ObservableObject {
         for place in places { saved.save(Self.place(place), as: place.kind.flatMap(SavedPlaceKind.init) ?? .favorite) }
     }
 
-    /// The Mac moves the simulated location along this. It goes to the Mac only and is never printed.
-    private func sendRoute(_ nav: NavigationModel) {
-        guard let line = nav.route?.polyline else { return }
-        var points = [CLLocationCoordinate2D](repeating: .init(), count: line.pointCount)
-        line.getCoordinates(&points, range: NSRange(location: 0, length: line.pointCount))
-        send(["event": "route", "points": points.map { [$0.latitude, $0.longitude] }])
+    /// The Mac moves the simulated location along this, and checks the guidance against it. It goes to the Mac only and is never printed.
+    private func sendRoute(_ nav: NavigationModel, why: String) {
+        guard let route = nav.route else { return send(["event": "route", "why": why, "points": [], "steps": []]) }
+        func points(_ line: MKPolyline) -> [[Double]] {
+            var points = [CLLocationCoordinate2D](repeating: .init(), count: line.pointCount)
+            line.getCoordinates(&points, range: NSRange(location: 0, length: line.pointCount))
+            return points.map { [$0.latitude, $0.longitude] }
+        }
+        // Each step ends at its maneuver.
+        send(["event": "route", "why": why, "points": points(route.polyline), "steps": route.steps.map { step in
+            ["type": step.maneuverType ?? "", "modifier": step.modifier ?? "", "text": step.instructions, "distance": step.distance] as [String: Any]
+        }])
+    }
+
+    /// The app's own request with places in between that it passes without stopping, each in the direction the car went.
+    private static func route(from origin: CLLocation?, via: [[Double]]) async -> PhoneRoute? {
+        guard let origin, let token = NavigationMapPreference.activeToken, (1...23).contains(via.count), via.allSatisfy({ $0.count == 3 }), let end = via.last,
+              let plain = try? PhoneRoute.mapboxURL(from: origin.coordinate, to: CLLocationCoordinate2D(latitude: end[0], longitude: end[1]), alternatives: false, token: token, bearing: nil),
+              var url = URLComponents(url: plain, resolvingAgainstBaseURL: false), let cut = url.path.lastIndex(of: "/") else { return nil }
+        url.path = url.path[...cut] + (["\(origin.coordinate.longitude),\(origin.coordinate.latitude)"] + via.map { "\($0[1]),\($0[0])" }).joined(separator: ";")
+        let start = PhoneRoute.movingCourse(origin).map { "\($0),45" } ?? ""
+        url.queryItems?.append(URLQueryItem(name: "bearings", value: ([start] + via.map { "\((Int($0[2].rounded()) % 360 + 360) % 360),45" }).joined(separator: ";")))
+        url.queryItems?.append(URLQueryItem(name: "waypoints", value: "0;\(via.count)"))
+        guard let address = url.url, let (data, status) = try? await InternetHTTP.get(address), status == 200 else { return nil }
+        return try? PhoneRoute.decodeMapboxRoutes(data).first
+    }
+
+    /// A new route while guiding is told to the Mac, with the reason, so that rerouting shows up as what it is.
+    private func watchRoutes(_ nav: NavigationModel) {
+        reroutes = 0
+        refreshes = 0
+        routeChanges = nav.$routes.dropFirst().sink { [weak self, weak nav] next in
+            MainActor.assumeIsolated {
+                guard let self, let nav, nav.navigating, !next.isEmpty else { return }
+                let hasLeft = nav.route.flatMap { old in nav.goodLocation.map { old.offCourse(at: $0) } } ?? false
+                if hasLeft { self.reroutes += 1 } else { self.refreshes += 1 }
+                DispatchQueue.main.async { MainActor.assumeIsolated { self.sendRoute(nav, why: hasLeft ? "off the route" : "refresh") } }
+            }
+        }
     }
 
     // MARK: Ready for a picture
@@ -233,12 +290,25 @@ final class ADASLink: ObservableObject {
             "navigating": nav?.navigating ?? false, "routes": nav?.routes.count ?? 0, "hasLocation": nav?.goodLocation != nil, "navigationError": !(nav?.error ?? "").isEmpty,
             "map": [mapFrame.minX, mapFrame.minY, mapFrame.width, mapFrame.height].map { Int($0.rounded()) },
         ]
+        if let nav, nav.navigating {
+            state["instruction"] = nav.instruction
+            state["toManeuver"] = nav.distanceToTurn.rounded()
+            state["reroutes"] = reroutes
+            state["refreshes"] = refreshes
+        }
         if let driver {
+            state["routeDrawn"] = driver.isRouteDrawn
             state["road"] = driver.road
             state["laneDetail"] = driver.laneDetailState
             state["laneTiles"] = stream.laneDetail.tileCount
             state["lateLaneTiles"] = driver.lateLaneTiles
             state["roadHeight"] = (driver.roadHeight * 10).rounded() / 10
+            if let seen = driver.inspect() {
+                state["ownCarWhole"] = seen.isCarWhole
+                state["ownCarOnRoad"] = seen.isCarOnRoad
+                state["carsOffRoad"] = seen.carsOffRoad
+                if let gap = seen.gapAhead { state["roadGap"] = gap }
+            }
         }
         if let choice = t.choice { state["lanes"] = choice.lanes; if let lane = choice.lane { state["lane"] = lane + 1 } }
         send(state)
@@ -264,14 +334,16 @@ struct ADASLinkScreen: View {
     var body: some View {
         GeometryReader { screen in
             let isCar = link.screen == .carMap
-            let height = isCar ? screen.size.width * 0.6 : screen.size.height
+            // A car screen's shape, as large as fits.
+            let height = isCar ? min(screen.size.height, screen.size.width * 0.6) : screen.size.height
+            let width = isCar ? height / 0.6 : screen.size.width
             Group {
                 if token.hasPrefix("pk.") {
                     MapboxDriveMap(navigation: navigation, token: token, markerPerspective: markerPerspective, tripFrame: .zero,
                                    carDisplay: CarDisplayMapOptions(overview: false, zoomFactor: 1, dashboard: false, phoneMapHeight: screen.size.height, mapHeight: height, maximumFPS: 60, freeDrive: true))
                 } else { Text(verbatim: "No Mapbox token") }
             }
-            .frame(width: screen.size.width, height: height)
+            .frame(width: width, height: height)
             .clipped()
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                 link.mapFrame = CGRect(x: frame.minX * displayScale, y: frame.minY * displayScale, width: frame.width * displayScale, height: frame.height * displayScale)

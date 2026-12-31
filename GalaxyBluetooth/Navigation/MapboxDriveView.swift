@@ -578,7 +578,9 @@ struct MapboxDriveMap: View {
     @AppStorage(ADASStream.enabledKey) private var adasEnabled = true
 
     /// The comma's driving data moves this map, for every frame. Without it the map works as before.
-    private var adas: Bool { adasEnabled && stream.isLive && driving && following && carDisplay?.dashboard == false }
+    private var adas: Bool { adasEnabled && stream.isLive && driving && following && showsADAS }
+    /// The car's Drive Map and its guidance, and the phone's own guidance. Not the small map on the car's home screen.
+    private var showsADAS: Bool { carDisplay.map { !$0.dashboard } ?? navigation.navigating }
     private var following: Bool { carDisplay.map { !$0.overview } ?? navigation.followsUser }
     private var anchored: Bool { driving && following && cameraFix != nil }
 
@@ -632,7 +634,10 @@ struct MapboxDriveMap: View {
                 .ignoresSafeArea(.container, edges: carDisplay == nil ? [] : .all)
         }
         .onChange(of: adas, initial: true) { _, isOn in setADAS(isOn) }
-        .onDisappear { if carDisplay?.dashboard == false { adasDriver.stop(); stream.roads = nil } }
+        .onDisappear {
+            adasDriver.stop()
+            if carDisplay?.dashboard == false { stream.roads = nil }
+        }
     }
 
     private func mapContent(insets: EdgeInsets) -> some View {
@@ -676,6 +681,7 @@ struct MapboxDriveMap: View {
                             .slot(.middle).lineCap(.round).lineJoin(.round)
                             .lineOcclusionOpacity(driving ? occlusion : 0)
                             .lineColor(routeColor.color).lineWidth(routeWidth)
+                            .lineOpacity(adas ? 0 : 1) // the overlay draws the route on the road instead
                             .lineBorderColor(UIColor(red: 0.27, green: 0.08, blue: 0.43, alpha: 1))
                             .lineBorderWidth(routeBorder).lineEmissiveStrength(1)
                     }
@@ -711,7 +717,7 @@ struct MapboxDriveMap: View {
                         navigation.notice = "Mapbox couldn’t load. Check your internet connection and public token in Navigation map settings."
                     }
                 }
-                .overlay { adasClock(proxy, size: bounds.size, anchor: anchor) }
+                .overlay { adasClock(proxy, size: bounds.size, anchor: anchor, header: max(0, headerBottom - bounds.minY)) }
                 }
             }
             .overlay(alignment: .topLeading) {
@@ -727,9 +733,12 @@ struct MapboxDriveMap: View {
                     }
                 }
             }
+            .simultaneousGesture(DragGesture(minimumDistance: 25).onChanged { _ in
+                if adas && carDisplay == nil { navigation.followsUser = false }
+            })
             .onChange(of: styleData) { _, data in styleOptions = BasemapOptions.decode(data) }
             .onChange(of: viewport.isIdle) { _, idle in
-                if idle && carDisplay == nil { navigation.followsUser = false }
+                if idle && carDisplay == nil && !adas { navigation.followsUser = false } // the overlay moves the camera itself
             }
             .onChange(of: route.map { ObjectIdentifier($0) }, initial: true) { _, _ in
                 routeShape = route.flatMap { line in
@@ -799,7 +808,7 @@ struct MapboxDriveMap: View {
         }
     }
 
-    @ViewBuilder private func adasClock(_ proxy: MapboxMaps.MapProxy, size: CGSize, anchor: CGPoint) -> some View {
+    @ViewBuilder private func adasClock(_ proxy: MapboxMaps.MapProxy, size: CGSize, anchor: CGPoint, header: Double) -> some View {
 #if DEBUG && targetEnvironment(simulator)
         if let link = ADASLink.shared {
             Color.clear.allowsHitTesting(false).task {
@@ -812,14 +821,14 @@ struct MapboxDriveMap: View {
 #endif
         if adas {
             ADASFrameClock(framesPerSecond: carDisplay?.maximumFPS ?? 60) { time in
-                adasDriver.frame(on: proxy.map, at: time, fix: navigation.goodLocation, screen: adasScreen(size, anchor: anchor))
+                adasDriver.frame(on: proxy.map, at: time, fix: navigation.goodLocation, screen: adasScreen(size, anchor: anchor, headerInMap: header))
             }
         }
     }
 
     @ViewBuilder private var adasNote: some View {
         if adas, stream.driverSteers { note("You steer") }
-        else if !adas, adasEnabled, stream.needsPairing, carDisplay?.dashboard == false { note("Pair this phone again to see lanes") }
+        else if !adas, adasEnabled, stream.needsPairing, showsADAS { note("Pair this phone again to see lanes") }
     }
 
     private func note(_ text: LocalizedStringKey) -> some View {
@@ -830,13 +839,16 @@ struct MapboxDriveMap: View {
     }
 
     /// The car sits 80% down. With no trip there are no turn cards to keep clear of, so it is in the middle.
-    private func adasScreen(_ size: CGSize, anchor: CGPoint) -> ADASMapDriver.Screen {
-        let x = navigation.navigating ? anchor.x : size.width / 2, y = min(anchor.y, size.height * stream.telemetry.tuning.carDown)
+    /// On the phone it stands clear of the trip bar, and the space between the two cards sets the scale.
+    private func adasScreen(_ size: CGSize, anchor: CGPoint, headerInMap: Double) -> ADASMapDriver.Screen {
+        let isPhone = carDisplay == nil
+        let x = navigation.navigating ? anchor.x : size.width / 2, y = min(anchor.y - (isPhone ? 24 : 0), size.height * stream.telemetry.tuning.carDown)
         let dx = 2 * x - size.width, dy = 2 * y - size.height
         return .init(size: size, padding: UIEdgeInsets(top: max(0, dy), left: max(0, dx), bottom: max(0, -dy), right: max(0, -dx)),
                      zoomFactor: carDisplay?.zoomFactor ?? 1, zoomAdjustment: zoomAdjustment,
                      distanceToTurn: navigation.navigating ? navigation.distanceToTurn : 0,
-                     roadColor: basemap == .standard ? styleOptions.colors["Roads"] ?? ADASMapDriver.roadColor : nil, brightness: styleOptions.brightness)
+                     roadColor: basemap == .standard ? styleOptions.colors["Roads"] ?? ADASMapDriver.roadColor : nil, brightness: styleOptions.brightness,
+                     openHeight: isPhone ? max(240, (y + 60 - headerInMap) * 1.1) : 0, route: navigation.navigating ? routePoints : [], routeColor: routeColor.color)
     }
 
     private func destinationFeature(_ destination: NavigationPlace) -> Feature {

@@ -20,8 +20,8 @@ struct ADASRoadLine {
 
     let id: Int
     let points: [ADASPoint]
-    /// What to paint: 40 m straight back from the start, and on until the road turns a corner.
-    let painted: [ADASPoint]
+    /// What to paint: from the start until the road turns a corner.
+    private let painted: [ADASPoint]
     let junctions: [ADASPoint]
     var length: Double { along.last ?? 0 }
     private let along: [Double]
@@ -60,8 +60,17 @@ struct ADASRoadLine {
                 j += 1
             }
         }
-        let first = points[0], next = points[1], step = along[1]
-        painted = [ADASPoint(x: first.x - (next.x - first.x) / step * 40, y: first.y - (next.y - first.y) / step * 40)] + points[..<end]
+        painted = Array(points[..<end])
+    }
+
+    /// The line starts where the car was when we asked, so it is carried straight back, as far as the car itself came that way.
+    func painted(behind trail: [ADASPoint]) -> [ADASPoint] {
+        let first = points[0], step = along[1], ahead = ADASPoint(x: (points[1].x - first.x) / step, y: (points[1].y - first.y) / step)
+        let back = trail.reduce(0.0) { back, p in
+            let behind = (first.x - p.x) * ahead.x + (first.y - p.y) * ahead.y, aside = (p.x - first.x) * ahead.y - (p.y - first.y) * ahead.x
+            return behind > back && behind < 60 && abs(aside) < 8 ? behind : back
+        }
+        return back < 1 ? painted : [ADASPoint(x: first.x - ahead.x * back, y: first.y - ahead.y * back)] + painted
     }
 
     /// The closest place on the line within 20 m that runs the car's way.

@@ -1,6 +1,6 @@
 # For coding agents
 
-- **Run the app in a simulator, drive it from a log and take pictures:** [docs/simulator.md](docs/simulator.md). Read it first. It has the commands, what a good picture looks like, and what to do about compile errors.
+- **Run the app in a simulator, drive it from a log and take pictures:** [docs/simulator.md](docs/simulator.md). Read it first. It has the commands, what a good picture looks like, how to play a drive with directions running, and what to do about compile errors.
 - **What the overlay is and where its code is:** [docs/adas-overlays.md](docs/adas-overlays.md).
 
 ## Rules

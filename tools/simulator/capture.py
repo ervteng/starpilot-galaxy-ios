@@ -4,6 +4,7 @@
   python3 tools/simulator/capture.py check                                   what this Mac has, and what is missing
   python3 tools/simulator/capture.py build --ios 27                          build and install only
   python3 tools/simulator/capture.py drive ~/drives/mine.spadlog --ios 27    the overlay at the log's best moments
+  python3 tools/simulator/capture.py guided ~/drives/mine.spadlog --ios 27   the same drive with turn-by-turn directions running
   python3 tools/simulator/capture.py navigation --from LAT,LON --to LAT,LON  saved places, route preview and guidance
   python3 tools/simulator/capture.py watch ~/drives/mine.spadlog             live, until you type quit
 
@@ -24,6 +25,7 @@ import zlib
 from pathlib import Path
 
 import comma as link
+import guide
 import spad
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -98,11 +100,11 @@ def build(phone, args):
   return bundle
 
 
-def launch(phone, bundle, comma, screen, look):
+def launch(phone, bundle, comma, screen, look, road="auto"):
   simctl("ui", phone[1], "appearance", look)
   settings = {"adas-port": comma.port, "adas-screen": screen, "galaxy.app.appearance": look, "galaxy.app.navigationEnabled": "YES", "galaxy.app.language": "en",
               "navigation.mapboxEnabled": "YES", "navigation.mapboxSetupSeen": "YES", "navigation.usePhoneOnlyDirections": "YES", "navigation.phoneRouter": "Automatic",
-              "navigation.calendar.promptHidden": "YES", "adas.enabled": "YES"}
+              "navigation.calendar.promptHidden": "YES", "adas.enabled": "YES", **({"adas-road": road} if road != "auto" else {})}
   while not comma.events.empty():
     comma.events.get()
   # The token travels in the environment, which this command doesn't print.
@@ -158,8 +160,8 @@ def is_blank(rows):
   return statistics.pstdev(light) < 5 or max(steps.count(colour) for colour in set(steps)) / len(steps) > .96
 
 
-def picture(phone, path, state, screen):
-  bad = link.problems(state, screen)
+def picture(phone, path, state, screen, guided=False):
+  bad = link.problems(state, screen, guided)
   shot = simctl("io", phone[1], "screenshot", "--type=png", path, check=False)
   if shot.returncode or not path.is_file():
     return bad + ["the screenshot failed"]
@@ -183,8 +185,8 @@ class Album:
     self.ios, self.name, self.places, self.shots = ".".join(map(str, phone[0])), phone[2], "invented road, nothing real" if invented else SHOWS_PLACES, []
 
   def add(self, path, about, bad, state):
-    self.shots.append({"file": path.name, "about": about, "verdict": "BAD" if bad else "GOOD", "why": bad, "shows": self.places, "ios": self.ios, "simulator": self.name, "app": state})
-    print(f"{'BAD ' if bad else 'GOOD'} {path.name}: {'; '.join(bad) or about}", flush=True)
+    self.shots.append({"file": path.name, "about": about, "verdict": "BAD" if bad else "GOOD", "why": bad, "look": link.remarks(state), "shows": self.places, "ios": self.ios, "simulator": self.name, "app": state})
+    print(f"{'BAD ' if bad else 'GOOD'} {path.name}: {'; '.join([*(bad or [about]), *link.remarks(state)])}", flush=True)
 
   def close(self):
     path = self.folder / "captures.json"
@@ -203,7 +205,7 @@ def drive(args):
   bundle, comma, album = build(phone, args), link.Comma(args.port, phone[1]), Album(args, phone, "invented" in Path(args.log[0]).name)
   for look in args.look.split(","):
     for screen in args.screen.split(","):
-      launch(phone, bundle, comma, screen, look)
+      launch(phone, bundle, comma, screen, look, args.road)
       for moment in moments:
         path, bad, state = album.folder / f"ios{phone[0][0]}-{screen}-{look}-{moment.time:05.1f}s-{moment.name}.png", ["not taken"], None
         for attempt in range(2):                                    # map tiles are often there the second time
@@ -226,6 +228,73 @@ def along(points, metres):
       return tuple(p + (q - p) * metres / step for p, q in zip(a, b))
     metres -= step
   return tuple(points[-1])
+
+
+def guided(args):
+  """One pass through the whole log with directions running: the position from the log, the directions from the app's own router."""
+  phone, log = pick(args), spad.load(args.log, args.plugin, args.starpilot, args.lamp)
+  invented = "invented" in Path(args.log[0]).name
+  packets = [(at, spad.Packet(data)) for at, data in log]
+  fixes = guide.track(packets)
+  end, source = guide.beyond(fixes), args.route or ("log" if invented else "router")
+  if not token():
+    print(f"There is no Mapbox token in {TOKEN}, so there is no map, and no route from the router either")
+  bundle, comma, album = build(phone, args), link.Comma(args.port, phone[1]), Album(args, phone, invented)
+
+  def fail(name, about, why):
+    album.add(album.folder / name, about, [why], None)
+
+  for look in args.look.split(","):
+    for screen in args.screen.split(","):
+      start = f"ios{phone[0][0]}-guided-{screen}-{look}"
+      comma.phone.move(fixes[0].place)
+      launch(phone, bundle, comma, screen, look, args.road)
+      time.sleep(4)                                                 # the first location
+      goal = {"name": args.name, "address": "Destination", "latitude": end[0], "longitude": end[1]}
+      comma.command("destination", place=goal, **({"document": json.dumps(guide.document(packets, fixes, end))} if source == "log" else {}))
+      event = comma.wait("route", 40)
+      route = guide.Route(event or {})
+      if source == "router" and route.strays(fixes):
+        print("The router would take another road. Asking again, through places on the drive", flush=True)
+        comma.command("via", via=guide.through(fixes, end))
+        event = comma.wait("route", 40)
+        route = guide.Route(event or {})
+      if not route.points:
+        fail(start, "Directions", "no route was found")
+        continue
+      strays = route.strays(fixes)
+      if strays:
+        fail(start, "Directions", f"the route leaves the road that was driven {strays[0]:.0f} s into the log. Try --route log, which needs no router")
+        continue
+      comma.command("keep")
+      comma.command("go")
+      time.sleep(3)
+      moments = [spad.Moment(at, "chosen", "Chosen moment") for at in sorted(args.at)] or guide.moments(packets, fixes, route)
+      followed, now, reroutes = route.follow(fixes), log[0][0], 0
+      for moment in moments:
+        for a, b, rate in guide.runs(packets, now, moment.time):
+          comma.play(log, a, b, rate)
+        now = moment.time
+        comma.hold()
+        state = comma.ready()
+        path = album.folder / f"{start}-{moment.time:05.1f}s-{moment.name}.png"
+        bad = picture(phone, path, state, screen, guided=True)
+        if state:
+          said, along = state.pop("instruction", ""), max((along for fix, along, _ in followed if fix.time <= moment.time), default=0)
+          state["maneuver"] = "right" if said in route.says(along) else "wrong"
+          if not state.get("navigating"):
+            bad.append("guidance is not running")
+          elif state["maneuver"] == "wrong":
+            bad.append("the banner doesn't show the next maneuver of the route")
+          if not state.get("routeDrawn"):
+            bad.append("the route isn't drawn under the path")
+          if state.get("reroutes", 0) > reroutes:
+            reroutes = state["reroutes"]
+            bad.append("the app left the route and asked for a new one since the last picture")
+        album.add(path, moment.why, bad, state)
+      comma.command("end")
+  comma.close()
+  return album.close()
 
 
 def navigation(args):
@@ -287,7 +356,7 @@ def watch(args):
       comma += [f"--{name}", str(getattr(args, name))]
   # The sender runs on its own, so that what you type reaches it. The app looks for it until it is there.
   waiting = type("Waiting", (), {"port": args.port, "events": link.queue.Queue(), "wait": lambda *_: {}})()
-  launch(phone, bundle, waiting, args.screen.split(",")[0], args.look.split(",")[0])
+  launch(phone, bundle, waiting, args.screen.split(",")[0], args.look.split(",")[0], args.road)
   return subprocess.run(comma).returncode
 
 
@@ -331,11 +400,16 @@ def main():
   common.add_argument("--out", type=Path, help="another folder for the pictures")
   tasks.add_parser("check")
   tasks.add_parser("build", parents=[phone])
-  for name in ("drive", "watch"):
+  for name in ("drive", "guided", "watch"):
     task = tasks.add_parser(name, parents=[common])
     link.add_log_options(task)
     task.add_argument("--at", type=float, action="append", default=[], metavar="SECONDS", help="a moment of your own, and again for more. Otherwise the best ones are found")
-    task.add_argument("--screen", default="drive-map,car-map" if name == "drive" else "drive-map")
+    task.add_argument("--screen", default={"drive": "drive-map,car-map", "guided": "navigation,car-map", "watch": "drive-map"}[name])
+    task.add_argument("--road", choices=("auto", "detail", "painted"), default="auto", help="Mapbox's own lanes where it has them (auto), only those, or always the painted road")
+    if name == "guided":
+      task.set_defaults(look="light")                               # it plays the whole log for every look and screen
+      task.add_argument("--route", choices=("router", "log"), help="directions from the app's router, or made from the log for a road that no router knows")
+      task.add_argument("--name", default="Destination")
   task = tasks.add_parser("navigation", parents=[common])
   link.add_log_options(task)
   next(action for action in task._actions if action.dest == "log").nargs = "*"
@@ -347,7 +421,7 @@ def main():
   if args.task == "build":
     build(pick(args), args)
     return 0
-  return {"check": check, "drive": drive, "watch": watch, "navigation": navigation}[args.task](args)
+  return {"check": check, "drive": drive, "guided": guided, "watch": watch, "navigation": navigation}[args.task](args)
 
 
 if __name__ == "__main__":

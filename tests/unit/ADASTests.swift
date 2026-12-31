@@ -621,9 +621,11 @@ final class ADASRoadTests: XCTestCase {
         XCTAssertNil(line.snap(DrivePose(x: 25, y: 100, h: 0)), "too far")
         func lanes(_ y: Double) -> Int { line.lanes(at: .init(along: y, right: 0)) }
         XCTAssertEqual([lanes(40), lanes(60), lanes(149), lanes(160), lanes(210)], [0, 3, 3, 0, 2], "a count holds for the last 100 m before its intersection")
-        XCTAssertEqual(line.painted.first?.y ?? 0, -40, accuracy: 0.01)
-        XCTAssertEqual(line.painted.last?.y ?? 0, 300, accuracy: 0.01)
-        XCTAssertEqual(line.painted.last?.x ?? 9, 0, accuracy: 0.01, "stops at the corner")
+        let trail = (0...20).map { ADASPoint(x: 2, y: Double($0) * 2 - 40) }, painted = line.painted(behind: trail)
+        XCTAssertEqual(painted.first?.y ?? 0, -40, accuracy: 0.01, "straight back, as far as the car came that way")
+        XCTAssertEqual(painted.last?.y ?? 0, 300, accuracy: 0.01)
+        XCTAssertEqual(painted.last?.x ?? 9, 0, accuracy: 0.01, "stops at the corner")
+        XCTAssertEqual(line.painted(behind: (0...20).map { ADASPoint(x: Double($0) * 2 - 40, y: 0) }).first?.y ?? 9, 0, accuracy: 0.01, "the car came round a corner, so nothing is behind the line")
     }
 
     func testPartOfALongRoute() throws {
@@ -698,7 +700,7 @@ final class ADASRoadTests: XCTestCase {
             }
             drive.run(8)
             let road = try XCTUnwrap(ADASRoadSurface(drive.telemetry))
-            XCTAssertEqual(road.half, (oneWay ? 3.6 : 7.2) + 0.6, accuracy: 0.01)
+            XCTAssertEqual(road.sides.left + road.sides.right, 2 * ((oneWay ? 3.6 : 7.2) + 0.6), accuracy: 0.01)
             XCTAssertEqual(road.cuts.count, oneWay ? 1 : 3)
             XCTAssertEqual(road.cuts.filter(\.isSolid).count, oneWay ? 0 : 1, "solid only between the two directions")
             var painter = ADASRoadPainter()
@@ -713,7 +715,78 @@ final class ADASRoadTests: XCTestCase {
         let drive = Drive()
         drive.packet.wayOffset = 3
         drive.run(4)
-        XCTAssertEqual(try XCTUnwrap(ADASRoadSurface(drive.telemetry)).half, 3 + 1.8 + 0.6, accuracy: 0.3)
+        let road = try XCTUnwrap(ADASRoadSurface(drive.telemetry))
+        XCTAssertEqual(road.sides.right, 3 + 1.8 + 0.6, accuracy: 0.3)
+        XCTAssertEqual(road.sides.left, 2.4 + 0.6, accuracy: 0.01, "and no wider on the side where nothing is known")
+    }
+
+    /// The paint has its lane lines where openpilot sees them, also when the map has the car half a lane off.
+    func testPaintedLinesAgreeWithTheLanesSeen() throws {
+        let points = (0...40).map { place(-4, Double($0) * 25 - 50) }, line = ADASRoadLine(id: 7, coordinates: points, stops: [], plane: plane)!, drive = Drive()
+        for off in stride(from: -1.5, through: 1.5, by: 0.5) {
+            let roads = OneRoad(ADASRoadLine(id: 7, coordinates: points.map { (latitude: $0.latitude, longitude: $0.longitude + off * 1e-5) }, stops: [], plane: plane) ?? line)
+            drive.telemetry.roads = roads
+            drive.edit = { packet, _ in packet.lanesLeft = [6, 0, 6, 6, 6, 6]; packet.lanesRight = [0, 6, 6, 6, 6, 6] }
+            drive.run(3)
+            let t = drive.telemetry, road = try XCTUnwrap(ADASRoadSurface(t)), right = try XCTUnwrap(t.roadLine?.snap(t.pose!)).right + (t.shift ?? 0) - (t.frame?.evidence.right ?? 0)
+            let width = try XCTUnwrap(t.frame?.evidence.width), nearest = road.cuts.map { abs($0.offset - (right - width / 2)) }.min() ?? 9
+            XCTAssertLessThan(nearest, 0.05, "a dash on our lane's left line")
+        }
+    }
+
+    private final class OneRoad: RoadLineSource {
+        let line: ADASRoadLine
+        init(_ line: ADASRoadLine) { self.line = line }
+        func road(at now: Double, pose: DrivePose, speed: Double, plane: ADASPlane) -> (line: ADASRoadLine, lanes: Int)? { (line, 2) }
+        func restart() {}
+    }
+
+    /// Cars that wait or drive in the next lanes stand on road, even where the map knows of only one lane. Cross traffic adds none.
+    func testLanesThatOthersUseArePainted() throws {
+        let drive = Drive()
+        var painter = ADASRoadPainter()
+        drive.edit = { packet, _ in
+            packet.total = 1; packet.sameWay = 1; packet.oneWay = true; packet.wayOffset = 0
+            packet.tracks = [(id: 5, kind: 2, distance: 12, left: -3.4, speed: 0), (id: 6, kind: 2, distance: 20, left: 7, speed: 0)]
+        }
+        drive.onFrame = { [unowned drive] _ in _ = painter.paint(ADASRoadSurface(drive.telemetry), at: drive.drawn, dt: 1 / 60) }
+        drive.run(6)
+        let p = try XCTUnwrap(drive.telemetry.drawn)
+        XCTAssertEqual(drive.telemetry.lanesBeside.left, 2)
+        XCTAssertEqual(drive.telemetry.lanesBeside.right, 1)
+        for (ahead, left) in [(0.0, 0.0), (30, 0), (16, -3.4), (24, 7)] { XCTAssertTrue(painter.covers(p.place(ahead: ahead, left: left)), "\(ahead) m ahead, \(left) m to the left") }
+        XCTAssertFalse(painter.covers(p.place(ahead: 16, left: -9)))
+
+        let crossing = Drive()
+        crossing.edit = { packet, time in
+            packet.speed = 0
+            packet.tracks = [(id: 5, kind: 2, distance: 20, left: 15 - time.truncatingRemainder(dividingBy: 3) * 10, speed: 0)]
+        }
+        crossing.packet.speed = 0
+        crossing.run(9)
+        XCTAssertEqual(crossing.telemetry.lanesBeside.left + crossing.telemetry.lanesBeside.right, 0)
+    }
+
+    /// In a tight bend the paint stays one plain shape: it never folds over itself, and nothing in it is see-through on a mapped road.
+    func testThePaintHoldsTogetherInABend() throws {
+        let bend = (0...30).map { i -> (latitude: Double, longitude: Double) in let a = Double(i) / 30 * .pi / 2; return place(12 - 12 * cos(a), 12 * sin(a)) } + (1...10).map { place(12 + Double($0) * 20, 12) }
+        let drive = Drive(), roads = OneRoad(ADASRoadLine(id: 3, coordinates: bend, stops: [], plane: plane)!)
+        drive.telemetry.roads = roads
+        drive.packet.speed = 2
+        drive.run(1)
+        XCTAssertEqual(ADASRoadSurface(drive.telemetry)?.lineID, 3)
+        var painter = ADASRoadPainter()
+        let shapes = painter.paint(ADASRoadSurface(drive.telemetry), at: drive.drawn, dt: 1 / 60) ?? []
+        XCTAssertFalse(shapes.isEmpty)
+        XCTAssertTrue(shapes.allSatisfy { $0.opacity == 1 })
+        for shape in shapes where shape.kind == .road {
+            func turn(_ a: ADASPoint, _ b: ADASPoint, _ c: ADASPoint) -> Double { (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) }
+            let ring = shape.ring, n = ring.count
+            for i in 0..<n { for j in (i + 2)..<max(i + 2, n) where (j + 1) % n != i {
+                let (a, b, c, d) = (ring[i], ring[(i + 1) % n], ring[j], ring[(j + 1) % n])
+                XCTAssertFalse(turn(a, b, c) * turn(a, b, d) < -1e-6 && turn(c, d, a) * turn(c, d, b) < -1e-6, "edges \(i) and \(j) cross")
+            } }
+        }
     }
 
     func testParkedCarsWidenTheRoad() throws {
@@ -929,10 +1002,10 @@ final class ADASLaneTileTests: XCTestCase {
     private func road(_ x: Int, _ y: Int, height: Double, points: Int = 4) -> [LaneDetailPiece] {
         (0..<points).map { i in
             LaneDetailPiece(layer: "hd_road_elevation", properties: ["3d_elevation_id": 7.0, "version": "1.0.1", "type": "curve_point", "elevation_idx": Double(i), "height": (height + Double(i)) * 1e4],
-                            shape: .point(place(x, y, -0.03 + 1.06 * Double(i) / Double(points - 1), 0.5)))
+                            shape: .point(place(x, y, -1 + 3 * Double(i) / Double(points - 1), 0.5)))
         } + [
             LaneDetailPiece(layer: "hd_road_polygon", properties: ["class": "road", "3d_elevation_id": 7.0], shape: .polygons([[[place(x, y, -0.05, 0.4), place(x, y, 1.05, 0.4), place(x, y, 1.05, 0.6), place(x, y, -0.05, 0.6), place(x, y, -0.05, 0.4)]]])),
-            LaneDetailPiece(layer: "hd_road_line", properties: ["class": "edge"], shape: .lines([[place(x, y, -0.05, 0.4), place(x, y, 1.05, 0.4)]])),
+            LaneDetailPiece(layer: "hd_road_line", properties: ["class": "edge"], shape: .lines([[place(x, y, -0.5, 0.4), place(x, y, 1.5, 0.4)]])), // lines reach half a tile further
         ]
     }
     private func keys(_ tiles: [LaneDetailTile]) -> [String] { tiles.map { "\($0.x - corner.x),\($0.y - corner.y):\($0.pieces.count)" } }
@@ -942,10 +1015,12 @@ final class ADASLaneTileTests: XCTestCase {
         XCTAssertEqual(keys(LaneDetailTiles.split(answer, zooms: [zoom])), ["0,0:6", "1,0:6", "1,1:6"])
         XCTAssertEqual(keys(LaneDetailTiles.split(answer, zooms: [])), ["0,0:6", "1,0:6", "1,1:6"], "without knowing the zoom")
         XCTAssertEqual(LaneDetailTiles.split([]).count, 0)
-        // In another order, places decide. Points just past a border then go to the next tile.
-        let mixed = LaneDetailTiles.split(answer.sorted { LaneDetailTiles.layers.firstIndex(of: $0.layer)! < LaneDetailTiles.layers.firstIndex(of: $1.layer)! }, zooms: [zoom])
-        XCTAssertEqual(mixed.reduce(0) { $0 + $1.pieces.count }, answer.count)
-        for tile in mixed where (0...1).contains(tile.x - corner.x) && (0...1).contains(tile.y - corner.y) && tile.pieces.count > 2 { XCTAssertEqual(tile.pieces.filter { $0.layer == "hd_road_polygon" }.count, 1) }
+        // In another order nobody can say which heights belong together.
+        XCTAssertTrue(LaneDetailTiles.split(answer.filter { $0.layer != "hd_road_line" } + answer.filter { $0.layer == "hd_road_line" }, zooms: [zoom]).count == 3)
+        XCTAssertTrue(LaneDetailTiles.split(LaneDetailTiles.layers.flatMap { layer in answer.filter { $0.layer == layer } }, zooms: [zoom]).isEmpty)
+        // A tile with no road of its own holds the ends of its neighbours' lines. They add nothing.
+        let ends = [LaneDetailPiece(layer: "hd_road_line", properties: ["class": "edge"], shape: .lines([[place(2, 1, -0.05, 0.4), place(2, 1, 0.4, 0.4)]]))]
+        XCTAssertEqual(LaneDetailTiles.split(ends + answer).count, 3)
     }
 
     func testHeightsFromTheAnswer() {
@@ -987,6 +1062,30 @@ final class ADASLaneTileTests: XCTestCase {
         XCTAssertFalse(lift.isRaised, "back on the ground")
         lift.step(to: (-5, [0]), dt: 0, jumps: true)
         XCTAssertEqual(lift.ground, 0, "a sunken road keeps the overlay at street level")
+    }
+
+    func testTheRouteStartsInOurLaneAndJoinsTheRoad() throws {
+        // 200 m north, then a loop to the right that crosses its own start.
+        var line = [ADASPoint(x: 0, y: 0), ADASPoint(x: 0, y: 200)]
+        for i in 1...27 { let a = Double(i) * .pi / 18; line.append(ADASPoint(x: 60 - 60 * cos(a), y: 200 + 60 * sin(a))) }
+        line.append(ADASPoint(x: -300, y: 140))
+        let route = try XCTUnwrap(ADASRoute(line.map { let at = plane.coordinate($0); return (at.latitude, at.longitude) }, plane: plane))
+        let pose = DrivePose(x: 4, y: 20, h: 0), shown = ADASRouteLine(route, at: pose)
+        XCTAssertNil(shown.heights)
+        XCTAssertEqual(shown.points[1].x, 4, accuracy: 0.05, "in our lane")
+        XCTAssertEqual(shown.points[17].x, 0, accuracy: 0.05, "and on the router's line 130 m on")
+        for (a, b) in zip(shown.points, shown.points.dropFirst()) { XCTAssertEqual(a.distance(to: b), 8, accuracy: 1.2, "even steps, for the heights") }
+        XCTAssertEqual(try XCTUnwrap(route.snap(DrivePose(x: 0, y: 140, h: -.pi / 2))).along, route.length - 300, accuracy: 3, "westbound where the loop crosses the road")
+        XCTAssertEqual(try XCTUnwrap(route.snap(DrivePose(x: 0, y: 140, h: 0))).along, 140, accuracy: 0.1, "northbound at the same place")
+        XCTAssertTrue(ADASRouteLine(route, at: DrivePose(x: 80, y: 20, h: 0)).points.isEmpty, "not on the route")
+        XCTAssertTrue(ADASRouteLine(route, at: DrivePose(x: 0, y: 20, h: .pi)).points.isEmpty, "the wrong way")
+        var lift = ADASLift()
+        lift.step(to: (6, [Double](repeating: 0, count: 21)), dt: 0, jumps: true)
+        let raised = ADASRouteLine(route, at: pose, lift: lift) { at, near in at.y > 150 ? near - 0.3 : nil }
+        let heights = try XCTUnwrap(raised.heights)
+        XCTAssertEqual(heights.count, raised.points.count)
+        XCTAssertEqual(heights[2], 6.05, accuracy: 1e-9)
+        XCTAssertLessThan(try XCTUnwrap(heights.last), 5)
     }
 
     func testARaisedRoadLiftsEverything() {

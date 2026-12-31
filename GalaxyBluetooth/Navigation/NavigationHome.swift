@@ -155,7 +155,8 @@ struct NavigationHome: View {
         if navigation.destination != nil, navigation.sendToComma, !expanded {
             return min(available - 16, 20 + destinationHeaderHeight + itineraryHeight + startActionHeight)
         }
-        if wide && (expanded || navigation.destination != nil) { return min(available - 16, 490) }
+        // A phone on its side is too low for a part of the panel to be of use.
+        if wide && (expanded || navigation.destination != nil || available < 500) { return min(available - 16, 490) }
         if expanded || typeSize.isAccessibilitySize { return available * 0.78 }
         let preview = navigation.destination != nil
         return min(available * (preview ? 0.62 : 0.49), preview ? 364 : (saved.recentDestinations.isEmpty ? 260 : 310))

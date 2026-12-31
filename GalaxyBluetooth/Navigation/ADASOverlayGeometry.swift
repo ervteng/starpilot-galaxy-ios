@@ -7,7 +7,7 @@ struct ADASOverlayGeometry {
         let place: ADASPoint
         /// Radians, clockwise from north.
         let heading: Double
-        /// From 0 as a car appears to 1.
+        /// A little smaller while a car appears or goes. Mapbox can't fade one car model of several.
         let size: Double
         let color: ADASColor
         /// How much of that colour covers the model's own, 0 to 1. Little enough that windows and lights still show.
@@ -137,17 +137,20 @@ struct ADASOverlayGeometry {
         let x = min(ahead, 74), slope = ADASMath.cubic(ADASFrame.pathX, s.path, x + 0.5) - ADASMath.cubic(ADASFrame.pathX, s.path, x - 0.5)
         let heading = pose.h - atan(ADASMath.clamp(slope, -0.5, 0.5)) * (abs(car.left) < 6 ? 1 : 0)
         let hot = ADASMath.clamp(car.warning, 0, 1), warn = Self.amber.mixed(Self.red, ADASMath.clamp(car.warning - 1, 0, 1))
-        let calm = car.lead > 0.5 ? ADASColor(0.90, 0.91, 0.94) : car.isParked ? ADASColor(0.36, 0.39, 0.47) : ADASColor(0.58, 0.62, 0.72)
-        let ghost = ADASMath.lerp(car.isParked ? 0.5 : 0.82, 1, car.lead), shown = max(0, opacity * car.opacity * ghost)
-        guard shown > 0.01 else { return }
+        let calm = car.lead > 0.5 ? ADASColor(0.95, 0.96, 0.98) : ADASColor(0.80, 0.83, 0.89)
+        // The car, its shadow and its label come and go together.
+        let shown = max(0, opacity * car.opacity), size = 0.7 + 0.3 * shown
+        guard shown > 0.25 else { return }
         let turned = DrivePose(x: place.x, y: place.y, h: heading)
-        oval(.shade, at: turned, x: ahead, long: 2.8, wide: 1.25, opacity: shown * 0.4, color: ADASColor(0, 0, 0))
+        for (share, strength) in [(1.0, 0.07), (0.88, 0.09), (0.76, 0.12)] { // soft at its edge
+            oval(.shade, at: turned, x: ahead, long: 2.95 * share * size, wide: 1.4 * share * size, opacity: shown * strength, color: ADASColor(0, 0, 0))
+        }
         if car.lead > 0.02 {
             oval(.halo, at: turned, x: ahead, long: 3.6, wide: 2.1, opacity: shown * car.lead * (0.22 + 0.5 * hot), color: ADASColor(0.75, 0.82, 1).mixed(warn, hot))
         }
-        cars.append(CarMark(id: car.marker, place: place, heading: heading, size: max(0, opacity * car.opacity), color: calm.mixed(warn, hot * 0.85),
-                            tint: max(ADASMath.lerp(car.isParked ? 0.5 : 0.3, 0.05, car.lead), 0.65 * hot),
-                            distance: car.lead > 0.5 && opacity * car.opacity > 0.25 ? car.distance : nil, height: lift.at(ahead)))
+        cars.append(CarMark(id: car.marker, place: place, heading: heading, size: size, color: calm.mixed(warn, hot * 0.85),
+                            tint: max(ADASMath.lerp(0.2, 0.05, car.lead), 0.65 * hot),
+                            distance: car.lead > 0.5 ? car.distance : nil, height: lift.at(ahead)))
     }
 }
 

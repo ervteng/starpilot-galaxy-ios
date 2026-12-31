@@ -18,6 +18,6 @@ Open a place in Apple Maps, Google Maps, or Waze and tap **Share → StarPilot**
 
 CarPlay shows Overview, Memory, CPU, and Toggles. In Toggles, tap **Increase** or **Decrease** to apply one step and see the updated value. Open **Settings → Navigation → Navigation settings** to configure iPhone and CarPlay navigation. On displays with room for four tabs, open Navigation from Overview. CarPlay Live View is available for testing on the testing branch. The dev branch also includes notification mirroring.
 
-On this branch, the Mapbox map can also show openpilot’s path, lanes and nearby cars. It hasn’t been run on a device yet. [openpilot on the CarPlay map](docs/adas-overlays.md)
+On this branch, the Mapbox map can also show openpilot’s path, lanes and nearby cars. It has run in the iOS Simulator, and not yet on a phone or in a car. [openpilot on the CarPlay map](docs/adas-overlays.md)
 
 For help with a connection, open **Logs & support** in the app. [Connection testing guide](TESTER-GUIDE.md) · [Privacy](docs/privacy.md)

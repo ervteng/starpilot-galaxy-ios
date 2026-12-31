@@ -10,7 +10,7 @@ import CoreLocation
 @MainActor
 final class MapboxLaneDetail {
     enum State: String {
-        case off, searching = "looking for the lane tiles", missing = "the style has no lane tiles", failed = "the lane tiles can't be read", waiting = "no lanes read yet", ready
+        case off, searching = "looking for the lane tiles", missing = "the style has no lane tiles", failed = "the lane tiles can't be read", unsorted = "the lanes came in an order this app doesn't know", waiting = "no lanes read yet", ready
     }
     static let id = "adas-lane-detail"
 
@@ -92,7 +92,7 @@ final class MapboxLaneDetail {
         if let source = Self.source {
             if !map.sourceExists(withId: Self.id) { add(source, to: map) }
             readIfNeeded(map, telemetry, detail, at: now, isHeld: isHeld)
-            if state != .failed { state = hasRead ? .ready : .waiting }
+            if hasRead { state = .ready } else if state != .failed, state != .unsorted { state = .waiting }
         } else { state = Self.isMissing ? .missing : .searching }
         show(hasRead || road == .detail, color: color, on: map)
     }
@@ -154,13 +154,16 @@ final class MapboxLaneDetail {
             let found = Found(features: features)
             // Thousands of shapes, so not on the main thread.
             DispatchQueue.global(qos: .userInitiated).async {
-                let tiles = LaneDetailTiles.split(found.features.compactMap(Self.piece), zooms: zooms).filter { !known.contains($0.key) }
+                let pieces = found.features.compactMap(Self.piece), sorted = LaneDetailTiles.split(pieces, zooms: zooms)
+                let isUnsorted = sorted.isEmpty && pieces.contains { $0.layer == "hd_road_polygon" }
+                let tiles = sorted.filter { !known.contains($0.key) }
                     .map { Tile(key: $0.key, box: $0.box(on: plane), features: $0.features(on: plane)) }
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         guard let self else { return }
                         self.isReading = false
                         guard asked == self.round, let detail = self.detail, detail.plane == plane else { return }
+                        if isUnsorted, !self.hasRead { self.state = .unsorted }
                         self.take(tiles, into: detail, near: place, isHeld: isHeld)
                     }
                 }
@@ -171,7 +174,7 @@ final class MapboxLaneDetail {
     private func take(_ tiles: [Tile], into detail: LaneDetail, near place: ADASPoint, isHeld: Bool) {
         for tile in tiles { detail.add(tile: tile.key, bounds: tile.box, features: tile.features) }
         if detail.tileCount > 0 { hasRead = true }
-        if state == .failed { state = .waiting }
+        if state == .failed { state = .waiting } // it answers after all
         if isHeld { lateTiles += tiles.filter { $0.box.contains(place.x, place.y, margin: 30) && detail.tileKeys.contains($0.key) }.count }
     }
 

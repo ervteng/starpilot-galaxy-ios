@@ -133,6 +133,7 @@ D15C00000000000000000901 = {isa = PBXBuildFile; fileRef = D15C000000000000000009
 		ADA500000000000000000017 /* ADASMapDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000018; };
 		ADA500000000000000000019 /* ADASReplayPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA50000000000000000001A; };
 		ADA50000000000000000001F /* ADASLaneTiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000020; };
+		ADA500000000000000000023 /* ADASRouteLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000024; };
 		ADA500000000000000000021 /* MapboxLaneDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000022; };
 		ADA50000000000000000001D /* ADASLinkFrames.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA50000000000000000001E; };
 		ADA50000000000000000001B /* ADASLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA50000000000000000001C; };
@@ -224,6 +225,7 @@ D15C00000000000000000902 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		ADA500000000000000000018 /* ADASMapDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASMapDriver.swift; sourceTree = "<group>"; };
 		ADA50000000000000000001A /* ADASReplayPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASReplayPlayer.swift; sourceTree = "<group>"; };
 		ADA500000000000000000020 /* ADASLaneTiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASLaneTiles.swift; sourceTree = "<group>"; };
+		ADA500000000000000000024 /* ADASRouteLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASRouteLine.swift; sourceTree = "<group>"; };
 		ADA500000000000000000022 /* MapboxLaneDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/MapboxLaneDetail.swift; sourceTree = "<group>"; };
 		ADA50000000000000000001E /* ADASLinkFrames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASLinkFrames.swift; sourceTree = "<group>"; };
 		ADA50000000000000000001C /* ADASLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASLink.swift; sourceTree = "<group>"; };
@@ -322,6 +324,7 @@ AB3400000000000000000005 = {isa = PBXBuildFile; productRef = AB34000000000000000
                 ADA50000000000000000001A /* ADASReplayPlayer.swift */,
                 ADA50000000000000000001E /* ADASLinkFrames.swift */,
                 ADA500000000000000000022 /* MapboxLaneDetail.swift */,
+                ADA500000000000000000024 /* ADASRouteLine.swift */,
                 ADA500000000000000000020 /* ADASLaneTiles.swift */,
                 ADA50000000000000000001C /* ADASLink.swift */,
                 1842FB43E7B0D2259DDFC3D3 /* NavigationHome.swift */,
@@ -508,6 +511,7 @@ D15C00000000000000000902 /* DiscordReports.swift */,
                 ADA500000000000000000019 /* ADASReplayPlayer.swift in Sources */,
                 ADA50000000000000000001D /* ADASLinkFrames.swift in Sources */,
                 ADA500000000000000000021 /* MapboxLaneDetail.swift in Sources */,
+                ADA500000000000000000023 /* ADASRouteLine.swift in Sources */,
                 ADA50000000000000000001F /* ADASLaneTiles.swift in Sources */,
                 ADA50000000000000000001B /* ADASLink.swift in Sources */,
                 80049B7930CCB4368B92E86E /* NavigationHome.swift in Sources */,

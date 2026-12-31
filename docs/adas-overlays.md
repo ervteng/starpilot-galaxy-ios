@@ -4,17 +4,25 @@ The Drive Map shows openpilot's planned path, its lane lines and the cars it see
 
 **It is a picture of openpilot's plan, not a safety system.** Nothing here sends anything to the car.
 
-## Not yet run
+## What has run
 
-This code was written on Linux, without Xcode.
+`adas-overlays` builds in Xcode 27 and runs in the iOS 27 simulator, with Mapbox Maps 11.16. This branch, `adas-lane-detail`, has the newer Mapbox packages and more, was written on Linux, and **has never been built in Xcode**.
 
 | | |
 | :--- | :--- |
-| Packets, decryption, position, lane choice, road and overlay shapes | Compiled on Linux. 49 unit tests pass, and results match the plan's browser demo |
-| Mapbox lanes, stream, map drawing, replay player, simulator link | Compiled only against hand-written stand-ins for Apple's and Mapbox's frameworks |
-| Bluetooth changes, CarPlay screens, settings, replay screen, project file | Checked for syntax at most. **Never compiled** |
-| Car models | Checked in a small renderer of our own. **Never loaded by Mapbox on iOS**, so their direction and brightness are unconfirmed |
-| **All of it in Xcode, on an iPhone, in CarPlay, with a comma or in a car** | **Never** |
+| Packets, decryption, position, lane choice, road and overlay shapes | Compiled on Linux. 58 unit tests pass, and position and lanes match the plan's browser demo |
+| Sorting Mapbox's lane tiles | Tested on Mapbox's public sample tiles |
+| Reading and drawing them on iOS, map drawing, simulator link | Compiled only against hand-written stand-ins for Apple's and Mapbox's frameworks |
+| The calls that changed between the Mapbox versions | Compared in the SDKs' source. Parts that ship as binaries couldn't be compared |
+| Overlay during directions, `NavigationModel`, `MapboxDriveView`, `NavigationHome` | Checked for syntax |
+| **An iPhone, CarPlay, a comma's Bluetooth or a car** | **Never** |
+
+Unconfirmed until it runs with Mapbox's real binaries:
+
+- whether iOS lets an app read the lane tiles at all (`MapboxLaneDetail`)
+- the names of the layer and tile fields in those answers
+- a line cap taken from each feature, and the drawing order of raised lines
+- road heights at a real interchange
 
 Expect to fix a few compile errors first.
 
@@ -53,14 +61,29 @@ All in `GalaxyBluetooth/Navigation`.
 | `ADASPose` | Where the car is, smoothed, up to now |
 | `LaneChooser` | Which lane, from past evidence only |
 | `ADASRoadLine`, `MapboxLanes` | The road ahead and its lane counts from Mapbox |
-| `ADASLaneDetail` | Lane outlines and road heights. Nothing feeds it yet, see below |
+| `MapboxLaneDetail`, `ADASLaneTiles`, `ADASLaneDetail` | Mapbox's own lanes and road heights: reading the tiles, putting their pieces together, and finding the lane beside the car |
 | `ADASTelemetry` | Puts these together. `ADASTuning` holds every adjustable value |
-| `ADASRoadSurface`, `ADASOverlayGeometry` | The shapes to draw |
+| `ADASRoadSurface`, `ADASOverlayGeometry`, `ADASRouteLine` | The shapes to draw |
 | `ADASMapDriver` | Draws them on the Mapbox map, each frame |
 | `ADASReplayPlayer` | Replay and tuning, in debug builds only |
 | `ADASLink`, `ADASLinkFrames` | Packets from a Mac in place of Bluetooth, in debug builds for the simulator only |
 
 If the stream stops, the overlay fades within about a second and the usual map returns after three.
+
+## The road
+
+Where Mapbox has lane detail, its own lanes show and the overlay follows its road heights. Everywhere else the app paints a road:
+
+- along the mapped line, as wide as the lanes that are known
+- along the car's own track and path, with the lanes beside it that other cars have used in the last few seconds. This covers corners, ramps and turn lanes that the map doesn't have.
+
+The painted lane lines follow the ones that openpilot sees, and give way to them ahead of the car. Paint is never see-through on a mapped road. It narrows and ends on top of Mapbox's own road.
+
+**Known limits.** On a road below street level the overlay stays at street level. The satellite map has no lane detail and no painted road. On a raised road with the overlay off, the app's usual route line stays on the ground.
+
+## Directions
+
+While the phone or CarPlay gives directions, the overlay stays on, and the route is a wide band under the path. It starts in the car's own lane and joins the router's line about 120 m ahead. Without the overlay, the app's usual route line is back.
 
 ## Cars
 
@@ -77,7 +100,8 @@ The script joins the parts and shrinks the picture, so that a car takes 4 or 5 d
 
 ## Mapbox
 
-- **Lane detail:** Mapbox's own drawn lanes need Maps SDK 11.30 or later. The Navigation SDK this app uses pins 11.16, so the app paints a plain road with the right number of lanes instead. `ADASLaneDetail` is ready for the newer SDK.
+- **Versions:** Maps SDK 11.37.1 and Navigation SDK 3.37.1, both exact. Each Navigation SDK takes exactly one Maps SDK, so update them together. Lane detail needs Maps 11.30 or later.
+- **Lane detail:** `showHdRoads` in the Standard style, from zoom 16, where Mapbox has it. To know where the lanes are, the app reads the same tiles through a layer that can't be seen. If that fails, it paints the road.
 - **Lane counts:** they come from the active route, else the Navigation SDK's road graph, else the Directions service. The road graph is a public beta, and Mapbox may change its terms or price.
 - **Cost:** at most 300 Directions requests an hour and 20,000 a month, and 4 free-drive trips an hour and 500 a month, on this phone. Other apps on the same token count too. Check them against your plan at Mapbox.
 - **Storage:** no answer from Mapbox is saved.
