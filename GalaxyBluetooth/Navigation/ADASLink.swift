@@ -52,7 +52,7 @@ final class ADASLink: ObservableObject {
         self.port = NWEndpoint.Port(rawValue: port)!
         self.screen = screen
         switch UserDefaults.standard.string(forKey: "adas-road") {
-        case "detail": ADASStream.shared.telemetry.tuning.road = .detail
+        case "mapbox": ADASStream.shared.telemetry.tuning.road = .mapbox
         case "painted": ADASStream.shared.telemetry.tuning.road = .painted
         default: break
         }
@@ -302,13 +302,16 @@ final class ADASLink: ObservableObject {
             state["laneDetail"] = driver.laneDetailState
             state["laneSetting"] = driver.laneSetting
             state["zoom"] = (driver.cameraZoom * 10).rounded() / 10
+            state["pathDrawn"] = driver.isPathDrawn
+            state["pathReach"] = (t.smoothed?.reach ?? 0).rounded()
+            state["pathTone"] = (t.smoothed?.engaged ?? 0) > 0.9 && (t.smoothed?.blinker ?? 0) < 0.1 ? "clear" : "other"
             if let problem = driver.laneProblem { state["laneProblem"] = problem }
             state["laneTiles"] = stream.laneDetail.tileCount
             state["lateLaneTiles"] = driver.lateLaneTiles
             state["roadHeight"] = (driver.roadHeight * 10).rounded() / 10
             if let seen = driver.inspect() {
                 state["ownCarWhole"] = seen.isCarWhole
-                if let isOnRoad = seen.isCarOnRoad { state["ownCarOnRoad"] = isOnRoad }
+                state["ownCarOnRoad"] = seen.isCarOnRoad
                 state["carsOffRoad"] = seen.carsOffRoad
                 if let gap = seen.gapAhead { state["roadGap"] = gap }
             }

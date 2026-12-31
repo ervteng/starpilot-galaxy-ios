@@ -2,11 +2,11 @@ import Foundation
 import CoreLocation
 @_spi(Experimental) import MapboxMaps
 
-/// Turns on Mapbox's own lanes on one map, and reads their lines, surfaces and heights for the shared LaneDetail.
+/// Reads Mapbox's lanes from one map, their lines, surfaces and heights, for the shared LaneDetail. ADASMapDriver draws them.
 ///
-/// The lanes are on from the start. Reading them only makes the picture better: the car in its drawn lane, heights, no doubled lines, and our painted road where Mapbox has no lanes.
 /// The Standard style doesn't give out its own shapes. So this adds the style's lane tiles to the map once more, as a layer too faint to see, and reads those.
-/// Mapbox doesn't document these tiles, so that part can fail. Then nothing says where Mapbox draws lanes, and no road is painted over them.
+/// Mapbox doesn't document these tiles, so it can fail. Then the painted road stays.
+/// The style can draw the same lanes itself (`showHdRoads`), but it didn't in the first tries on iOS. That is kept as a choice for comparing. `setting` says whether the map took it.
 @MainActor
 final class MapboxLaneDetail {
     enum State: String {
@@ -15,14 +15,14 @@ final class MapboxLaneDetail {
     static let id = "adas-lane-detail"
 
     private(set) var state = State.off
-    /// Mapbox is asked to draw its lanes on this map.
+    /// The style is asked to draw the lanes itself.
     private(set) var isShown = false
+    /// Lanes have been read here.
+    var hasLanes: Bool { hasRead }
     /// The first thing that went wrong, for the debug screens. Never holds an address, a place or the token.
     private(set) var problem: String?
     /// The setting as the map gives it back.
     private(set) var setting = "not set"
-    /// Whether we know where Mapbox draws lanes and where it doesn't. Only then may a road be painted.
-    var canTell: Bool { !isShown || hasRead || (state == .waiting && (answeredAt.map { ADASStream.now - $0 > 3 } ?? false)) }
     /// How many tiles near the car came in after the picture was held.
     private(set) var lateTiles = 0
 
@@ -34,7 +34,6 @@ final class MapboxLaneDetail {
     private var hasRead = false
     private var readAt = -Double.infinity
     private var readFrom: ADASPoint?
-    private var answeredAt: Double?
     private var isStyleReady = false
     private var applied: (isShown: Bool, color: String)?
     private var checkedAt = -Double.infinity
@@ -85,7 +84,6 @@ final class MapboxLaneDetail {
         setting = "not set"
         problem = nil
         hasRead = false
-        answeredAt = nil
         isStale = true
         round += 1
     }
@@ -105,7 +103,7 @@ final class MapboxLaneDetail {
         let road = telemetry.tuning.road
         guard road != .painted else { return stop(map) }
         guard isStyleReady else { return }
-        show(true, color: color, on: map, at: now)
+        show(road == .mapbox, color: color, on: map, at: now)
         if let plane = telemetry.plane, detail.plane != plane {
             detail.use(plane)
             isStale = true
@@ -123,14 +121,17 @@ final class MapboxLaneDetail {
 
     private func note(_ text: String) { if problem == nil { problem = text } }
 
-    /// The map's own style has the same setting. This one is for our tuning screen, and makes sure: it asks the map what it has every second, and sets it again if something undid it.
+    /// The view gives the style the same setting when it loads. This makes sure: it asks the map what it has every second, and sets it only if that is something else.
     private func show(_ isOn: Bool, color: String, on map: MapboxMap, at now: Double) {
         isShown = isOn
         let isNew = applied?.isShown != isOn || applied?.color != color
         guard isNew || now - checkedAt > 1 else { return }
         checkedAt = now
         let id = Self.importID(of: map)
-        if !isNew, read(map, id) == isOn { return }
+        if read(map, id) ?? false == isOn {
+            applied = (isOn, color)
+            return
+        }
         do {
             if !color.isEmpty { try map.setStyleImportConfigProperty(for: id, config: "colorHdRoads", value: color) }
         } catch { note("the lane colour was refused") }
@@ -221,7 +222,6 @@ final class MapboxLaneDetail {
                         guard asked == self.round, let detail = self.detail, detail.plane == plane else { return }
                         if isUnsorted, !self.hasRead { self.state = .unsorted; self.note("\(pieces.count) lane pieces in an unknown order") }
                         if !found.features.isEmpty, pieces.isEmpty { self.note("\(found.features.count) lane pieces without a layer name") }
-                        if self.answeredAt == nil { self.answeredAt = ADASStream.now }
                         self.take(tiles, into: detail, near: place, isHeld: isHeld)
                     }
                 }

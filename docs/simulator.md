@@ -44,7 +44,8 @@ The first build after a change of branch downloads the newer Mapbox packages, wh
 | `--look dark`, `--screen drive-map` | Another look or screen, or several with a comma between them |
 | `--full` | Every moment, both screens, light and dark. Slow, so only when the owner asks |
 | `--ios 26` | Another iOS. Otherwise 27 |
-| `--road painted`, `--road detail` | Only our painted road, or only Mapbox's lanes, to compare them. Otherwise Mapbox's lanes where it has them |
+| `--compare` | One more picture of the first moment, with the lanes drawn by Mapbox itself |
+| `--road painted`, `--road mapbox` | Every picture with the painted road, or with Mapbox's own drawing |
 | `--no-build` | Use the last build |
 | `--udid UDID` | A certain simulator |
 
@@ -86,22 +87,14 @@ Each line and each entry in `captures.json` says which road is under the car:
 
 | `road` | |
 | :--- | :--- |
-| `lane detail` | Mapbox's own lanes, with its heights |
-| `Mapbox's own, lanes not read` | Mapbox is asked to draw its lanes, but the app can't tell where they are. It paints nothing, so that it never covers them. Lanes show where Mapbox has them, and a thin road elsewhere |
-| `painted` | Ours, where Mapbox has no lanes |
-| `plain` | None of these. That is a fault on the street map |
+| `lane detail` | Mapbox's lanes, drawn by the app from Mapbox's lane data |
+| `lane detail, drawn by Mapbox` | The same lanes, drawn by Mapbox's Standard style. Only with `--road mapbox` or `--compare` |
+| `painted` | A road painted by the app, where Mapbox has no lanes or they couldn't be read |
+| `plain` | None of these, and always BAD |
 
-The same line holds all that is needed when lanes don't show, for example:
+**Why the app draws them:** in the first tries on iOS the lane data arrived, but the Standard style drew nothing. `--compare` takes the first moment once more with Mapbox's own drawing, now switched on as the style loads. That tells whether it works.
 
-`road: Mapbox's own, lanes not read, Mapbox lanes on, zoom 18.9, tiles: the style has no lane tiles (0), first problem: the style names no lane tiles, only …`
-
-| Part | What to look for |
-| :--- | :--- |
-| `Mapbox lanes on` | The setting as the map gives it back. Anything else is a bug in how it is set |
-| `zoom` | Mapbox draws lanes from zoom 16 |
-| `tiles` | Whether the app can read the lanes, which it needs only for the car's exact lane, the heights and the painted road |
-
-If it says `on` at zoom 16 or more and the picture has no lanes, Mapbox has none there or doesn't serve them to this token. Say so and stop. Trying other moments won't help.
+The same line holds what is needed when lanes don't show: `Mapbox's own drawing` is its setting as the map gives it back, `zoom` has to be 16 or more, `tiles` says whether the lane data was read, and `first problem` what went wrong first.
 
 ### The drive with directions
 
@@ -158,7 +151,7 @@ A good Drive Map picture has a street map with buildings, a road in one colour u
 - Cars are plain blocks. The models didn't load, and the app's log says why.
 - The path or cars slide against the map while it plays.
 - The road is missing, or doesn't sit on Mapbox's road.
-- With `lane detail`: two sets of lane lines, a car under a raised road or floating over it, or the path hidden inside the road.
+- With `lane detail`: two sets of lane lines, or cars across the lines. Raised roads are drawn flat on the ground, which is right.
 - With `painted`: see-through steps, a square end, or cars of our own direction beside the road. A building's shadow across the road at dusk is Mapbox's and is right.
 
 ## When it doesn't compile

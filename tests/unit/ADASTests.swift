@@ -971,6 +971,38 @@ final class ADASLaneDetailTests: XCTestCase {
         check(drive([Road(), Road(from: 100, id: "9", flat: 8)], 0, 690), "a street under a highway") { _ in 0 }
         check(drive([up, deck, edit(street) { $0.half = 20 }], 0, 690, at: { $0 > 400 && $0 < 450 ? 6 : 0 }), "2 m off the edge of the highway", Self.ramp)
     }
+    /// What we draw from the lanes: every line that belongs to a road we can see, our own road on top, and nothing from under a bridge.
+    func testDrawing() {
+        func p(_ x: Double, _ y: Double) -> ADASPoint { ADASPoint(x: x, y: y) }
+        func box(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> [ADASPoint] { [p(x, y), p(x + w, y), p(x + w, y + h), p(x, y + h), p(x, y)] }
+        func road(_ ring: [ADASPoint], _ id: Double? = nil, kind: String = "road") -> LaneDetail.Feature { .init(layer: "hd_road_polygon", properties: ["class": kind].merging(id.map { ["3d_elevation_id": $0] } ?? [:]) { $1 }, shape: .polygons([[ring]])) }
+        func line(_ points: [ADASPoint], _ type: String, _ color: String = "white", _ id: Double? = nil, kind: String = "lanes") -> LaneDetail.Feature { .init(layer: "hd_road_line", properties: ["class": kind, "line_type": type, "color": color].merging(id.map { ["3d_elevation_id": $0] } ?? [:]) { $1 }, shape: .lines([points])) }
+        let detail = LaneDetail(), car = DrivePose(x: 2, y: 0, h: 0) // north on a street, under a bridge at 60 m that runs east
+        detail.add(tile: "a", bounds: .init(minX: -200, minY: -200, maxX: 200, maxY: 200), features: [
+            road(box(-7, -100, 14, 250)), road(box(-1, 90, 2, 20), kind: "road_island"),
+            line([p(3.5, -90), p(3.5, 0), p(3.5, 90)], "dashed"), line([p(0, -90), p(0, 90)], "solid", "yellow"), line([p(7, -90), p(7, 90)], "solid", kind: "edge"),
+            road(box(-100, 60, 200, 12), 5), line([p(-90, 66), p(90, 66)], "dashed", "white", 5),
+            .init(layer: "hd_road_elevation", properties: ["3d_elevation_id": 5.0, "version": "1.0.1", "type": "fixed", "fixed_height": 7e4], shape: .lines([[]])),
+            road(box(-100, 120, 200, 8)), line([p(10, 124), p(90, 124)], "solid"),
+        ])
+        for y in stride(from: -40.0, through: 0, by: 4) { detail.follow(DrivePose(x: 2, y: y, h: 0)) }
+        let d = detail.drawing(around: car, path: [Double](repeating: 0, count: 8))
+        XCTAssertEqual(d.ownRoad.count, 1)
+        XCTAssertEqual(d.road.count, 2, "the bridge and the street across")
+        XCTAssertEqual(d.ownMarks[.yellow]?.count, 1)
+        XCTAssertEqual(d.ownMarks[.island]?.count, nil)
+        XCTAssertEqual(d.marks[.island]?.count, 1)
+        let dashes = d.ownMarks[.white] ?? []
+        XCTAssertEqual(dashes.flatMap { $0 }.map(\.x).max() ?? 0, 3.575, accuracy: 0.001)
+        XCTAssertEqual(dashes.filter { $0.allSatisfy { abs($0.x - 3.5) < 0.1 } }.count, 20, "3 m in every 9 along 180 m")
+        XCTAssertFalse(dashes.contains { $0.contains { $0.x > 6 } && $0.contains { $0.x < 8 } && $0.allSatisfy { $0.y < 100 } }, "no curb lines")
+        XCTAssertEqual(d.marks[.white]?.count, 21, "the bridge's own dashes, under our street, and the line across")
+        XCTAssertTrue(d.covers(car.point))
+        XCTAssertFalse(d.covers(p(20, 0)))
+
+        for y in stride(from: 0.0, through: 60, by: 4) { detail.follow(DrivePose(x: 90, y: 200 + y, h: 0)) } // away from every road
+        XCTAssertTrue(LaneDetail().drawing(around: car, path: [Double](repeating: 0, count: 8)).isEmpty)
+    }
     func testLateTilesAndJumps() {
         check(drive([up, deck, street], 0, 690, late: { $0 >= 1 ? Double($0) * Self.size + 60 : 0 }), "tiles 60 m late") { x in
             x.truncatingRemainder(dividingBy: Self.size) > 62 || x < Self.size ? Self.ramp(x) : nil

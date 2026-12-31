@@ -5,8 +5,8 @@ struct ADASTuning: Equatable {
     enum Anchor: String, CaseIterable { case lane = "Lane", gps = "GPS only" }
     /// Blocks are plain raised shapes, for comparing frame rates. They also stand in if a car model can't be loaded.
     enum CarStyle: String, CaseIterable { case models = "Models", blocks = "Plain blocks" }
-    /// Mapbox's own lanes where they can be read, else our painted road. The other two are for comparing.
-    enum Road: String, CaseIterable { case automatic = "Lanes, then painted", detail = "Mapbox lanes only", painted = "Painted only" }
+    /// Lanes drawn by this app from Mapbox's lane data, and a painted road where there is none. The other two are for comparing: the Standard style's own drawing of the lanes, and no lanes.
+    enum Road: String, CaseIterable { case automatic = "Lanes, then painted", mapbox = "Drawn by Mapbox", painted = "Painted only" }
     enum CountSource: String, CaseIterable { case mapboxFirst = "Mapbox, then comma", commaOnly = "Comma only" }
 
     var anchor = Anchor.lane
@@ -103,7 +103,9 @@ final class ADASTelemetry {
     /// How far right of the steadied position the car is drawn, and how far ahead of it after a corner.
     private(set) var shift: Double?
     private(set) var forward = 0.0
-    /// 1 where Mapbox draws the lane lines itself, so openpilot's can go.
+    /// The driver sets it while real lanes are on the map: only then may openpilot's lines go.
+    var areLanesOnMap = false
+    /// 1 where the map shows the lane lines, so openpilot's can go.
     private(set) var mapDrawsLanes = 0.0
     private(set) var trail: [(pose: DrivePose, corner: Int)] = []
     /// The mapped line's distance by GPS, and seconds since the map last gave one.
@@ -153,7 +155,7 @@ final class ADASTelemetry {
     func reset() {
         let kept = (tuning, roads, laneDetail)
         frame = nil; smoothed = nil; opacity = 0; age = 0; pose = nil; plane = nil; positionSource = .none; choice = nil; roadLine = nil
-        filter = PoseFilter(kept.0.pose); chooser = LaneChooser(); cut = nil; shift = nil; forward = 0; mapDrawsLanes = 0; trail = []; nearLine = nil
+        filter = PoseFilter(kept.0.pose); chooser = LaneChooser(); cut = nil; shift = nil; forward = 0; mapDrawsLanes = 0; areLanesOnMap = false; trail = []; nearLine = nil
         sinceMapped = 99; curb = []; time = nil; arrived = nil; clocks = []; lag = 0; phone = nil; phoneUsed = nil; apartSince = nil
         startAgain()
         cars = []
@@ -431,7 +433,7 @@ final class ADASTelemetry {
         s.engaged = ADASMath.lerp(s.engaged, isEngaged, share(0.15))
         s.steering = ADASMath.lerp(s.steering, isSteering, share(0.15))
         s.blinker = ADASMath.lerp(s.blinker, isBlinking, share(0.15))
-        mapDrawsLanes = ADASMath.lerp(mapDrawsLanes, cut != nil && laneDetail?.isHere == true ? 1 : 0, share(0.08))
+        mapDrawsLanes = ADASMath.lerp(mapDrawsLanes, areLanesOnMap && cut != nil && laneDetail?.isHere == true ? 1 : 0, share(0.08))
         follow(f, late: late, turned: turned, speed: s.speed, sideways: sideways, along: along, at: now, dt)
         s.cars = cars.map(\.car)
         smoothed = s

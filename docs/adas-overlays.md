@@ -6,23 +6,22 @@ The Drive Map shows openpilot's planned path, its lane lines and the cars it see
 
 ## What has run
 
-`adas-overlays` builds in Xcode 27 and runs in the iOS 27 simulator, with Mapbox Maps 11.16. This branch, `adas-lane-detail`, has the newer Mapbox packages and more. It builds in Xcode 27. Mapbox's lanes have not been seen in the app yet.
+`adas-overlays` builds in Xcode 27 and runs in the iOS 27 simulator, with Mapbox Maps 11.16. This branch, `adas-lane-detail`, has the newer Mapbox packages and more. It builds in Xcode 27. There the app reads Mapbox's lanes. Its own drawing of them has not been seen on a Mac yet.
 
 | | |
 | :--- | :--- |
-| Packets, decryption, position, lane choice, road and overlay shapes | Compiled on Linux. 58 unit tests pass, and position and lanes match the plan's browser demo |
+| Packets, decryption, position, lane choice, road and overlay shapes | Compiled on Linux. 59 unit tests pass, and position and lanes match the plan's browser demo |
 | Sorting Mapbox's lane tiles | Tested on Mapbox's public sample tiles |
-| Reading and drawing them on iOS, map drawing, simulator link | Compiled only against hand-written stand-ins for Apple's and Mapbox's frameworks |
+| Map, cars, path, simulator link, reading the lane tiles | An earlier version ran in the iOS Simulator |
+| Drawing the lanes on iOS, and the newest changes to the map code | Compiled only against hand-written stand-ins for Apple's and Mapbox's frameworks. Not seen on a Mac yet |
 | The calls that changed between the Mapbox versions | Compared in the SDKs' source. Parts that ship as binaries couldn't be compared |
 | Overlay during directions, `NavigationModel`, `MapboxDriveView`, `NavigationHome` | Checked for syntax |
 | **An iPhone, CarPlay, a comma's Bluetooth or a car** | **Never** |
 
 Unconfirmed until it runs with Mapbox's real binaries:
 
-- whether iOS lets an app read the lane tiles at all (`MapboxLaneDetail`)
-- the names of the layer and tile fields in those answers
-- a line cap taken from each feature, and the drawing order of raised lines
-- road heights at a real interchange
+- why the Standard style itself draws no lanes on iOS
+- shapes lifted onto raised roads
 
 Expect to fix a few compile errors first.
 
@@ -72,14 +71,14 @@ If the stream stops, the overlay fades within about a second and the usual map r
 
 ## The road
 
-Where Mapbox has lane detail, its own lanes show and the overlay follows its road heights. Where Mapbox has none, the app paints a road:
+Where Mapbox has lane detail, the app draws those lanes from Mapbox's data: the road surface, islands, and white and yellow lines, solid or dashed. All of it is flat, with the car's own road on top of any road it crosses. Where Mapbox has none, or before its lanes have arrived, the app paints a road:
 
 - along the mapped line, as wide as the lanes that are known
 - along the car's own track and path, with the lanes beside it that other cars have used in the last few seconds. This covers corners, ramps and turn lanes that the map doesn't have.
 
 The painted lane lines follow the ones that openpilot sees, and give way to them ahead of the car. Paint is never see-through on a mapped road. It narrows and ends on top of Mapbox's own road.
 
-**Known limits.** On a road below street level the overlay stays at street level. The satellite map has no lane detail and no painted road. On a raised road with the overlay off, the app's usual route line stays on the ground.
+**Known limits.** Bridges and ramps are drawn flat, like the rest of the map. The satellite map has no lane detail and no painted road.
 
 ## Directions
 
@@ -101,7 +100,7 @@ The script joins the parts and shrinks the picture, so that a car takes 4 or 5 d
 ## Mapbox
 
 - **Versions:** Maps SDK 11.37.1 and Navigation SDK 3.37.1, both exact. Each Navigation SDK takes exactly one Maps SDK, so update them together. Lane detail needs Maps 11.30 or later.
-- **Lane detail:** `showHdRoads` in the Standard style, from zoom 16, where Mapbox has it. They are always on with the overlay. To know where the lanes are, the app reads the same tiles through a layer that can't be seen. If that fails, it can't tell where Mapbox has lanes, so it paints no road at all.
+- **Lane detail:** the app reads the Standard style's lane tiles through a layer that can't be seen, and draws them itself. The style can draw them too (`showHdRoads`, with raised roads), but it showed nothing in the first tries on iOS, though the same style does in a browser. **Drawn by Mapbox** in the tuning screen switches to it, to find out why. Shapes lifted onto raised roads belong to that mode only, and have not been seen on iOS either.
 - **Lane counts:** they come from the active route, else the Navigation SDK's road graph, else the Directions service. The road graph is a public beta, and Mapbox may change its terms or price.
 - **Cost:** at most 300 Directions requests an hour and 20,000 a month, and 4 free-drive trips an hour and 500 a month, on this phone. Other apps on the same token count too. Check them against your plan at Mapbox.
 - **Storage:** no answer from Mapbox is saved.

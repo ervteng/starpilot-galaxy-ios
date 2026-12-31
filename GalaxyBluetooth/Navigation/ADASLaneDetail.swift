@@ -164,7 +164,7 @@ final class LaneDetail: LaneDetailSource {
 
     // MARK: Heights
 
-    private static func inside(_ rings: [[ADASPoint]], _ x: Double, _ y: Double) -> Bool {
+    fileprivate static func inside(_ rings: [[ADASPoint]], _ x: Double, _ y: Double) -> Bool {
         var inside = false
         for ring in rings where !ring.isEmpty {
             var j = ring.count - 1
@@ -272,6 +272,79 @@ final class LaneDetail: LaneDetailSource {
             ahead.append(z - ground)
         }
         return (ground, ahead)
+    }
+
+    // MARK: Drawing
+
+    /// The lanes near the car as flat shapes. `own` is the road the car is on, which goes on top of any road that crosses it.
+    struct Drawing {
+        enum Paint: String { case white = "#FFFFFF", yellow = "#E9B949", island = "#D9DCE6" }
+        /// Outer edges, each followed by its holes.
+        var road: [[[ADASPoint]]] = [], ownRoad: [[[ADASPoint]]] = []
+        var marks: [Paint: [[ADASPoint]]] = [:], ownMarks: [Paint: [[ADASPoint]]] = [:]
+        var isEmpty: Bool { road.isEmpty && ownRoad.isEmpty }
+        /// Whether a place is on it, islands aside.
+        func covers(_ p: ADASPoint) -> Bool { ownRoad.contains { LaneDetail.inside($0, p.x, p.y) } || road.contains { LaneDetail.inside($0, p.x, p.y) } }
+    }
+
+    /// `path`: where openpilot plans to go, metres to the left at ADASFrame.pathX. Everything is drawn flat, so heights only say what lies on top of what.
+    func drawing(around pose: DrivePose, path: [Double], roads far: Double = 350, marks near: Double = 180) -> Drawing {
+        var out = Drawing()
+        // Where the car has been and will be, with the height of the road there.
+        var places: [(point: ADASPoint, z: Double)] = self.path.suffix(25).compactMap { step in step.heights.first.map { (step.pose.point, $0.z) } }
+        let ahead = profile(at: pose, path: path)
+        for (i, z) in ahead.ahead.enumerated() where i <= 15 { places.append((pose.place(ahead: Double(i) * 5, left: ADASMath.at(ADASFrame.pathX, path, Double(i) * 5)), ahead.ground + z)) }
+
+        func middle(_ area: Area) -> Double {
+            guard area.elevationID != nil, let outer = area.rings.first, !outer.isEmpty else { return 0 }
+            let p = outer[outer.count / 2]
+            return height(id: area.elevationID, own: area.curve, p.x, p.y) ?? 0
+        }
+        var isOwn: [Bool] = []
+        let around = areas.filter { $0.box.contains(pose.x, pose.y, margin: far) }, levels = around.map(middle)
+        for area in around {
+            let own = places.contains { place in
+                area.box.contains(place.point.x, place.point.y) && Self.inside(area.rings, place.point.x, place.point.y)
+                    && abs((height(id: area.elevationID, own: area.curve, place.point.x, place.point.y) ?? place.z) - place.z) < 1.5
+            }
+            isOwn.append(own)
+            if area.isOff { if own { out.ownMarks[.island, default: []].append(area.rings[0]) } else { out.marks[.island, default: []].append(area.rings[0]) } }
+            else if own { out.ownRoad.append(area.rings) } else { out.road.append(area.rings) }
+        }
+
+        let raised = around.indices.filter { levels[$0] > 1.5 }, mine = around.indices.filter { isOwn[$0] && !around[$0].isOff }
+        for line in lines where !line.isEdge && line.box.contains(pose.x, pose.y, margin: near) {
+            let paint: Drawing.Paint = line.isYellow ? .yellow : .white, half = line.isYellow ? 0.09 : 0.075
+            var along = 0.0
+            for (a, b) in zip(line.points, line.points.dropFirst()) {
+                let length = a.distance(to: b), start = along
+                along += length
+                let x = (a.x + b.x) / 2, y = (a.y + b.y) / 2
+                guard length > 0.01, hypot(x - pose.x, y - pose.y) < near + length else { continue }
+                let z = height(id: line.elevationID, own: line.curve, x, y) ?? 0
+                func level(_ i: Int) -> Double? {
+                    let area = around[i]
+                    return area.box.contains(x, y) && Self.inside(area.rings, x, y) ? height(id: area.elevationID, own: area.curve, x, y) ?? z : nil
+                }
+                let own = mine.contains { i in level(i).map { abs($0 - z) < 1.5 } ?? false }
+                if !own, raised.contains(where: { i in level(i).map { $0 > z + 2 } ?? false }) { continue } // under a bridge
+                let sx = (b.y - a.y) / length * half, sy = -(b.x - a.x) / length * half
+                func stripe(_ from: Double, _ to: Double) {
+                    let u = from / length, v = to / length
+                    let p = ADASPoint(x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u), q = ADASPoint(x: a.x + (b.x - a.x) * v, y: a.y + (b.y - a.y) * v)
+                    let ring = [ADASPoint(x: p.x + sx, y: p.y + sy), ADASPoint(x: q.x + sx, y: q.y + sy), ADASPoint(x: q.x - sx, y: q.y - sy), ADASPoint(x: p.x - sx, y: p.y - sy)]
+                    if own { out.ownMarks[paint, default: []].append(ring) } else { out.marks[paint, default: []].append(ring) }
+                }
+                if line.isSolid { stripe(0, length); continue }
+                var dash = (start / 9).rounded(.down) * 9 // 3 m of paint in every 9
+                while dash < along {
+                    let from = max(start, dash), to = min(along, dash + 3)
+                    if to - from > 0.05 { stripe(from - start, to - start) }
+                    dash += 9
+                }
+            }
+        }
+        return out
     }
 
     // MARK: Lanes

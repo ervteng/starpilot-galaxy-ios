@@ -160,7 +160,26 @@ def is_blank(rows):
   return statistics.pstdev(light) < 5 or max(steps.count(colour) for colour in set(steps)) / len(steps) > .96
 
 
-def picture(phone, path, state, screen, guided=False):
+ROAD, NEAR = (185, 191, 212), 48
+
+
+def looks(rows, state, look):
+  """What the picture itself shows, by day and on a wide screen: road on both sides of our car, and the path ahead of it."""
+  height, width = len(rows), len(rows[0])
+  if not state or width < height or look != "light":
+    return []
+  bad, at = [], lambda x, y: rows[min(height - 1, int(y * height))][min(width - 1, int(x * width))]
+  beside = [any(max(abs(a - b) for a, b in zip(at(.5 + side * dx, .77), ROAD)) < NEAR for dx in (.032, .038, .044)) for side in (-1, 1)]
+  if not all(beside):
+    bad.append("the ground beside our car isn't road in the picture")
+  if state.get("pathReach", 0) > 15 and state.get("pathTone") == "clear":
+    ahead = [at(.5 + dx / 100, y / 100) for y in range(45, 73) for dx in range(-25, 26)]
+    if sum(b > r + 45 and g > r + 45 and g > b - 45 for r, g, b in ahead) < 4:
+      bad.append("the path doesn't show in the picture")
+  return bad
+
+
+def picture(phone, path, state, screen, look="", guided=False):
   bad = link.problems(state, screen, guided)
   shot = simctl("io", phone[1], "screenshot", "--type=png", path, check=False)
   if shot.returncode or not path.is_file():
@@ -170,8 +189,11 @@ def picture(phone, path, state, screen, guided=False):
   small = path.with_suffix(".small.png")
   run("sips", "-Z", "120", path, "--out", small, quiet=True, check=False)
   try:
-    if is_blank(pixels(small)):
+    rows = pixels(small)
+    if is_blank(rows):
       bad.append("the picture is one flat colour")
+    elif screen in ("drive-map", "car-map"):
+      bad += looks(rows, state, look)
   except (OSError, ValueError, zlib.error) as error:
     bad.append(f"the picture could not be checked ({error}): look at it")
   small.unlink(missing_ok=True)
@@ -203,21 +225,23 @@ def drive(args):
   if not token():
     print(f"There is no Mapbox token in {TOKEN}, so the map will be empty. docs/simulator.md says how its owner adds one.")
   bundle, comma, album = build(phone, args), link.Comma(args.port, phone[1]), Album(args, phone, "invented" in Path(args.log[0]).name)
-  for look in args.look.split(","):
-    for screen in args.screen.split(","):
-      launch(phone, bundle, comma, screen, look, args.road)
-      now = None
-      for moment in moments:
-        path, bad, state = album.folder / f"ios{phone[0][0]}-{screen}-{look}-{moment.time:05.1f}s-{moment.name}.png", ["not taken"], None
-        comma.seek(log, moment.time, now=now)
-        now = moment.time
-        comma.hold()
-        for attempt in range(2):                                    # map tiles are often there the second time
-          state = comma.ready()
-          bad = picture(phone, path, state, screen)
-          if not bad or state is None:
-            break
-        album.add(path, moment.why, bad, state)
+  rounds = [(look, screen, args.road, moments) for look in args.look.split(",") for screen in args.screen.split(",")]
+  if args.compare:
+    rounds.append((*rounds[0][:2], "mapbox", moments[:1]))
+  for look, screen, road, wanted in rounds:
+    launch(phone, bundle, comma, screen, look, road)
+    now = None
+    for moment in wanted:
+      path, bad, state = album.folder / f"ios{phone[0][0]}-{screen}-{look}-{moment.time:05.1f}s-{moment.name}{'' if road == 'auto' else '-' + road}.png", ["not taken"], None
+      comma.seek(log, moment.time, now=now)
+      now = moment.time
+      comma.hold()
+      for attempt in range(2):                                    # map tiles are often there the second time
+        state = comma.ready()
+        bad = picture(phone, path, state, screen, look)
+        if not bad or state is None:
+          break
+      album.add(path, moment.why, bad, state)
   comma.close()
   return album.close()
 
@@ -284,7 +308,7 @@ def guided(args):
         comma.hold()
         state = comma.ready()
         path = album.folder / f"{start}-{moment.time:05.1f}s-{moment.name}.png"
-        bad = picture(phone, path, state, screen, guided=True)
+        bad = picture(phone, path, state, screen, look, guided=True)
         if state:
           said, along = state.pop("instruction", ""), max((along for fix, along, _ in followed if fix.time <= moment.time), default=0)
           state["maneuver"] = "right" if said in route.says(along) else "wrong"
@@ -412,9 +436,11 @@ def main():
     task.add_argument("--at", type=float, action="append", default=[], metavar="SECONDS", help="a moment of your own, and again for more. Otherwise the best ones are found")
     task.add_argument("--screen", default={"drive": "car-map", "guided": "navigation", "watch": "drive-map"}[name])
     task.set_defaults(look="light")
-    task.add_argument("--road", choices=("auto", "detail", "painted"), default="auto", help="Mapbox's own lanes where it has them (auto), only those, or always the painted road")
+    task.add_argument("--road", choices=("auto", "mapbox", "painted"), default="auto", help="lanes drawn by the app from Mapbox's data (auto), the same lanes as Mapbox draws them, or always the painted road")
     if name != "watch":
       task.add_argument("--full", action="store_true", help="every moment, both screens, light and dark. Slow")
+    if name == "drive":
+      task.add_argument("--compare", action="store_true", help="then the first moment once more, with Mapbox's own drawing of the lanes")
     if name == "guided":
       task.add_argument("--route", choices=("router", "log"), help="directions from the app's router, or made from the log for a road that no router knows")
       task.add_argument("--name", default="Destination")

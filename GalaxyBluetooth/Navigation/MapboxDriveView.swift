@@ -705,7 +705,7 @@ struct MapboxDriveMap: View {
                         }
                     }
                 }
-                .mapStyle(basemap == .studio ? MapboxMaps.MapStyle(uri: GalaxyBasemap.studioURI(studioStyle) ?? .standard) : styleOptions.style(basemap: basemap, dark: colorScheme == .dark, labels: labels, places: showPlaces, driving: driving, adas: adas))
+                .mapStyle(basemap == .studio ? MapboxMaps.MapStyle(uri: GalaxyBasemap.studioURI(studioStyle) ?? .standard) : styleOptions.style(basemap: basemap, dark: colorScheme == .dark, labels: labels, places: showPlaces, driving: driving, adas: adas, mapboxLanes: adasEnabled && showsADAS && stream.telemetry.tuning.road == .mapbox))
                 .frameRate(range: carDisplay.map { min(30, $0.maximumFPS)...$0.maximumFPS }, preferred: carDisplay?.maximumFPS)
                 .usesSafeAreaInsetsAsPadding(!anchored)
                 .ornamentOptions(mapOrnaments(headerInset: headerInset, panel: panel, trailingInset: insets.trailing))
@@ -964,7 +964,7 @@ private struct BasemapOptions: Codable, Equatable {
         (try? JSONDecoder().decode(Self.self, from: data)) ?? Self()
     }
     var showRoadsAndTransit = true
-    func style(basemap: GalaxyBasemap, dark: Bool, labels: PointLabels, places: Bool, driving: Bool, adas: Bool = false) -> MapboxMaps.MapStyle {
+    func style(basemap: GalaxyBasemap, dark: Bool, labels: PointLabels, places: Bool, driving: Bool, adas: Bool = false, mapboxLanes: Bool = false) -> MapboxMaps.MapStyle {
         // Night is nearly black this close up, so ADAS mode uses dusk. One road colour for all, so that the painted road matches.
         let night = adas ? "dusk" : "night", roads = adas ? colors["Roads"] ?? ADASMapDriver.roadColor : nil
         if basemap == .standardSatellite {
@@ -997,7 +997,7 @@ private struct BasemapOptions: Codable, Equatable {
             colorBuildingHighlight: colors["BuildingHighlight"].map { StyleColor(rawValue: $0) },
             colorBuildingSelect: colors["BuildingSelect"].map { StyleColor(rawValue: $0) },
             colorGreenspace: colors["Greenspace"].map { StyleColor(rawValue: $0) },
-            colorHdRoads: roads.map { StyleColor(rawValue: $0) },
+            colorHdRoads: StyleColor(rawValue: colors["Roads"] ?? ADASMapDriver.roadColor),
             colorModePointOfInterestLabels: .init(rawValue: mode),
             colorMotorways: (roads ?? colors["Motorways"]).map { StyleColor(rawValue: $0) },
             colorPlaceLabelHighlight: colors["PlaceLabelHighlight"].map { StyleColor(rawValue: $0) },
@@ -1009,7 +1009,7 @@ private struct BasemapOptions: Codable, Equatable {
             colorTrunks: (roads ?? colors["Trunks"]).map { StyleColor(rawValue: $0) },
             colorWater: colors["Water"].map { StyleColor(rawValue: $0) },
             densityPointOfInterestLabels: labels == .automatic && driving ? min(1, density) : density,
-            roadsBrightness: brightness, showAdminBoundaries: showAdminBoundaries, showHdRoads: adas,
+            roadsBrightness: brightness, showAdminBoundaries: showAdminBoundaries, showHdRoads: mapboxLanes,
             showLandmarkIconLabels: showLandmarkIconLabels, showLandmarkIcons: showLandmarkIcons,
             themeData: theme == "custom" && !themeData.isEmpty ? themeData : nil)
     }
