@@ -265,9 +265,17 @@ final class ADASLink: ObservableObject {
         }
         stream.timing = ADASTiming(at: ADASStream.now)
         guard let map else { return }
-        map.onRenderFrameFinished.observe { _ in MainActor.assumeIsolated { ADASStream.shared.timing?.mapFrames += 1 } }.store(in: &measuring)
+        map.onRenderFrameFinished.observe { event in
+            // The event has dates, and everything else here goes by the clock that never jumps.
+            let ago = max(0, -event.timeInterval.end.timeIntervalSinceNow), took = event.timeInterval.end.timeIntervalSince(event.timeInterval.begin)
+            MainActor.assumeIsolated { let end = ADASStream.now - ago; ADASStream.shared.timing?.addMapFrame(from: end - took, to: end) }
+        }.store(in: &measuring)
         map.onSourceDataLoaded.observe { event in
-            MainActor.assumeIsolated { if let id = event.dataId { ADASStream.shared.timing?.loaded(id, at: ADASStream.now) } }
+            MainActor.assumeIsolated {
+                let now = ADASStream.now
+                if let id = event.dataId { ADASStream.shared.timing?.loaded(id, at: now) }
+                else if event.tileId != nil, !event.sourceId.hasPrefix("adas-") || event.sourceId == MapboxLaneDetail.id { ADASStream.shared.timing?.note(.tilesCame, from: now, to: now) }
+            }
         }.store(in: &measuring)
         map.collectPerformanceStatistics(PerformanceStatisticsOptions([.perFrame, .cumulative], samplingDurationMillis: 5000)) { found in
             // Names of layers and groups of the style, and milliseconds. No places.

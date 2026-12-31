@@ -63,7 +63,7 @@ final class ADASStream: ObservableObject {
 #if DEBUG
         guard timing != nil else { return work() }
         let start = Self.now
-        defer { timing?.add(part, Self.now - start) }
+        defer { let end = Self.now; timing?.add(part, end - start, at: end) }
 #endif
         return work()
     }
@@ -109,7 +109,7 @@ final class ADASStream: ObservableObject {
         received += 1
         let real = Self.now
 #if DEBUG
-        if timing != nil, !isHeld { timing?.addPacket(behind: clock(real) - frame.stamp) }
+        if timing != nil, !isHeld { timing?.addPacket(behind: clock(real) - frame.stamp, at: real) }
 #endif
         if real - lastPacket > 60 { telemetry.reset() }
         lastPacket = real

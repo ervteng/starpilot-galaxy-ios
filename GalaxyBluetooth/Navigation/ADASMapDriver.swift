@@ -28,9 +28,11 @@ final class ADASMapDriver: ObservableObject {
     static let roadColor = "#B9BFD4"
     private enum ID {
         static let road = "adas-road-source", path = "adas-path-source", models = "adas-leads-source", blocks = "adas-blocks-source", labels = "adas-labels-source", raised = "adas-raised-source", lanes = "adas-lanes-source", guide = "adas-route-source"
-        static let roadLayer = "adas-road", marks = "adas-marks", ground = "adas-ground", modelLayer = "adas-cars", blockLayer = "adas-car-blocks", label = "adas-labels", raisedLayer = "adas-raised", guideLayer = "adas-route", raisedGuide = "adas-route-raised"
+        static let roadLayer = "adas-road", marks = "adas-marks", ground = "adas-ground", modelLayer = "adas-cars", blockLayer = "adas-car-blocks", label = "adas-labels", guideLayer = "adas-route", raisedGuide = "adas-route-raised"
         static let lanesLayer = "adas-lanes", laneMarks = "adas-lane-marks", ownLanes = "adas-own-lanes", ownLaneMarks = "adas-own-lane-marks"
         static let route = "galaxy-selected-route"
+        /// The map draws each place only once for a whole layer of lifted shapes, so shapes that lie on one another get a layer each, from the bottom up.
+        static let raisedLayers = (0..<ADASShape.tiers).map { "adas-raised-\($0)" }
         static let sources = [road, path, models, blocks, labels, raised, guide, lanes]
     }
 
@@ -218,6 +220,9 @@ final class ADASMapDriver: ObservableObject {
 
     // MARK: Drawing
 
+    /// Where Mapbox draws raised roads, everything on the ground is lifted a hand's width, so that a bridge above hides it, as it hides the cars.
+    private var stands: Bool { lanes.isShown && raises == .fills }
+
     private func draw(_ map: MapboxMap, _ telemetry: ADASTelemetry, pose: DrivePose, plane: ADASPlane, zoom: Double, screen: Screen, dt: Double) {
         func ring(_ points: [ADASPoint]) -> Geometry {
             var corners = points.map { point in
@@ -231,13 +236,13 @@ final class ADASMapDriver: ObservableObject {
             var feature = Feature(geometry: ring(shape.ring))
             feature.properties = ["kind": .string(shape.kind.rawValue), "opacity": .number(shape.opacity)]
             if let color = shape.color { feature.properties?["color"] = .string(color.css) }
-            if let height = shape.height { feature.properties?["z"] = .number(height) }
+            if let height = shape.height { feature.properties?["z"] = .number(height); feature.properties?["tier"] = .number(Double(shape.tier)) }
             return feature
         }
         stream.timed(.road) { drawRoad(map, telemetry, pose: pose, plane: plane, screen: screen, dt: dt, feature: feature) }
         let scale = ADASOverlayGeometry.Scale(latitude: plane.coordinate(pose.point).latitude, zoom: zoom, pitch: telemetry.tuning.cameraPitch, height: 240)
         stream.timed(.route) { guide(map, pose: pose, plane: plane, screen: screen, eye: scale.eye(behind: pose, on: lift.ground)) }
-        let geometry = stream.timed(.shapes) { ADASOverlayGeometry(telemetry, scale: scale, lift: lift) }
+        let geometry = stream.timed(.shapes) { ADASOverlayGeometry(telemetry, scale: scale, lift: lift, stands: stands) }
         stream.timed(.sending) { send(geometry, to: map, telemetry, pose: pose, plane: plane, screen: screen, ring: ring, feature: feature) }
         isDrawn = true
     }
@@ -270,8 +275,9 @@ final class ADASMapDriver: ObservableObject {
     private func send(_ geometry: ADASOverlayGeometry, to map: MapboxMap, _ telemetry: ADASTelemetry, pose: DrivePose, plane: ADASPlane, screen: Screen,
                       ring: ([ADASPoint]) -> Geometry, feature: (ADASShape) -> Feature) {
         isPathDrawn = geometry.shapes.contains { $0.kind == .path }
-        set(map, ID.path, lift.isRaised ? [] : geometry.shapes.map(feature))
-        if lift.isRaised || isDrawnRaised { set(map, ID.raised, lift.isRaised ? geometry.shapes.map { feature(raises == .blocks ? Self.solid($0, on: screen.roadColor) : $0) } : []) }
+        let isUp = lift.isRaised || stands
+        set(map, ID.path, isUp ? [] : geometry.shapes.map(feature))
+        if isUp || filled.contains(ID.raised) { set(map, ID.raised, isUp ? geometry.shapes.map { feature(raises == .blocks ? Self.solid($0, on: screen.roadColor) : $0) } : []) }
         if lift.isRaised != isDrawnRaised {
             isDrawnRaised = lift.isRaised
             try? map.updateLayer(withId: ID.label, type: SymbolLayer.self) { layer in
@@ -389,7 +395,7 @@ final class ADASMapDriver: ObservableObject {
             route = (screen.route, plane, ADASRoute(screen.route.map { ($0.latitude, $0.longitude) }, plane: plane))
         }
         let detail = stream.laneDetail, isRaised = isOnDetail && lanes.isShown
-        let line = route?.line.map { ADASRouteLine($0, at: pose, lift: lift) { isRaised ? detail.height(at: $0, near: $1, within: 8) : nil } }
+        let line = route?.line.map { ADASRouteLine($0, at: pose, lift: lift, stands: stands) { isRaised ? detail.height(at: $0, near: $1, within: 8) : nil } }
         guard let line, line.points.count > 1 else {
             if isRouteDrawn { set(map, ID.guide, []) }
             isRouteDrawn = false
@@ -559,7 +565,7 @@ final class ADASMapDriver: ObservableObject {
         do {
             do { try addRaised(map) } catch where raises == .fills {
                 stream.onEvent?("ADAS shapes for raised roads could not be lifted, using blocks: \(error)")
-                for id in [ID.raisedGuide, ID.raisedLayer] where map.layerExists(withId: id) { try map.removeLayer(withId: id) }
+                for id in [ID.raisedGuide] + ID.raisedLayers where map.layerExists(withId: id) { try map.removeLayer(withId: id) }
                 raises = .blocks
                 try addRaised(map)
             }
@@ -629,8 +635,8 @@ final class ADASMapDriver: ObservableObject {
     }
 
     private func addRaised(_ map: MapboxMap) throws {
-        for (id, source) in [(ID.raisedGuide, ID.guide), (ID.raisedLayer, ID.raised)] {
-            let isGuide = id == ID.raisedGuide, z = Exp(.get) { "z" }, color = isGuide ? nil : Exp(.toColor) { Exp(.get) { "color" } }
+        for (tier, id) in ([ID.raisedGuide] + ID.raisedLayers).enumerated() {
+            let isGuide = tier == 0, source = isGuide ? ID.guide : ID.raised, z = Exp(.get) { "z" }, color = isGuide ? nil : Exp(.toColor) { Exp(.get) { "color" } }
             if raises == .fills {
                 var fill = FillLayer(id: id, source: source)
                 fill.slot = .middle
@@ -638,7 +644,7 @@ final class ADASMapDriver: ObservableObject {
                 fill.fillOpacity = .expression(Exp(.get) { "opacity" })
                 fill.fillEmissiveStrength = .constant(1)
                 fill.fillAntialias = .constant(false)
-                if let color { fill.fillColor = .expression(color) } else { fill.filter = Exp(.eq) { Exp(.get) { "road" }; "raised" } }
+                if let color { fill.fillColor = .expression(color); fill.filter = Exp(.eq) { Exp(.get) { "tier" }; Double(tier - 1) } } else { fill.filter = Exp(.eq) { Exp(.get) { "road" }; "raised" } }
                 try map.addLayer(fill)
             } else {
                 var block = FillExtrusionLayer(id: id, source: source)
@@ -648,7 +654,7 @@ final class ADASMapDriver: ObservableObject {
                 block.fillExtrusionVerticalGradient = .constant(false)
                 block.fillExtrusionEmissiveStrength = .constant(1)
                 block.fillExtrusionCastShadows = .constant(false)
-                if let color { block.fillExtrusionColor = .expression(color) } else { block.filter = Exp(.eq) { Exp(.get) { "road" }; "raised" } }
+                if let color { block.fillExtrusionColor = .expression(color); block.filter = Exp(.eq) { Exp(.get) { "tier" }; Double(tier - 1) } } else { block.filter = Exp(.eq) { Exp(.get) { "road" }; "raised" } }
                 try map.addLayer(block)
             }
         }
@@ -720,7 +726,7 @@ struct ADASFrameClock: UIViewRepresentable {
     static func dismantleUIView(_ view: ClockView, coordinator: ()) { view.stop() }
     private func update(_ view: ClockView) {
 #if DEBUG
-        ADASStream.shared.timing?.viewUpdates += 1
+        ADASStream.shared.timing?.addView(at: ADASStream.now)
 #endif
         view.onFrame = onFrame
         view.framesPerSecond = framesPerSecond

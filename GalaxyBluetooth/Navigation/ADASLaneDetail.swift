@@ -26,11 +26,14 @@ protocol LaneDetailSource: AnyObject {
     func follow(_ pose: DrivePose)
     /// drawn: how far right of the pose the car was last drawn. allowed: lane counts the comma's map allows, to settle a doubtful outer lane.
     func cut(at pose: DrivePose, side: Double, drawn: Double, allowed: [Int]?) -> LaneCut?
+    /// Whether traffic at a place comes the other way, seen from the pose's bearing. Nil when the lines don't say.
+    func isOncoming(at pose: DrivePose, side: Double) -> Bool?
     func restart()
     /// Metres are measured from another place now.
     func use(_ plane: ADASPlane)
 }
 extension LaneDetailSource {
+    func isOncoming(at pose: DrivePose, side: Double) -> Bool? { nil }
     func use(_ plane: ADASPlane) {}
 }
 
@@ -100,6 +103,9 @@ final class LaneDetail: LaneDetailSource {
     private static let edges: Set<String> = ["edge", "road_island", "road_island_green", "bridge", "hatched_area", "non_driving_area", "parking_area"]
     private static let offRoad: Set<String> = ["road_island", "road_island_green", "hatched_area", "non_driving_area", "parking_area"]
 
+    /// Lines of other kinds, such as crossings and arrows, aren't used.
+    static func usesLine(_ kind: String) -> Bool { kind == "lanes" || edges.contains(kind) }
+
     // MARK: Tiles
 
     func has(tile: String) -> Bool { tiles[tile] != nil }
@@ -128,7 +134,7 @@ final class LaneDetail: LaneDetailSource {
             switch (feature.layer, feature.shape) {
             case ("hd_road_line", .lines(let all)):
                 let edge = Self.edges.contains(kind)
-                guard edge || kind == "lanes" else { continue }
+                guard Self.usesLine(kind) else { continue }
                 let type = (feature.properties["line_type"] ?? feature.properties["type"]) as? String ?? ""
                 for points in all where points.count > 1 {
                     tile.lines.append(Line(points: points, box: Box(points), isEdge: edge, isYellow: feature.properties["color"] as? String == "yellow",
@@ -365,7 +371,8 @@ final class LaneDetail: LaneDetailSource {
         var doubtful: [(index: Int, isLane: Bool?)] = []
     }
 
-    func cut(at pose: DrivePose, side: Double, drawn: Double, allowed: [Int]?) -> LaneCut? {
+    /// The lanes across the road at a place, in groups that end at yellow lines and at edges.
+    private func runs(at pose: DrivePose, side: Double, allowed: [Int]?) -> [Run] {
         let x = pose.x, y = pose.y, s = sin(pose.h), k = cos(pose.h)
         let near = areas.filter { $0.box.contains(x, y, margin: 30) }
         func isRoad(_ off: Double) -> Bool {
@@ -413,6 +420,26 @@ final class LaneDetail: LaneDetailSource {
             run.right = q
             runs.append(run)
         }
+        return runs
+    }
+
+    /// A yellow line has oncoming traffic on its other side, or is the inner edge of a one-way road. So a car with yellow only on its outer side comes the other way.
+    /// It looks at the car and a little past it as well, because a car that waits at a junction stands where the lines have just ended. Between two yellow lines nothing is certain.
+    func isOncoming(at pose: DrivePose, side: Double) -> Bool? {
+        var answer: Bool?
+        for ahead in [0.0, 6, 12] {
+            let place = pose.place(ahead: ahead, left: 0)
+            guard let run = runs(at: DrivePose(x: place.x, y: place.y, h: pose.h), side: side, allowed: nil).first(where: { !$0.centres.isEmpty && $0.left.from < 0 && $0.right.to > 0 }) else { continue }
+            let inner = side > 0 ? run.left : run.right, outer = side > 0 ? run.right : run.left
+            guard inner.isYellow != outer.isYellow else { continue }
+            if let answer, answer != outer.isYellow { return nil }
+            answer = outer.isYellow
+        }
+        return answer
+    }
+
+    func cut(at pose: DrivePose, side: Double, drawn: Double, allowed: [Int]?) -> LaneCut? {
+        var runs = runs(at: pose, side: side, allowed: allowed)
         for i in runs.indices {
             for gap in runs[i].doubtful.reversed() {
                 let n = runs[i].centres.count, counts = allowed ?? []

@@ -13,12 +13,13 @@ struct ADASRouteLine: Equatable {
 
     /// Every 8 m, and closer together in a bend.
     private(set) var points: [ADASPoint] = []
-    /// Metres above the ground for each point, or nil on a flat road.
+    /// Metres above the ground for each point, or nil on a flat road. With `stands` a flat one has them too, to go behind a bridge above it.
     private(set) var heights: [Double]?
 
     /// Nothing when the car isn't on the route. `height` finds a road's height close to a place whose height is known.
-    init(_ route: ADASRoute, at pose: DrivePose, lift: ADASLift = ADASLift(), height: (DrivePose, Double) -> Double? = { _, _ in nil }) {
+    init(_ route: ADASRoute, at pose: DrivePose, lift: ADASLift = ADASLift(), stands: Bool = false, height: (DrivePose, Double) -> Double? = { _, _ in nil }) {
         guard let place = route.snap(pose) else { return }
+        let stands = stands || lift.isRaised
         let start = max(0, place.along - Self.behind), end = min(route.length, place.along + Self.reach), count = Int((end - start) / Self.step)
         guard count > 0 else { return }
         // How far right of the rounded line the car is. In a corner that isn't the same as right of the router's.
@@ -30,7 +31,7 @@ struct ADASRouteLine: Equatable {
         var heights: [Double] = [], z = 0.0, last: DrivePose?
         for i in 0...count {
             let along = start + Double(i) * Self.step, ahead = along - place.along, there = spot(along)
-            if lift.isRaised {
+            if stands {
                 if ahead <= 75 { z = lift.at(ahead) } else { z = max(0, height(there, z) ?? z) }
             }
             let next = z + 0.05 // on the road and under the path
@@ -41,13 +42,13 @@ struct ADASRouteLine: Equatable {
                 }
             }
             points.append(there.point)
-            if lift.isRaised { heights.append(next) }
+            if stands { heights.append(next) }
             last = there
         }
-        if lift.isRaised { self.heights = heights }
+        if stands { self.heights = heights }
     }
 
-    /// The band on a raised road, as small level steps, for a camera there.
+    /// The band as small level steps, for a camera there.
     func pieces(from eye: ADASEye) -> [ADASShape] {
         guard let heights, points.count > 1 else { return [] }
         let sides = points.indices.map { i -> (ADASPoint, ADASPoint) in

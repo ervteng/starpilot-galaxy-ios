@@ -48,7 +48,7 @@ class Phone:
       action = ["start", f"--speed={speed:.2f}", "--interval=1", point(here), point(there)] if travels else ["set", point(here)]
       began = time.monotonic()
       done = subprocess.run(["xcrun", "simctl", "location", self.udid, *action], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-      self.took.append(time.monotonic() - began)
+      self.took.append((began, time.monotonic() - began))
       if done.returncode and not self.failed:
         self.failed = True
         print("The simulated location can't be set. See: xcrun simctl help location", file=sys.stderr)

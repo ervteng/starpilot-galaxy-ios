@@ -29,11 +29,9 @@ final class MapboxLaneDetail {
     private weak var detail: LaneDetail?
     private var subscriptions = Set<AnyCancelable>()
     private var zooms = Set<Int>()
-    private var isStale = true
+    private var reader = LaneDetailReader()
     private var isReading = false
     private var hasRead = false
-    private var readAt = -Double.infinity
-    private var readFrom: ADASPoint?
     private var isStyleReady = false
     private var applied: (isShown: Bool, color: String)?
     private var checkedAt = -Double.infinity
@@ -84,7 +82,7 @@ final class MapboxLaneDetail {
         setting = "not set"
         problem = nil
         hasRead = false
-        isStale = true
+        reader = LaneDetailReader()
         round += 1
     }
 
@@ -106,7 +104,7 @@ final class MapboxLaneDetail {
         show(road == .automatic, color: color, on: map, at: now)
         if let plane = telemetry.plane, detail.plane != plane {
             detail.use(plane)
-            isStale = true
+            reader = LaneDetailReader()
             round += 1
         }
         if !isHeld { lateTiles = 0 }
@@ -173,11 +171,10 @@ final class MapboxLaneDetail {
         map.onSourceDataLoaded.observe { [weak self] event in
             MainActor.assumeIsolated {
                 guard let self, event.sourceId == Self.id else { return }
-                if let tile = event.tileId {
-                    self.zooms.insert(Int(tile.z))
-                    if self.detail?.has(tile: "\(tile.z)/\(tile.x)/\(tile.y)") == true { return } // it came back from memory
-                }
-                self.isStale = true
+                guard let id = event.tileId else { return self.reader.came(nil) }
+                let tile = LaneDetailReader.Tile(zoom: Int(id.z), x: Int(id.x), y: Int(id.y))
+                self.zooms.insert(tile.zoom)
+                if self.detail?.has(tile: tile.key) != true { self.reader.came(tile) } // it can come back from memory
             }
         }.store(in: &subscriptions)
         do {
@@ -195,20 +192,11 @@ final class MapboxLaneDetail {
     private struct Tile: @unchecked Sendable { let key: String; let box: LaneDetail.Box; let features: [LaneDetail.Feature] }
 
     private func readIfNeeded(_ map: MapboxMap, _ telemetry: ADASTelemetry, _ detail: LaneDetail, at now: Double, isHeld: Bool) {
-        guard !isReading, now - readAt > 0.7, let plane = detail.plane, let place = telemetry.pose?.point else { return }
-        // Tiles can also come from memory, which says nothing.
-        guard isStale || now - readAt > 5 || readFrom.map({ $0.distance(to: place) > 40 }) ?? true else { return }
-        // An answer holds every lane of every loaded tile, thousands of shapes, and handing them over can cost the map a frame.
-        // On a freeway 40 m go by in a second or two, so don't ask for what is known already.
-        if !isStale, let pose = telemetry.pose, let zoom = zooms.max(), LaneDetailTiles.ahead(of: pose, on: plane, zoom: zoom).isSubset(of: detail.tileKeys) {
-            readAt = now
-            readFrom = place
-            return
-        }
+        guard !isReading, let plane = detail.plane, let pose = telemetry.pose,
+              reader.wants(at: now, from: pose, on: plane, known: detail.tileKeys, isPatient: hasRead && isShown && !isHeld) else { return }
+        reader.ask(at: now, from: pose, on: plane)
         isReading = true
-        isStale = false
-        readAt = now
-        readFrom = place
+        let place = pose.point
         let zooms = zooms, known = detail.tileKeys, asked = round
 #if DEBUG
         let began = ADASStream.now
@@ -222,18 +210,28 @@ final class MapboxLaneDetail {
                 return
             }
             let found = Found(features: features)
+#if DEBUG
+            let came = MainActor.assumeIsolated { () -> Double in
+                let now = ADASStream.now
+                ADASStream.shared.timing?.note(.lanesCame, from: now, to: now)
+                return now
+            }
+#endif
             // Thousands of shapes, so not on the main thread.
             DispatchQueue.global(qos: .userInitiated).async {
                 let pieces = found.features.compactMap(Self.piece), sorted = LaneDetailTiles.split(pieces, zooms: zooms)
                 let isUnsorted = sorted.isEmpty && pieces.contains { $0.layer == "hd_road_polygon" }
                 let tiles = sorted.filter { !known.contains($0.key) }
                     .map { Tile(key: $0.key, box: $0.box(on: plane), features: $0.features(on: plane)) }
+#if DEBUG
+                let unused = pieces.filter { $0.layer == "hd_road_line" && !LaneDetail.usesLine($0.properties["class"] as? String ?? "") }.count
+#endif
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         guard let self else { return }
                         self.isReading = false
 #if DEBUG
-                        ADASStream.shared.timing?.addRead(ADASStream.now - began)
+                        ADASStream.shared.timing?.addRead(until: came - began, whole: ADASStream.now - began, shapes: pieces.count, unused: unused)
 #endif
                         guard asked == self.round, let detail = self.detail, detail.plane == plane else { return }
                         if isUnsorted, !self.hasRead { self.state = .unsorted; self.note("\(pieces.count) lane pieces in an unknown order") }
@@ -248,6 +246,7 @@ final class MapboxLaneDetail {
     private func take(_ tiles: [Tile], into detail: LaneDetail, near place: ADASPoint, isHeld: Bool) {
         ADASStream.shared.timed(.tiles) { detail.add(tiles.map { ($0.key, $0.box, $0.features) }) }
         if detail.tileCount > 0 { hasRead = true }
+        reader.answered(known: detail.tileKeys)
         if state == .failed { state = .waiting } // it answers after all
         if isHeld { lateTiles += tiles.filter { $0.box.contains(place.x, place.y, margin: 30) && detail.tileKeys.contains($0.key) }.count }
     }

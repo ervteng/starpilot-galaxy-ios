@@ -85,6 +85,7 @@ It plays 20 s in real time and prints where the time goes, with no places in it.
 | `Our car along the road` | More than a few centimetres is a jitter in our own numbers |
 | `Path and other cars` | How long Mapbox takes to read the shapes. If that varies by a frame or more, they shake against the camera |
 | `Packets` | Late in the app but not on the Mac: the app was busy. Late on both: the Mac was |
+| `Late frames` | What happened while a frame came late, and how often the same thing happens in other frames. A cause shows up in many late frames and in few others |
 
 ### Which moments
 

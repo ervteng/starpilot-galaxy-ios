@@ -352,6 +352,17 @@ class Whole(unittest.TestCase):
     self.assertEqual([message.get("start") for message in asked if message["do"] == "timing"], [True, None])
     self.assertLess(printed.index("handing them"), printed.index("shapes of the path"), "the largest first")
 
+  def test_why_a_frame_was_late(self):
+    answer = {**TIMING, "seconds": 20.0, "frames": 103, "lateWith": {"lanesCame": [1, 10], "mapFrame": [1, 50]},
+              "late": [{"ago": 5.0, "ms": 60.3, "with": ["lanesCame"]}, {"ago": 3.0, "ms": 30.0, "with": []}, {"ago": 1.0, "ms": 26.0, "with": ["mapFrame"]}]}
+    lines = capture.why_late(answer, [(94.9, .137), (97.5, .1), (98.99, .137)], 100.0)
+    self.assertEqual(lines[0], "Late frames, over 25 ms: 3. What happened in them, and in the 99 others:")
+    text = "\n".join(lines)
+    for words in ("handed over its lanes: 1 of 3, and 10% of the others", "was being moved: 2 of 3, and 2% of the time", "nothing that the app or this Mac noticed: 1",
+                  "60.3 ms: Mapbox handed over its lanes, the simulated phone was being moved", "30.0 ms: nothing noticed"):
+      self.assertIn(words, text)
+    self.assertEqual(capture.why_late(TIMING, [], 1.0), ["Late frames, over 25 ms: none"])
+
   def test_a_crash_on_the_way_is_noticed(self):
     code, printed, _ = self.timing("--at", "20", "--seconds", "1", "--whole", crash=30)
     self.assertEqual(code, 1)

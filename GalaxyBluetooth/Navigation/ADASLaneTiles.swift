@@ -75,7 +75,7 @@ enum LaneDetailTiles {
     }
 
     /// 0 to 1 across the world, east and south.
-    private static func world(_ place: LaneDetailPiece.Place) -> (x: Double, y: Double) {
+    fileprivate static func world(_ place: LaneDetailPiece.Place) -> (x: Double, y: Double) {
         let s = sin(min(85, max(-85, place.latitude)) * .pi / 180)
         return (place.longitude / 360 + 0.5, 0.5 - log((1 + s) / (1 - s)) / (4 * .pi))
     }
@@ -128,6 +128,59 @@ enum LaneDetailTiles {
         }
         return all(root).joined(separator: ", ")
     }
+}
+
+/// When to ask the map for its lanes. An answer holds every lane of every loaded tile, thousands of shapes, and handing them over can cost the map a frame.
+/// So it asks for what is near and not known yet, and for the rest only now and then.
+struct LaneDetailReader {
+    struct Tile: Hashable { let zoom, x, y: Int; var key: String { "\(zoom)/\(x)/\(y)" } }
+
+    /// Came in since the last question. `isStale` alone means that nobody knows which.
+    private var news: Set<Tile> = []
+    private var isStale = true
+    private var zoom: Int?
+    private var askedAt = -Double.infinity, lookedAt = -Double.infinity
+    private var askedFrom: ADASPoint?
+    private var asked: Set<String> = []
+    /// Ahead of the car and without a lane when we last asked. No use asking again soon.
+    private var blank: Set<String> = []
+
+    /// The map loaded a tile, or something that it didn't name.
+    mutating func came(_ tile: Tile?) {
+        isStale = true
+        guard let tile else { isUnnamed = true; return }
+        zoom = max(zoom ?? 0, tile.zoom)
+        news.insert(tile)
+    }
+    private var isUnnamed = true
+
+    /// `isPatient` when nothing on screen is drawn from these lanes, so that only the road near the car matters.
+    mutating func wants(at now: Double, from pose: DrivePose, on plane: ADASPlane, known: Set<String>, isPatient: Bool) -> Bool {
+        let since = now - askedAt
+        guard since > 0.7, now - lookedAt > 0.1 else { return false }
+        lookedAt = now
+        if isStale {
+            return !isPatient || isUnnamed || since > 5 || news.contains { tile in
+                let box = LaneDetailTile(zoom: tile.zoom, x: tile.x, y: tile.y, pieces: []).box(on: plane)
+                return stride(from: 0.0, through: 300, by: 50).contains { let p = pose.place(ahead: $0, left: 0); return box.contains(p.x, p.y, margin: 150) }
+            }
+        }
+        // Tiles can also come from memory, which says nothing.
+        guard since > 5 || askedFrom.map({ $0.distance(to: pose.point) > 40 }) ?? true else { return false }
+        guard let zoom else { return true }
+        let missing = LaneDetailTiles.ahead(of: pose, on: plane, zoom: zoom).subtracting(known)
+        return !(since > 5 || !isPatient ? missing : missing.subtracting(blank)).isEmpty
+    }
+
+    mutating func ask(at now: Double, from pose: DrivePose, on plane: ADASPlane) {
+        askedAt = now
+        askedFrom = pose.point
+        asked = zoom.map { LaneDetailTiles.ahead(of: pose, on: plane, zoom: $0) } ?? []
+        news = []
+        isStale = false
+        isUnnamed = false
+    }
+    mutating func answered(known: Set<String>) { blank = asked.subtracting(known) }
 }
 
 /// How high the road is under the car and ahead of it, eased, so that the overlay and the camera climb with it.

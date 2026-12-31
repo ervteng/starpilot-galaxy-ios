@@ -10,6 +10,12 @@ struct ADASShape: Equatable {
     /// 0 to 1 each. The road and its marks take the map's own colour instead.
     var color: ADASColor?
     var height: Double?
+    /// Counts up from the bottom among ovals that share a middle.
+    var nest = 0
+
+    /// What lies on what, for shapes that are lifted: the path, its edges and the lane lines, then the ovals.
+    var tier: Int { switch kind { case .shade, .halo: 2 + nest; case .pathEdge, .lane: 1; default: 0 } }
+    static let tiers = 6
 }
 
 struct ADASColor: Equatable {

@@ -50,6 +50,8 @@ struct LaneChooser {
     static let holdWithoutCount = 3.0
     static let newCountLasts = 1.0
     static let stuckFor = 5.0
+    /// Evidence that says this much against every lane doesn't fit the road, as on a freeway wider than the comma can see across. Then it can't pick a lane.
+    static let contradiction = -3.0
 
     private(set) var road: LaneRoad?
     /// A different count that hasn't lasted long enough to be believed.
@@ -92,7 +94,7 @@ struct LaneChooser {
         if corner { corners += 1; forget(); waited = 0; stuck = 0; withoutCount = 0 }
         guard evidence.width > 0 else { return nil }
         var mapbox = given
-        if let count = mapbox, let comma, Self.best(count, evidence) < -3, Self.best(comma, evidence) > -1 { mapbox = nil } // radar rules out every lane in Mapbox's count
+        if let count = mapbox, let comma, Self.best(count, evidence) < Self.contradiction, Self.best(comma, evidence) > -1 { mapbox = nil } // radar rules out every lane in Mapbox's count
         if let current = lane, moved != 0 { lane = min(lanes - 1, max(0, current + moved)) }
         let from: Source = mapbox == nil ? .comma : .mapbox
         if let next = mapbox ?? comma {
@@ -110,7 +112,7 @@ struct LaneChooser {
         let all = Self.scores(road, evidence), top = all.map(\.value).max() ?? 0
         let odds = all.map { exp($0.value - top) }, sum = odds.reduce(0, +)
         let winner = odds.firstIndex(of: odds.max() ?? 0) ?? 0
-        waited = (all[winner].lane != lane || all[winner].lanes != lanes) && odds[winner] / sum > 0.93 ? waited + dt : 0
+        waited = (all[winner].lane != lane || all[winner].lanes != lanes) && odds[winner] / sum > 0.93 && top > Self.contradiction ? waited + dt : 0
         if waited >= (lane == nil ? 0.5 : 1.5) || (all.count == 1 && lane == nil) { lanes = all[winner].lanes; lane = all[winner].lane; waited = 0 }
         if let lane {
             stuck = 0

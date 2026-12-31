@@ -60,7 +60,33 @@ final class ADASTelemetry {
         /// 0 calm, 1 amber, 2 red. A visual cue, never a collision warning.
         var warning = 0.0
         var isParked = false
+        /// It faces us. Drawn turned around.
+        fileprivate(set) var isOncoming = false
         fileprivate(set) var isSeen = false
+        /// What the lanes on the map say about its place, and whether they were asked yet.
+        fileprivate var lanesSay: Bool?
+        fileprivate var isLookedUp = false
+        /// Its own driving has shown which way it faces, so the lanes no longer count.
+        fileprivate var hasDriven = false
+        fileprivate var hasTurned = false
+        /// Seconds of evidence for the other way.
+        fileprivate var doubt = 0.0
+
+        /// `drives`: whether it drives towards us, or nil when it stands or nobody can tell. A car turns around as it appears, or once after that. Changing back takes a full second.
+        fileprivate mutating func face(drives: Bool?, _ dt: Double) {
+            guard let says = drives ?? (hasDriven || lead > 0.5 ? nil : lanesSay) else { doubt = max(0, doubt - dt); return }
+            guard says != isOncoming else {
+                doubt = 0
+                if drives != nil { hasDriven = true }
+                return
+            }
+            doubt += dt
+            guard doubt >= (hasTurned ? 1 : lead > 0.5 ? 0.8 : opacity < 1 ? 0.1 : 0.4) else { return }
+            isOncoming = says
+            hasTurned = true
+            hasDriven = hasDriven || drives != nil
+            doubt = 0
+        }
         /// For the drawing code, to keep one marker on one car.
         let marker: Int
     }
@@ -78,6 +104,8 @@ final class ADASTelemetry {
     }
 
     static let bumper = 1.52
+    /// From the end of another car to its middle.
+    static let halfCar = 2.4
     /// GPS and the lane can't be this far apart. If they are, the lane, the side or the map line is wrong, and the car stays where GPS has it.
     static let trust = 4.0
 
@@ -141,6 +169,8 @@ final class ADASTelemetry {
     private var oddCut: (count: Int, time: Double)?
     private var keptShift: (value: Double, lane: Int, lanes: Int, time: Double)?
     private var isInDrawnLane = false
+    /// The shift to the lane that the car is drawn in while the comma can't tell which it is, and for how long another has fitted better.
+    private var nearLane: (shift: Double, worse: Double, time: Double)?
     private var shiftHeading: Double?
     /// How much further right the car points than its bearing says, in radians, from the lines the camera sees and the same lines on the map.
     private(set) var laneTurn = 0.0
@@ -149,6 +179,7 @@ final class ADASTelemetry {
     private var drawnHeading: Double?
     private var cars: [(key: Int, car: Car)] = []
     private var nextMarker = 0
+    private var lookedUp = 0
     private var commaOnly: Bool { tuning.countSource == .commaOnly }
 
     private enum Guess { case within(Double, Double), shift(Double) }
@@ -171,7 +202,7 @@ final class ADASTelemetry {
 
     /// Another run of the comma's plugin. Its clock, counters and lane memory began again, but the car didn't move.
     private func startAgain() {
-        side = RoadSide(); error = nil; guess = nil; turnedAt = -99; oddCut = nil; keptShift = nil; isInDrawnLane = false
+        side = RoadSide(); error = nil; guess = nil; turnedAt = -99; oddCut = nil; keptShift = nil; isInDrawnLane = false; nearLane = nil
         usedLanes = [:]; usedSteps = nil
         shiftHeading = nil; drawnHeading = nil; laneTurn = 0; laneTurnNews = nil; shownTurn = 0; cut = nil; chooser = LaneChooser(); choice = nil; clocks = []; nearLine = nil; sinceMapped = 99
     }
@@ -209,6 +240,18 @@ final class ADASTelemetry {
         if !commaOnly, fix != nil, let plane, let found = roads?.road(at: now, pose: filter.pose, speed: next.speed, plane: plane) { roadLine = found.line; lineLanes = found.lanes }
         place(next, fix: fix?.point, lineLanes: lineLanes, gap: gap)
         turnWithLanes(next, gap: gap)
+        lookUpLanes(next)
+    }
+
+    /// Which way traffic goes where another car is. One car for each packet: new ones first, then in turn.
+    private func lookUpLanes(_ f: ADASFrame) {
+        guard let laneDetail, let drawn else { return }
+        func wants(_ car: Car) -> Bool { car.isSeen && !car.hasDriven && car.lead < 0.5 }
+        guard let i = cars.firstIndex(where: { wants($0.car) && !$0.car.isLookedUp }) ?? cars.indices.map({ ($0 + lookedUp + 1) % cars.count }).first(where: { wants(cars[$0].car) }) else { return }
+        lookedUp = i
+        let place = drawn.place(ahead: cars[i].car.distance + Self.bumper + Self.halfCar, left: cars[i].car.left)
+        cars[i].car.lanesSay = laneDetail.isOncoming(at: DrivePose(x: place.x, y: place.y, h: drawn.h), side: f.side)
+        cars[i].car.isLookedUp = true
     }
 
     func take(_ fix: ADASPhoneFix) {
@@ -293,6 +336,7 @@ final class ADASTelemetry {
             turnedAt = f.stamp
             cut = nil
             keptShift = nil
+            nearLane = nil
             usedLanes = [:]
             readDrawnLanes(f, hasPosition: fix != nil)
             side = RoadSide()
@@ -396,27 +440,47 @@ final class ADASTelemetry {
         return abs(angle) < 0.07 ? angle : nil // more than 4 degrees is another lane or road, not an error
     }
 
-    private enum Goal { case none, hold, shift(Double) }
+    private enum Goal { case none, shift(Double) }
 
     /// Where Mapbox's drawn lanes say the car belongs, as metres to the right of the position.
     private func drawnLaneGoal(_ p: DrivePose, _ f: ADASFrame) -> Goal {
         isInDrawnLane = false
         let known = choice?.lane
-        guard let cut, known == nil || choice?.lanes == cut.count || chooser.wanted != nil else {
-            // No lines, or they don't fit. GPS is off by about as much as when they last did, so keep that for up to 10 s.
+        guard let cut, !cut.centres.isEmpty else {
+            // No lines. GPS is off by about as much as when there were some, so keep that for up to 10 s.
+            nearLane = nil
             if let kept = keptShift, kept.lane == known, kept.lanes == choice?.lanes, f.stamp - kept.time < 10 { return .shift(kept.value) }
             return .none
         }
         let at = cut.offset(of: p.point), centres = f.side > 0 ? cut.centres : cut.centres.reversed()
         if let known, choice?.lanes == cut.count {
             let goal = centres[known] + f.evidence.right - at
-            guard abs(goal) < Self.trust else { return .none }
-            isInDrawnLane = true
-            keptShift = (shift ?? 0, known, cut.count, f.stamp)
-            return .shift(goal)
+            if abs(goal) < Self.trust {
+                isInDrawnLane = true
+                keptShift = (shift ?? 0, known, cut.count, f.stamp)
+                nearLane = nil
+                return .shift(goal)
+            }
         }
-        if known != nil { isInDrawnLane = true; return .hold }
-        return .shift(ADASMath.clamp(ADASMath.clamp(at, centres.min() ?? at, centres.max() ?? at) - at, -Self.trust, Self.trust)) // lane unknown: at least inside our lanes
+        let isSettling = known != nil && chooser.wanted != nil
+        isInDrawnLane = isSettling
+        return .shift(besideLane(centres, at: at, f, from: isSettling ? shift : nil))
+    }
+
+    /// The comma can't tell the lane, as on a road wider than it can see across. The camera still says where in its lane the car is, so it goes to that place in the nearest lane, and never onto a line.
+    /// It stays with that lane. A lane change moves both GPS and the camera's answer, so the car goes over with it. Only when GPS fits another lane clearly better, for two seconds, does it move without one.
+    private func besideLane(_ centres: [Double], at: Double, _ f: ADASFrame, from start: Double?) -> Double {
+        let goals = centres.map { $0 + f.evidence.right - at }
+        // What the comma has seen beside us counts too, unless it fits no lane of this road.
+        let scores = LaneChooser.scores(LaneRoad(sameWay: centres.count, total: centres.count, oneWay: true), f.evidence).map(\.value), top = scores.max() ?? 0
+        let costs = zip(goals, scores).map { $0 * $0 / 8 + (top > LaneChooser.contradiction ? min(3, top - $1) : 0) }
+        guard let best = costs.indices.min(by: { costs[$0] < costs[$1] }) else { return 0 }
+        let last = nearLane?.shift ?? start ?? goals[best], stay = goals.indices.min { abs(goals[$0] - last) < abs(goals[$1] - last) } ?? best
+        let dt = ADASMath.clamp(f.stamp - (nearLane?.time ?? f.stamp), 0, 0.5), isChanging = abs(f.evidence.right) > 1 // GPS comes over a little late
+        let worse = costs[stay] - costs[best] > 1 && !isChanging ? (nearLane?.worse ?? 0) + dt : 0
+        let isOver = worse >= 2, goal = goals[isOver ? best : stay]
+        nearLane = (goal, isOver ? 0 : worse, f.stamp)
+        return abs(goal) < Self.trust ? goal : ADASMath.clamp(ADASMath.clamp(at, centres.min() ?? at, centres.max() ?? at) - at, -Self.trust, Self.trust) // at least inside our lanes
     }
 
     // MARK: Frames
@@ -506,12 +570,11 @@ final class ADASTelemetry {
         p.y += (next.y - p.y) * hide
         pose = p
 
-        var goal = 0.0, holds = false, isDrawn = false
+        var goal = 0.0, isDrawn = false
         if let f, age < 10 {
             let on = roadLine?.snap(p)
             switch drawnLaneGoal(p, f) {
             case .shift(let value): goal = value; isDrawn = true
-            case .hold: holds = true; isDrawn = true
             case .none:
                 if let choice { goal = on.map { choice.offset - $0.right } ?? error?.value ?? 0 }
                 else {
@@ -529,8 +592,6 @@ final class ADASTelemetry {
         if shift != nil { shift = sideways * cos(turn) - ahead * sin(turn) }
         forward = sideways * sin(turn) + ahead * cos(turn)
         if !isCorner { forward -= ADASMath.clamp(forward * share(1), -1.5 * dt, 1.5 * dt) }
-        if holds { goal = sideways }
-
         // A lane found late slides in at 1.5 m/s at most, and a lost one lets go more slowly.
         var rate = choice != nil || guess != nil || cut != nil ? 1.5 : 0.7
         if let cut {
@@ -586,6 +647,9 @@ final class ADASTelemetry {
             car.speed = ADASMath.lerp(car.speed, track.speed, 1 - pow(0.9, dt * 60))
             car.lead = ADASMath.lerp(car.lead, isLead ? 1 : 0, 1 - pow(0.93, dt * 60))
             car.isParked = abs(car.speed + ours) < 1.2
+            // Radar measures along its own beam, so a car that stands far off to the side seems to roll away from us.
+            let own = track.speed + f.speed, isAhead = abs(car.left) < 0.7 * (car.distance + Self.bumper)
+            car.face(drives: own < -2.5 ? true : own > 2.5 && isAhead ? false : nil, dt)
             if !isLead, car.isParked, ours > 1.5, car.distance < 40 { curb.append((now, -car.left, track.id)) }
             car.warning = ADASMath.lerp(car.warning, isLead && age <= tuning.warnHold ? Self.warning(car, speed: ours) : 0, 1 - pow(0.85, dt * 60))
             cars[index].car = car

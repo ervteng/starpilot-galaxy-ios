@@ -156,7 +156,7 @@ final class ADASPacketTests: XCTestCase {
             let start = 10 + Double(i) / 60 + (i > 30 ? 0.1 : 0)
             timing.add(.shapes, 0.001); timing.add(.sending, 0.002)
             timing.addFrame(from: start, to: start + 0.004)
-            if i % 3 == 0 { timing.addPacket(behind: -500 + (i == 30 ? 0.09 : 0.01)) }
+            if i % 3 == 0 { timing.addPacket(behind: -500 + (i == 30 ? 0.09 : 0.01), at: start) }
         }
         timing.add(.tiles, 0.061)
         for i in 0..<30 { timing.addStep(DrivePose(x: 0, y: Double(i) * 0.5 + (i == 9 ? 0.1 : 0), h: 0), speed: 30, at: 10 + Double(i) / 60) }
@@ -176,6 +176,26 @@ final class ADASPacketTests: XCTestCase {
         XCTAssertEqual(parts, ["shapes": [1, 1], "sending": [2, 2], "tiles": [1, 61]])
         XCTAssertTrue(JSONSerialization.isValidJSONObject(all))
         XCTAssertTrue(JSONSerialization.isValidJSONObject(ADASTiming(at: 1).summary(at: 1)), "nothing measured")
+    }
+
+    func testWhatHappenedInALateFrame() throws {
+        var timing = ADASTiming(at: 10)
+        // 60 a second, with 50 ms after the 20th and 40 ms after the 40th
+        var start = 10.0
+        for i in 0..<60 {
+            timing.addFrame(from: start, to: start + 0.001)
+            if i == 20 { timing.note(.lanesCame, from: start + 0.03, to: start + 0.03) }
+            if i == 30 { timing.note(.lanesCame, from: start + 0.001, to: start + 0.001) }
+            if i % 10 == 0 { timing.addMapFrame(from: start + 0.002, to: start + 0.014) }
+            timing.addMapFrame(from: start + 0.002, to: start + 0.004) // an ordinary one
+            start += i == 20 ? 0.05 : i == 40 ? 0.04 : 1.0 / 60
+        }
+        let all = timing.summary(at: start), late = try XCTUnwrap(all["late"] as? [[String: Any]])
+        XCTAssertEqual(late.compactMap { $0["ms"] as? Double }, [50, 40])
+        XCTAssertEqual(late.compactMap { $0["with"] as? [String] }, [["lanesCame", "mapFrame"], ["mapFrame"]])
+        XCTAssertEqual(late[0]["ago"] as? Double ?? 0, start - 10 - 20.0 / 60, accuracy: 0.001)
+        XCTAssertEqual(all["lateWith"] as? [String: [Int]], ["lanesCame": [1, 1], "mapFrame": [2, 4]])
+        XCTAssertTrue(JSONSerialization.isValidJSONObject(all))
     }
 
     func testBadPacketsAreRejected() {
@@ -1020,6 +1040,135 @@ final class ADASLaneDetailTests: XCTestCase {
         }
     }
 
+    /// A straight road north, painted at these places: metres to the right of where the car starts.
+    private func road(_ paint: [(at: Double, kind: String, color: String)], from: Double = -50, to: Double = 900) -> [LaneDetail.Feature] {
+        let left = paint[0].at - 0.3, right = paint[paint.count - 1].at + 0.3
+        let ring = [(left, from), (right, from), (right, to), (left, to), (left, from)].map { ADASPoint(x: $0.0, y: $0.1) }
+        return [.init(layer: "hd_road_polygon", properties: ["class": "road"], shape: .polygons([[ring]]))] + paint.map {
+            .init(layer: "hd_road_line", properties: ["class": $0.kind, "line_type": $0.kind == "edge" ? "solid" : "dashed", "color": $0.color], shape: .lines([[ADASPoint(x: $0.at, y: from), ADASPoint(x: $0.at, y: to)]]))
+        }
+    }
+    private let everywhere = LaneDetail.Box(minX: -900, minY: -900, maxX: 900, maxY: 900)
+
+    /// Seven lanes one way, and all that the comma sees is one lane to the left and none to the right. No lane fits that, so the lane isn't known. The car still belongs in the middle of one, wherever GPS has it.
+    func testAFreewayWiderThanTheCommaCanSee() throws {
+        for off in [-1.7, -1.2, -0.5, 0, 0.6, 1.3, 1.7] { // the car is really in the middle of the fourth lane, and GPS is off by this
+            let drive = Drive(), detail = LaneDetail()
+            drive.packet.speed = 25; drive.packet.width = 3.5; drive.packet.oneWay = true
+            drive.packet.left = [Double](repeating: 1.75, count: 6); drive.packet.right = [Double](repeating: -1.75, count: 6)
+            drive.packet.lanesLeft = [6, 0, 6, 6, 6, 6]; drive.packet.lanesRight = [0, 6, 6, 6, 6, 6]
+            drive.telemetry.laneDetail = detail
+            drive.run(0.1)
+            detail.add(tile: "a", bounds: everywhere, features: road((0...7).map { (3.5 * Double($0) - 12.25 - off, $0 == 7 ? "edge" : "lanes", $0 == 0 ? "yellow" : "white") }))
+            var worst = 0.0
+            drive.run(4)
+            drive.onFrame = { _ in worst = max(worst, abs((drive.drawn.x + off) - (((drive.drawn.x + off) / 3.5).rounded() * 3.5))) }
+            drive.run(6)
+            XCTAssertEqual(drive.telemetry.cut?.count, 7)
+            XCTAssertNil(drive.telemetry.choice?.lane)
+            XCTAssertEqual(drive.drawn.x + off, 0, accuracy: 0.1, "GPS off by \(off)")
+            XCTAssertLessThan(worst, 0.1, "and it stays there")
+            // To the next lane: the camera's answer runs up to the line and starts again on its other side.
+            let x = drive.x
+            for i in 1...60 {
+                let moved = 3.5 * Double(i) / 60
+                drive.packet.heading = i < 60 ? atan(3.5 / 3 / 25) * 180 / .pi : 0
+                drive.x = x + moved
+                drive.packet.offCentre = moved > 1.75 ? moved - 3.5 : moved
+                drive.run(0.05)
+            }
+            drive.run(4)
+            XCTAssertEqual(drive.drawn.x + off, 3.5, accuracy: 0.15, "a real lane change, with GPS off by \(off)")
+        }
+    }
+
+    func testWhichWayTrafficGoes() {
+        let detail = LaneDetail()
+        detail.use(ADASPlane(latitude: 1, longitude: 1))
+        // two lanes each way with a double yellow line between them, then a lane between two yellow lines, then a freeway's other half
+        detail.add(tile: "a", bounds: everywhere, features: road([(-7, "edge", "white"), (-3.5, "lanes", "white"), (-0.1, "lanes", "yellow"), (0.1, "lanes", "yellow"), (3.5, "lanes", "white"), (7, "edge", "white")], from: 0, to: 100)
+            + road([(-5.2, "edge", "white"), (-1.7, "lanes", "yellow"), (1.7, "lanes", "yellow"), (5.2, "edge", "white")], from: 200, to: 300))
+        func at(_ x: Double, _ y: Double, h: Double = 0, side: Double = 1) -> Bool? { detail.isOncoming(at: DrivePose(x: x, y: y, h: h), side: side) }
+        for x in [-5.2, -1.8] { XCTAssertEqual(at(x, 50), true) }
+        for x in [1.8, 5.2] { XCTAssertEqual(at(x, 50), false) }
+        XCTAssertEqual(at(-1.8, 50, h: .pi), false, "seen from the other side")
+        XCTAssertEqual(at(-1.8, 50, side: -1), false, "where they drive on the left")
+        XCTAssertEqual(at(-1.8, -5), true, "waiting just before the lines begin")
+        XCTAssertNil(at(-1.8, 150), "no lines")
+        XCTAssertNil(at(0, 250), "a lane for turning left from both sides")
+        XCTAssertEqual(at(-3.4, 250), true)
+        XCTAssertNil(at(-1.8, 50, h: .pi / 2), "a street across")
+    }
+
+    func testCarsThatComeTheOtherWayFaceUs() throws {
+        let scale = ADASOverlayGeometry.Scale(latitude: 1, zoom: 19, pitch: 70, height: 240)
+        /// Whether each car faces us, nearest first.
+        func faces(_ drive: Drive) -> [Bool] {
+            let g = ADASOverlayGeometry(drive.telemetry, scale: scale), h = drive.telemetry.drawn!.h
+            return g.cars.sorted { $0.place.y < $1.place.y }.map { cos($0.heading - h) < -0.8 }
+        }
+        // One comes towards us, one drives ahead of us, one stands, and one stands far off to the side, where radar has it roll away.
+        let drive = Drive()
+        drive.packet.speed = 10
+        drive.packet.tracks = [(id: 1, kind: 2, distance: 45, left: 4, speed: -18), (id: 2, kind: 2, distance: 20, left: -3.5, speed: 1), (id: 3, kind: 2, distance: 60, left: -7, speed: -10), (id: 4, kind: 2, distance: 5, left: 9, speed: -7)]
+        drive.run(0.2)
+        XCTAssertEqual(faces(drive), [false, false, true, false], "already while it appears")
+        drive.run(0.8)
+        XCTAssertEqual(faces(drive), [false, false, true, false])
+        var turns = 0, last = faces(drive)
+        drive.onFrame = { _ in let next = faces(drive); if next != last { turns += 1; last = next } }
+        for i in 0..<60 { // it stops, and its speed is noisy
+            drive.packet.tracks[0].speed = -10 + [2.0, -1, 0.5, 3, -3][i % 5]
+            drive.run(0.05)
+        }
+        XCTAssertEqual(turns, 0, "it stays as it was")
+
+        // The same cars standing at a light, with yellow lines between the two ways.
+        let still = Drive(), detail = LaneDetail()
+        still.packet.speed = 0
+        still.telemetry.laneDetail = detail
+        still.run(0.1)
+        detail.add(tile: "a", bounds: everywhere, features: road([(-8.75, "edge", "white"), (-5.25, "lanes", "white"), (-1.75, "lanes", "yellow"), (1.75, "lanes", "white"), (5.25, "edge", "white")]))
+        still.packet.tracks = [(id: 1, kind: 2, distance: 25, left: 3.5, speed: 0.4), (id: 2, kind: 2, distance: 20, left: -3.5, speed: 0), (id: 3, kind: 2, distance: 10, left: 7, speed: 0.1)]
+        still.run(2)
+        XCTAssertEqual(faces(still), [true, false, true])
+        turns = 0; last = faces(still)
+        still.onFrame = { _ in let next = faces(still); if next != last { turns += 1; last = next } }
+        still.packet.tracks[0].speed = 5 // it does drive our way after all
+        still.run(2)
+        XCTAssertEqual(faces(still), [true, false, false])
+        XCTAssertEqual(turns, 1, "it turns around once")
+    }
+
+    func testWhenToReadLanes() {
+        let plane = ADASPlane(latitude: 1, longitude: 1), zoom = 17 // a tile is 305 m wide
+        func tile(_ x: Double, _ y: Double) -> LaneDetailReader.Tile {
+            let key = LaneDetailTiles.ahead(of: DrivePose(x: x, y: y, h: 0), on: plane, zoom: zoom).sorted { $0 > $1 }[0].split(separator: "/").map { Int($0)! }
+            return .init(zoom: key[0], x: key[1], y: key[2])
+        }
+        var reader = LaneDetailReader(), known: Set<String> = []
+        func wants(_ now: Double, _ y: Double, patient: Bool = true) -> Bool { reader.wants(at: now, from: DrivePose(x: 0, y: y, h: 0), on: plane, known: known, isPatient: patient) }
+        XCTAssertTrue(wants(0, 0), "nothing is known yet")
+        reader.came(tile(0, 0))
+        reader.ask(at: 0, from: DrivePose(x: 0, y: 0, h: 0), on: plane)
+        reader.answered(known: known)
+        XCTAssertFalse(wants(0.5, 0), "just asked")
+        XCTAssertFalse(wants(2, 60), "nothing came, and the road ahead was blank a moment ago")
+        var later = reader
+        XCTAssertTrue(later.wants(at: 5.2, from: DrivePose(x: 0, y: 60, h: 0), on: plane, known: known, isPatient: true), "tiles can also come from memory without a word")
+        reader.came(tile(0, 3000))
+        XCTAssertFalse(wants(2.5, 60), "far away, so it can wait")
+        XCTAssertTrue(wants(2.7, 60, patient: false), "unless the app draws from it")
+        reader.came(tile(0, 200))
+        XCTAssertTrue(wants(3, 60), "near")
+        reader.ask(at: 3, from: DrivePose(x: 0, y: 60, h: 0), on: plane)
+        known = LaneDetailTiles.ahead(of: DrivePose(x: 0, y: 60, h: 0), on: plane, zoom: zoom).union(LaneDetailTiles.ahead(of: DrivePose(x: 0, y: 200, h: 0), on: plane, zoom: zoom))
+        reader.answered(known: known)
+        XCTAssertFalse(wants(9, 200), "all of it is known")
+        reader.came(nil)
+        XCTAssertTrue(wants(9.2, 200), "something came that the map didn't name")
+    }
+
     // MARK: Heights
 
     /// A road along x at y, or along y at x when it runs north, 8 m wide unless told otherwise. One height, a curve, on the ground, or raised with no heights.
@@ -1316,6 +1465,22 @@ final class ADASLaneTileTests: XCTestCase {
         lift.step(to: (8, (0...20).map { Double($0) * 0.2 }), dt: 0, jumps: true)
         let raised = ADASOverlayGeometry(telemetry, scale: scale, lift: lift)
         XCTAssertTrue(flat.shapes.allSatisfy { $0.height == nil })
+        // Lifted a hand's width, so that a bridge above hides it, and from the camera it looks just the same.
+        let stands = ADASOverlayGeometry(telemetry, scale: scale, stands: true), from = scale.eye(behind: telemetry.drawn!, on: 0)
+        XCTAssertEqual(stands.shapes.map(\.kind), flat.shapes.map(\.kind))
+        XCTAssertTrue(stands.shapes.allSatisfy { (0.05...0.2).contains($0.height ?? 0) })
+        for (up, down) in zip(stands.shapes, flat.shapes) {
+            for (p, q) in zip(up.ring, down.ring) {
+                let share = from.height / (from.height - (up.height ?? 0)) // on to the ground along the line of sight
+                XCTAssertEqual(from.place.x + (p.x - from.place.x) * share, q.x, accuracy: 1e-6)
+                XCTAssertEqual(from.place.y + (p.y - from.place.y) * share, q.y, accuracy: 1e-6)
+            }
+        }
+        for g in [stands, ADASOverlayGeometry(telemetry, scale: scale, lift: { var lift = ADASLift(); lift.step(to: (8, []), dt: 0, jumps: true); return lift }())] {
+            XCTAssertTrue(g.shapes.allSatisfy { (0..<ADASShape.tiers).contains($0.tier) })
+            for oval in [ADASShape.Kind.shade] { XCTAssertEqual(Set(g.shapes.filter { $0.kind == oval }.map(\.tier)).count, 3, "one on another, so a layer each") }
+            XCTAssertLessThan(g.shapes.filter { $0.kind == .path }.map(\.tier).max()!, g.shapes.filter { $0.kind == .shade }.map(\.tier).min()!)
+        }
         XCTAssertGreaterThan(flat.shapes.count, 20)
         XCTAssertEqual(Set(raised.shapes.map(\.kind.rawValue)), Set(flat.shapes.map(\.kind.rawValue)), "the same picture")
         XCTAssertTrue(raised.shapes.allSatisfy { ($0.height ?? 0) > 7.5 })

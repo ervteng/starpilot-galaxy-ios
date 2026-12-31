@@ -79,6 +79,12 @@ Where Mapbox has lane detail, the Standard style draws it: lanes, arrows, crossw
 
 The painted lane lines follow the ones that openpilot sees, and give way to them ahead of the car. Paint is never see-through on a mapped road. It narrows and ends on top of Mapbox's own road.
 
+**Under a bridge.** The map paints flat shapes over everything, a bridge above them too. So wherever Mapbox draws raised roads, the path, the shadows and the route are lifted a hand's width, and then a bridge hides them as it hides the cars.
+
+**Which lane.** On a road wider than the comma can see across, its evidence fits no lane. Then the car goes to its place in the lane nearest to GPS, by the camera's distance to the lines, and stays with that lane. If GPS is off by more than half a lane, that is the lane beside the right one.
+
+**Which way cars face.** A car that drives towards us faces us. One that stands is turned around if the only yellow line beside its lanes is on their outer side. Otherwise it points our way.
+
 **Known limits.** On a road below street level the overlay stays at street level. The satellite map has no lane detail and no painted road.
 
 **Direction.** GPS gives the car's bearing to about a degree, which moves a car 40 m ahead by most of a metre. Where the camera and the map show the same lane lines, the angle between them corrects it, averaged over the last 1.5 s. Other cars turn with ours and are never moved into a lane: they stay where the car's sensors put them.

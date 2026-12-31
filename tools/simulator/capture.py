@@ -406,10 +406,38 @@ def watch(args):
 PARTS = {"packets": "taking in packets", "position": "position and smoothing", "lanes": "asking for Mapbox's lanes", "tiles": "sorting in new lanes", "height": "road height", "camera": "moving the camera",
          "road": "painted road", "route": "route band", "shapes": "shapes of the path and cars", "sending": "handing them to Mapbox"}
 
+EVENTS = {"ownWork": "our own part took over 5 ms", "mapFrame": "Mapbox's drawing took over 10 ms", "lanesCame": "Mapbox handed over its lanes", "lanesSorted": "new lanes were sorted in",
+          "tilesCame": "tiles of the map came in", "viewUpdate": "the map's view was updated", "latePacket": "a packet came over 10 ms late"}
 
-def told(answer, late, moved):
+
+def why_late(answer, moves, now):
+  """What happened during the late frames. `moves`: (start, seconds) of each call that moved the simulated phone. `now`: this Mac's clock when the answer came."""
+  late = answer.get("late", [])
+  if not late:
+    return ["Late frames, over 25 ms: none"]
+  names, others, moved = [], max(1, answer["frames"] - 1 - len(late)), 0
+  for frame in late:
+    began = now - frame["ago"]
+    during = [EVENTS.get(name, name) for name in frame["with"]]
+    if any(start < began + frame["ms"] / 1000 and start + took > began for start, took in moves):
+      moved += 1
+      during.append("the simulated phone was being moved")
+    names.append(during)
+  lines = [f"Late frames, over 25 ms: {len(late)}. What happened in them, and in the {others} others:"]
+  for name, (count, other) in sorted(answer.get("lateWith", {}).items(), key=lambda item: -item[1][0]):
+    lines.append(f"  {EVENTS.get(name, name)}: {count} of {len(late)}, and {other / others:.0%} of the others")
+  lines.append(f"  the simulated phone was being moved: {moved} of {len(late)}, and {sum(took for _, took in moves) / max(.001, answer['seconds']):.0%} of the time")
+  lines.append(f"  nothing that the app or this Mac noticed: {sum(not during for during in names)}")
+  lines.append("The worst of them:")
+  for frame, during in sorted(zip(late, names), key=lambda pair: -pair[0]["ms"])[:6]:
+    lines.append(f"  {frame['ms']} ms: {', '.join(during) or 'nothing noticed'}")
+  return lines
+
+
+def told(answer, late, moves, now=None):
   """The app's figures and this Mac's own as lines to read. No places in them."""
   middle = lambda values: sorted(values)[len(values) // 2] * 1000 if values else 0
+  moved = [took for _, took in moves]
   lines = [f"Build: {'optimised' if answer['optimised'] else 'NOT optimised, so these figures say little. Build it again without --unoptimised and --no-build'}",
            f"Frames: the overlay {answer['fps']} a second, Mapbox {answer['mapFps']}, of 60 at most",
            f"Between frames: {answer['gapMiddle']} ms usually, {answer['gapWorst']} ms at worst, over 25 ms {answer['gapsOver25']} times, over 50 ms {answer['gapsOver50']} times",
@@ -428,9 +456,9 @@ def told(answer, late, moved):
   lines.append(f"Our car along the road: it moves within {answer['uneven']} cm of its speed from frame to frame, {answer['unevenWorst']} cm at worst")
   lines.append(f"Path and other cars: Mapbox has read them {answer['shapesLate']} ms after they were sent, {answer['shapesLateWorst']} ms at worst. The camera and our own car don't wait for that")
   lines += [f"Packets: {answer['packets']} arrived, {answer['lateMiddle']} ms late usually, {answer['lateWorst']} ms at worst. They left this Mac {middle(late):.1f} ms late, {max(late, default=0) * 1000:.1f} ms at worst",
-            f"Also: {answer['viewUpdates']} updates of the map's view, {answer['laneReads']} readings of Mapbox's lanes of up to {answer['laneReadWorst']} ms, "
-            f"{len(moved)} moves of the simulated phone of {middle(moved):.0f} ms each"]
-  return lines
+            f"Also: {answer['viewUpdates']} updates of the map's view, {answer['laneReads']} readings of Mapbox's lanes, which came after up to {answer['laneReadWorst']} ms and were ready after {answer.get('laneReadWhole', 0)} ms, "
+            f"with {answer.get('laneShapes', 0)} shapes each, {answer.get('laneShapesUnused', 0)} of them of no use, and {len(moved)} moves of the simulated phone of {middle(moved):.0f} ms each"]
+  return lines + why_late(answer, moves, time.monotonic() if now is None else now)
 
 
 def timing(args):
@@ -447,12 +475,13 @@ def timing(args):
   late, moved = comma.late, list(comma.phone.took)
   comma.command("timing")
   answer, code = comma.wait("timing", 10), 0
+  now = time.monotonic()
   if answer is None or "fps" not in answer:
     print("The app did not answer: it may have crashed", flush=True)
     code = 1
   else:
     print(f"\nFrom {start:.0f} s, {args.seconds:.0f} s in real time, on {phone[2]} with iOS {'.'.join(map(str, phone[0]))}")
-    print("\n".join(told(answer, late, moved)), flush=True)
+    print("\n".join(told(answer, late, moved, now)), flush=True)
     if args.whole:
       print(f"\nNow the whole drive, {link.QUICK} times as fast", flush=True)
       comma.command("restart")
