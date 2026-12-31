@@ -56,13 +56,18 @@ final class ADASMapDriver: ObservableObject {
 #if DEBUG
     private var heldFrames = 0
     private var heldTiles = 0
+    private var heldTell = false
     private var shownSize: CGSize?
 #endif
     private var hadRoute = false
     private var checkedRoute = 0.0
     private(set) var framesPerSecond = 0.0
     /// Which road is under the car, for the debug screens and pictures.
-    var road: String { isOnDetail ? "lane detail" : isRoadPainted ? "painted" : "plain" }
+    var road: String { isOnDetail ? "lane detail" : isRoadPainted ? "painted" : lanes.canTell ? "plain" : "Mapbox's own, lanes not read" }
+    /// The lane setting as the map gives it back, what went wrong first, and the zoom. Mapbox draws lanes from zoom 16.
+    var laneSetting: String { lanes.setting }
+    var laneProblem: String? { lanes.problem }
+    var cameraZoom: Double { map.map { Double($0.cameraState.zoom) } ?? 0 }
     var laneDetailState: String { lanes.state.rawValue }
     var lateLaneTiles: Int { lanes.lateTiles }
     var roadHeight: Double { lift.ground }
@@ -71,7 +76,7 @@ final class ADASMapDriver: ObservableObject {
 
 #if DEBUG
     /// What is wrong with the picture as it stands, for the capture tool: our car cut off by the edge, or not on a road, or a hole in the road under the path.
-    func inspect() -> (isCarWhole: Bool, isCarOnRoad: Bool, gapAhead: Double?, carsOffRoad: Int)? {
+    func inspect() -> (isCarWhole: Bool, isCarOnRoad: Bool?, gapAhead: Double?, carsOffRoad: Int)? {
         let telemetry = stream.telemetry
         guard let map, let size = shownSize, let pose = telemetry.drawn, let plane = telemetry.plane, let path = telemetry.smoothed?.path else { return nil }
         let isWhole = [(2.4, 1.0), (2.4, -1.0), (-2.6, 1.0), (-2.6, -1.0)].allSatisfy { corner in
@@ -79,7 +84,7 @@ final class ADASMapDriver: ObservableObject {
             let point = map.point(for: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)) // -1, -1 when it is off the screen
             return point.x >= 0 && point.y >= 0 && point.x <= size.width && point.y <= size.height
         }
-        guard isRoadPainted else { return (isWhole, isOnDetail, nil, 0) }
+        guard isRoadPainted else { return (isWhole, lanes.canTell ? isOnDetail : nil, nil, 0) }
         let reach = min(25, telemetry.smoothed?.reach ?? 0)
         let gap = stride(from: 0.0, through: reach, by: 2.5).first { !painter.covers(pose.place(ahead: $0, left: ADASMath.at(ADASFrame.pathX, path, $0))) }
         let off = telemetry.smoothed?.cars.filter { $0.opacity > 0.5 && $0.distance < 50 && !painter.covers(pose.place(ahead: $0.distance + ADASTelemetry.bumper + 2.4, left: $0.left)) }.count ?? 0
@@ -110,6 +115,8 @@ final class ADASMapDriver: ObservableObject {
         heldFrames = stream.isHeld ? heldFrames + 1 : 0
         if stream.isHeld, stream.laneDetail.tileCount != heldTiles { heldFrames = 0 } // lanes that came late still count
         heldTiles = stream.laneDetail.tileCount
+        if stream.isHeld, lanes.canTell != heldTell { heldFrames = 0 }
+        heldTell = lanes.canTell
         if heldFrames > 30 { return }
 #endif
         let now = stream.willDraw(at: now, fix: fix)
@@ -190,7 +197,8 @@ final class ADASMapDriver: ObservableObject {
             return feature
         }
         // The road is fixed to the ground, so it is sent again only when something about it changed.
-        if let color = screen.roadColor, !isOnDetail, telemetry.tuning.road != .detail {
+        // Never on top of Mapbox's lanes, nor where it might have some.
+        if let color = screen.roadColor, !isOnDetail, lanes.canTell, telemetry.tuning.road != .detail {
             if let shapes = painter.paint(ADASRoadSurface(telemetry), at: pose.point, dt: dt) {
                 set(map, ID.road, shapes.map(feature))
                 isRoadPainted = !shapes.isEmpty

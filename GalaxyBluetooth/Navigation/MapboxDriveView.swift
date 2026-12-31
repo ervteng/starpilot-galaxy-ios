@@ -997,6 +997,7 @@ private struct BasemapOptions: Codable, Equatable {
             colorBuildingHighlight: colors["BuildingHighlight"].map { StyleColor(rawValue: $0) },
             colorBuildingSelect: colors["BuildingSelect"].map { StyleColor(rawValue: $0) },
             colorGreenspace: colors["Greenspace"].map { StyleColor(rawValue: $0) },
+            colorHdRoads: roads.map { StyleColor(rawValue: $0) },
             colorModePointOfInterestLabels: .init(rawValue: mode),
             colorMotorways: (roads ?? colors["Motorways"]).map { StyleColor(rawValue: $0) },
             colorPlaceLabelHighlight: colors["PlaceLabelHighlight"].map { StyleColor(rawValue: $0) },
@@ -1008,7 +1009,7 @@ private struct BasemapOptions: Codable, Equatable {
             colorTrunks: (roads ?? colors["Trunks"]).map { StyleColor(rawValue: $0) },
             colorWater: colors["Water"].map { StyleColor(rawValue: $0) },
             densityPointOfInterestLabels: labels == .automatic && driving ? min(1, density) : density,
-            roadsBrightness: brightness, showAdminBoundaries: showAdminBoundaries,
+            roadsBrightness: brightness, showAdminBoundaries: showAdminBoundaries, showHdRoads: adas,
             showLandmarkIconLabels: showLandmarkIconLabels, showLandmarkIcons: showLandmarkIcons,
             themeData: theme == "custom" && !themeData.isEmpty ? themeData : nil)
     }

@@ -347,6 +347,12 @@ class Whole(unittest.TestCase):
       self.assertEqual(comma.problems({**GOOD, **change}, "navigation"), [])
     self.assertEqual(comma.remarks({**GOOD, "carsOffRoad": 2})[0], "road: painted")
     self.assertIn("2 other cars", comma.remarks({**GOOD, "carsOffRoad": 2})[1])
+    lanes = {**GOOD, "road": "Mapbox's own, lanes not read", "laneSetting": "on", "zoom": 18.7, "laneDetail": "the lane tiles can't be read", "laneProblem": "no tiles"}
+    self.assertEqual(comma.problems(lanes, "car-map"), [])
+    line, = comma.remarks(lanes)
+    for word in ("Mapbox lanes on", "18.7", "can't be read", "first problem: no tiles"):
+      self.assertIn(word, line)
+    self.assertIn("not turned on", "; ".join(comma.problems({**lanes, "laneSetting": "off"}, "car-map")))
 
   def test_a_drive_with_directions(self):
     code, shots, printed, mac, *_ = self.capture("guided", str(LOG), "--screen", "navigation", "--road", "detail")

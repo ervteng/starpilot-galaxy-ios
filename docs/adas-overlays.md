@@ -6,7 +6,7 @@ The Drive Map shows openpilot's planned path, its lane lines and the cars it see
 
 ## What has run
 
-`adas-overlays` builds in Xcode 27 and runs in the iOS 27 simulator, with Mapbox Maps 11.16. This branch, `adas-lane-detail`, has the newer Mapbox packages and more, was written on Linux, and **has never been built in Xcode**.
+`adas-overlays` builds in Xcode 27 and runs in the iOS 27 simulator, with Mapbox Maps 11.16. This branch, `adas-lane-detail`, has the newer Mapbox packages and more. It builds in Xcode 27. Mapbox's lanes have not been seen in the app yet.
 
 | | |
 | :--- | :--- |
@@ -72,7 +72,7 @@ If the stream stops, the overlay fades within about a second and the usual map r
 
 ## The road
 
-Where Mapbox has lane detail, its own lanes show and the overlay follows its road heights. Everywhere else the app paints a road:
+Where Mapbox has lane detail, its own lanes show and the overlay follows its road heights. Where Mapbox has none, the app paints a road:
 
 - along the mapped line, as wide as the lanes that are known
 - along the car's own track and path, with the lanes beside it that other cars have used in the last few seconds. This covers corners, ramps and turn lanes that the map doesn't have.
@@ -101,7 +101,7 @@ The script joins the parts and shrinks the picture, so that a car takes 4 or 5 d
 ## Mapbox
 
 - **Versions:** Maps SDK 11.37.1 and Navigation SDK 3.37.1, both exact. Each Navigation SDK takes exactly one Maps SDK, so update them together. Lane detail needs Maps 11.30 or later.
-- **Lane detail:** `showHdRoads` in the Standard style, from zoom 16, where Mapbox has it. To know where the lanes are, the app reads the same tiles through a layer that can't be seen. If that fails, it paints the road.
+- **Lane detail:** `showHdRoads` in the Standard style, from zoom 16, where Mapbox has it. They are always on with the overlay. To know where the lanes are, the app reads the same tiles through a layer that can't be seen. If that fails, it can't tell where Mapbox has lanes, so it paints no road at all.
 - **Lane counts:** they come from the active route, else the Navigation SDK's road graph, else the Directions service. The road graph is a public beta, and Mapbox may change its terms or price.
 - **Cost:** at most 300 Directions requests an hour and 20,000 a month, and 4 free-drive trips an hour and 500 a month, on this phone. Other apps on the same token count too. Check them against your plan at Mapbox.
 - **Storage:** no answer from Mapbox is saved.

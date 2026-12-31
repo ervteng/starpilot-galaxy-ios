@@ -223,6 +223,8 @@ def problems(state, screen, guided=False):
       bad.append("our own car is cut off by the edge of the map")
     if state.get("ownCarOnRoad") is False:
       bad.append("our own car isn't on a road")
+    if state.get("laneSetting") in ("off", "undefined", "unreadable", "not set") and state.get("road") != "painted":
+      bad.append(f"Mapbox's lanes are not turned on ({state['laneSetting']})")
     if "roadGap" in state:
       bad.append(f"the road has a hole under the path, {state['roadGap']:.0f} m ahead")
     if state.get("lateLaneTiles"):
@@ -235,6 +237,9 @@ def remarks(state):
   if not state:
     return []
   found = [f"road: {state['road']}"] if state.get("road") else []
+  if "laneSetting" in state:                                        # enough to see from one picture why lanes don't show
+    found[-1:] = [", ".join([*found[-1:], f"Mapbox lanes {state['laneSetting']}", f"zoom {state.get('zoom')}", f"tiles: {state.get('laneDetail')} ({state.get('laneTiles', 0)})",
+                             *([f"first problem: {state['laneProblem']}"] if state.get("laneProblem") else [])])]
   if state.get("carsOffRoad"):
     found.append(f"{state['carsOffRoad']} other cars are beside the painted road, which is right only for cars on another road")
   return found

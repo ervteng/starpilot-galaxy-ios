@@ -2,7 +2,7 @@
 
 A script on the Mac plays a log and sends the app the packets that a comma would broadcast over Bluetooth. The log never goes onto the simulated phone. The app decrypts and reads the packets with the same code it uses for a real comma, and one command builds the app, runs it and takes the pictures.
 
-**This branch, `adas-lane-detail`, has not been built in Xcode yet.** The branch it comes from, `adas-overlays`, builds and runs in the iOS 27 simulator. New here, and only checked on Linux against stand-ins for Apple's and Mapbox's frameworks: Mapbox Maps 11.37.1 with Navigation SDK 3.37.1, Mapbox's own lanes, the repainted road, the overlay during directions, and `guided`. Expect to fix some compile errors first.
+**This branch, `adas-lane-detail`, builds in Xcode 27.** Newer commits may not have been built. New here since `adas-overlays`, and first checked on Linux against stand-ins for Apple's and Mapbox's frameworks: Mapbox Maps 11.37.1 with Navigation SDK 3.37.1, Mapbox's own lanes, the repainted road, the overlay during directions, and `guided`. Expect to fix some compile errors first.
 
 ## Before you start
 
@@ -87,10 +87,21 @@ Each line and each entry in `captures.json` says which road is under the car:
 | `road` | |
 | :--- | :--- |
 | `lane detail` | Mapbox's own lanes, with its heights |
-| `painted` | Ours, where Mapbox has no lanes or they couldn't be read |
-| `plain` | Neither. That is a fault on the street map |
+| `Mapbox's own, lanes not read` | Mapbox is asked to draw its lanes, but the app can't tell where they are. It paints nothing, so that it never covers them. Lanes show where Mapbox has them, and a thin road elsewhere |
+| `painted` | Ours, where Mapbox has no lanes |
+| `plain` | None of these. That is a fault on the street map |
 
-`laneDetail` in `captures.json` says why there are no lanes, and `roadHeight` how high the road under the car is, in metres. If every picture of a real drive says `painted`, look at `MapboxLaneDetail.swift`: reading Mapbox's lanes on iOS is the least certain part of this branch.
+The same line holds all that is needed when lanes don't show, for example:
+
+`road: Mapbox's own, lanes not read, Mapbox lanes on, zoom 18.9, tiles: the style has no lane tiles (0), first problem: the style names no lane tiles, only …`
+
+| Part | What to look for |
+| :--- | :--- |
+| `Mapbox lanes on` | The setting as the map gives it back. Anything else is a bug in how it is set |
+| `zoom` | Mapbox draws lanes from zoom 16 |
+| `tiles` | Whether the app can read the lanes, which it needs only for the car's exact lane, the heights and the painted road |
+
+If it says `on` at zoom 16 or more and the picture has no lanes, Mapbox has none there or doesn't serve them to this token. Say so and stop. Trying other moments won't help.
 
 ### The drive with directions
 

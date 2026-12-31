@@ -1044,6 +1044,10 @@ final class ADASLaneTileTests: XCTestCase {
         XCTAssertEqual(LaneDetailTiles.source(in: try style(["imports": [["id": "basemap", "data": inner]]])), "mapbox://made.up-lanes")
         XCTAssertNil(LaneDetailTiles.source(in: try style(["sources": [:], "layers": [["id": "1", "source": "a", "source-layer": "road"]]])))
         XCTAssertNil(LaneDetailTiles.source(in: Data("no".utf8)))
+        // No layer says so, but a source is named like them.
+        let named: [String: Any] = ["sources": ["a": ["type": "vector", "url": "mapbox://made.up-roads"], "z": ["type": "vector", "url": "mapbox://made.up-hd-road-v9"]]]
+        XCTAssertEqual(LaneDetailTiles.source(in: try style(named)), "mapbox://made.up-hd-road-v9")
+        XCTAssertEqual(LaneDetailTiles.names(in: try style(["imports": [["id": "basemap", "data": named], ["id": "other"]]])), "a, z, import other")
     }
 
     func testTheCameraClimbsWithTheRoad() {

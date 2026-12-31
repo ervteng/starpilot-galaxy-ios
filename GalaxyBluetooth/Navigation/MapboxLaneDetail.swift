@@ -4,9 +4,9 @@ import CoreLocation
 
 /// Turns on Mapbox's own lanes on one map, and reads their lines, surfaces and heights for the shared LaneDetail.
 ///
+/// The lanes are on from the start. Reading them only makes the picture better: the car in its drawn lane, heights, no doubled lines, and our painted road where Mapbox has no lanes.
 /// The Standard style doesn't give out its own shapes. So this adds the style's lane tiles to the map once more, as a layer too faint to see, and reads those.
-/// The lanes are shown only once they can be read: some are on raised roads, and without the heights our car would be under them.
-/// Mapbox doesn't document these tiles. Everything here can fail, and then the painted road stays.
+/// Mapbox doesn't document these tiles, so that part can fail. Then nothing says where Mapbox draws lanes, and no road is painted over them.
 @MainActor
 final class MapboxLaneDetail {
     enum State: String {
@@ -15,8 +15,14 @@ final class MapboxLaneDetail {
     static let id = "adas-lane-detail"
 
     private(set) var state = State.off
-    /// Mapbox draws its lanes on this map now.
+    /// Mapbox is asked to draw its lanes on this map.
     private(set) var isShown = false
+    /// The first thing that went wrong, for the debug screens. Never holds an address, a place or the token.
+    private(set) var problem: String?
+    /// The setting as the map gives it back.
+    private(set) var setting = "not set"
+    /// Whether we know where Mapbox draws lanes and where it doesn't. Only then may a road be painted.
+    var canTell: Bool { !isShown || hasRead || (state == .waiting && (answeredAt.map { ADASStream.now - $0 > 3 } ?? false)) }
     /// How many tiles near the car came in after the picture was held.
     private(set) var lateTiles = 0
 
@@ -28,7 +34,10 @@ final class MapboxLaneDetail {
     private var hasRead = false
     private var readAt = -Double.infinity
     private var readFrom: ADASPoint?
+    private var answeredAt: Double?
+    private var isStyleReady = false
     private var applied: (isShown: Bool, color: String)?
+    private var checkedAt = -Double.infinity
     /// A new number for every style and plane, so that an answer to an older question is dropped.
     private var round = 0
 
@@ -38,19 +47,27 @@ final class MapboxLaneDetail {
     private static var search: Task<Void, Never>?
     private static var searchedAt = -Double.infinity
     private static var isMissing = false
+    private static var searchProblem: String?
 
     /// The style names the tiles. It is read once, and again after a minute if that failed.
-    private static func find(at now: Double) {
+    private static func find(in map: MapboxMap, at now: Double) {
         guard source == nil, search == nil, !isMissing, now - searchedAt > 60 else { return }
         searchedAt = now
+        // The loaded style may hold it already. Usually it only names the Standard style.
+        source = LaneDetailTiles.source(in: Data(map.styleJSON.utf8))
+        guard source == nil else { return }
         var url = URLComponents(string: "https://api.mapbox.com/styles/v1/mapbox/standard")
         url?.queryItems = [URLQueryItem(name: "access_token", value: MapboxOptions.accessToken)]
         guard let address = url?.url else { return }
         search = Task {
-            if let (data, status) = try? await InternetHTTP.get(address), status == 200 {
-                source = LaneDetailTiles.source(in: data)
-                isMissing = source == nil
-            }
+            do {
+                let (data, status) = try await InternetHTTP.get(address)
+                if status == 200 {
+                    source = LaneDetailTiles.source(in: data)
+                    isMissing = source == nil
+                    searchProblem = isMissing ? "the style names no lane tiles, only " + LaneDetailTiles.names(in: data) : nil
+                } else { searchProblem = "the style answered \(status)" }
+            } catch { searchProblem = "the style didn't arrive (\((error as NSError).code))" }
             search = nil
         }
     }
@@ -63,14 +80,19 @@ final class MapboxLaneDetail {
         zooms = []
         applied = nil
         isShown = false
+        isStyleReady = true
+        checkedAt = -Double.infinity
+        setting = "not set"
+        problem = nil
         hasRead = false
+        answeredAt = nil
         isStale = true
         round += 1
     }
 
     func stop(_ map: MapboxMap) {
         guard state != .off else { return }
-        show(false, color: applied?.color ?? "", on: map)
+        show(false, color: applied?.color ?? "", on: map, at: ADASStream.now)
         if map.layerExists(withId: Self.id) { try? map.removeLayer(withId: Self.id) }
         if map.sourceExists(withId: Self.id) { try? map.removeSource(withId: Self.id) }
         styleLoaded()
@@ -81,28 +103,59 @@ final class MapboxLaneDetail {
     func update(_ map: MapboxMap, _ telemetry: ADASTelemetry, _ detail: LaneDetail, color: String, at now: Double, isHeld: Bool) {
         self.detail = detail
         let road = telemetry.tuning.road
-        guard road != .painted, map.isStyleLoaded else { return stop(map) }
+        guard road != .painted else { return stop(map) }
+        guard isStyleReady else { return }
+        show(true, color: color, on: map, at: now)
         if let plane = telemetry.plane, detail.plane != plane {
             detail.use(plane)
             isStale = true
             round += 1
         }
         if !isHeld { lateTiles = 0 }
-        Self.find(at: now)
+        Self.find(in: map, at: now)
+        if let found = Self.searchProblem { note(found) }
         if let source = Self.source {
             if !map.sourceExists(withId: Self.id) { add(source, to: map) }
             readIfNeeded(map, telemetry, detail, at: now, isHeld: isHeld)
             if hasRead { state = .ready } else if state != .failed, state != .unsorted { state = .waiting }
         } else { state = Self.isMissing ? .missing : .searching }
-        show(hasRead || road == .detail, color: color, on: map)
     }
 
-    private func show(_ isOn: Bool, color: String, on map: MapboxMap) {
-        guard applied?.isShown != isOn || applied?.color != color else { return }
-        applied = (isOn, color)
+    private func note(_ text: String) { if problem == nil { problem = text } }
+
+    /// The map's own style has the same setting. This one is for our tuning screen, and makes sure: it asks the map what it has every second, and sets it again if something undid it.
+    private func show(_ isOn: Bool, color: String, on map: MapboxMap, at now: Double) {
         isShown = isOn
-        if !color.isEmpty { try? map.setStyleImportConfigProperty(for: "basemap", config: "colorHdRoads", value: color) }
-        try? map.setStyleImportConfigProperty(for: "basemap", config: "showHdRoads", value: isOn)
+        let isNew = applied?.isShown != isOn || applied?.color != color
+        guard isNew || now - checkedAt > 1 else { return }
+        checkedAt = now
+        let id = Self.importID(of: map)
+        if !isNew, read(map, id) == isOn { return }
+        do {
+            if !color.isEmpty { try map.setStyleImportConfigProperty(for: id, config: "colorHdRoads", value: color) }
+        } catch { note("the lane colour was refused") }
+        do {
+            try map.setStyleImportConfigProperty(for: id, config: "showHdRoads", value: isOn)
+            applied = (isOn, color)
+        } catch { note("the lane setting was refused by \(id)") }
+        if read(map, id) != isOn, isOn { note("the lane setting didn't stay") }
+    }
+
+    /// The Standard style is an import named "basemap", unless a style of someone's own calls it something else.
+    private static func importID(of map: MapboxMap) -> String {
+        let ids = map.styleImports.map(\.id)
+        return ids.contains("basemap") ? "basemap" : ids.first ?? "basemap"
+    }
+
+    @discardableResult
+    private func read(_ map: MapboxMap, _ id: String) -> Bool? {
+        guard let value = try? map.getStyleImportConfigProperty(for: id, config: "showHdRoads").value else {
+            setting = "unreadable"
+            return nil
+        }
+        let isOn = (value as? Bool) ?? (value as? NSNumber)?.boolValue
+        setting = isOn.map { $0 ? "on" : "off" } ?? "undefined"
+        return isOn
     }
 
     private func add(_ url: String, to map: MapboxMap) {
@@ -126,7 +179,10 @@ final class MapboxLaneDetail {
         do {
             try map.addSource(source)
             try map.addLayer(layer)
-        } catch { state = .failed }
+        } catch {
+            state = .failed
+            note("the lane tiles couldn't be added")
+        }
     }
 
     // MARK: Reading
@@ -147,7 +203,7 @@ final class MapboxLaneDetail {
             guard case .success(let features) = result else {
                 MainActor.assumeIsolated {
                     self?.isReading = false
-                    if self?.hasRead == false { self?.state = .failed }
+                    if self?.hasRead == false { self?.state = .failed; self?.note("the map refused to read the lane tiles") }
                 }
                 return
             }
@@ -163,7 +219,9 @@ final class MapboxLaneDetail {
                         guard let self else { return }
                         self.isReading = false
                         guard asked == self.round, let detail = self.detail, detail.plane == plane else { return }
-                        if isUnsorted, !self.hasRead { self.state = .unsorted }
+                        if isUnsorted, !self.hasRead { self.state = .unsorted; self.note("\(pieces.count) lane pieces in an unknown order") }
+                        if !found.features.isEmpty, pieces.isEmpty { self.note("\(found.features.count) lane pieces without a layer name") }
+                        if self.answeredAt == nil { self.answeredAt = ADASStream.now }
                         self.take(tiles, into: detail, near: place, isHeld: isHeld)
                     }
                 }

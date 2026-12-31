@@ -300,12 +300,15 @@ final class ADASLink: ObservableObject {
             state["routeDrawn"] = driver.isRouteDrawn
             state["road"] = driver.road
             state["laneDetail"] = driver.laneDetailState
+            state["laneSetting"] = driver.laneSetting
+            state["zoom"] = (driver.cameraZoom * 10).rounded() / 10
+            if let problem = driver.laneProblem { state["laneProblem"] = problem }
             state["laneTiles"] = stream.laneDetail.tileCount
             state["lateLaneTiles"] = driver.lateLaneTiles
             state["roadHeight"] = (driver.roadHeight * 10).rounded() / 10
             if let seen = driver.inspect() {
                 state["ownCarWhole"] = seen.isCarWhole
-                state["ownCarOnRoad"] = seen.isCarOnRoad
+                if let isOnRoad = seen.isCarOnRoad { state["ownCarOnRoad"] = isOnRoad }
                 state["carsOffRoad"] = seen.carsOffRoad
                 if let gap = seen.gapAhead { state["roadGap"] = gap }
             }
@@ -313,7 +316,7 @@ final class ADASLink: ObservableObject {
         if let choice = t.choice { state["lanes"] = choice.lanes; if let lane = choice.lane { state["lane"] = lane + 1 } }
         send(state)
         // No place names or coordinates here, so this line can be shared.
-        print("ADAS-LINK READY screen=\(screen.rawValue) mapIdle=\(isIdle) road=\(driver?.road ?? "none") live=\(stream.isLive) overlay=\(t.opacity) packets=\(stream.received)")
+        print("ADAS-LINK READY screen=\(screen.rawValue) mapIdle=\(isIdle) road=\(driver?.road ?? "none") laneSetting=\(driver?.laneSetting ?? "none") laneState=\(driver?.laneDetailState ?? "none") laneProblem=\(driver?.laneProblem ?? "none") live=\(stream.isLive) overlay=\(t.opacity) packets=\(stream.received)")
     }
 }
 

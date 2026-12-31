@@ -91,13 +91,17 @@ enum LaneDetailTiles {
         return nil
     }
 
-    /// Where the Standard style gets its lanes from. The name isn't documented, so it is read from the style itself.
+    /// Where the Standard style gets its lanes from. The name isn't documented, so it is read from the style itself: the source of a layer that draws lanes, else a source named like them.
     static func source(in style: Data) -> String? {
         guard let root = try? JSONSerialization.jsonObject(with: style) as? [String: Any] else { return nil }
         func search(_ style: [String: Any]) -> String? {
             let sources = style["sources"] as? [String: Any] ?? [:]
+            func url(_ name: String) -> String? { ((sources[name] as? [String: Any])?["url"] as? String).flatMap { $0.hasPrefix("mapbox://") ? $0 : nil } }
             for layer in style["layers"] as? [[String: Any]] ?? [] where (layer["source-layer"] as? String).map(layers.contains) == true {
-                if let name = layer["source"] as? String, let source = sources[name] as? [String: Any], let url = source["url"] as? String, url.hasPrefix("mapbox://") { return url }
+                if let name = layer["source"] as? String, let url = url(name) { return url }
+            }
+            for name in sources.keys.sorted() {
+                if let url = url(name), [name, url].contains(where: { $0.contains("hd-road") || $0.contains("hd_road") }) { return url }
             }
             for part in style["imports"] as? [[String: Any]] ?? [] {
                 if let data = part["data"] as? [String: Any], let url = search(data) { return url }
@@ -105,6 +109,15 @@ enum LaneDetailTiles {
             return nil
         }
         return search(root)
+    }
+
+    /// The names of a style's sources, to say what was there instead.
+    static func names(in style: Data) -> String {
+        guard let root = try? JSONSerialization.jsonObject(with: style) as? [String: Any] else { return "something that isn't a style" }
+        func all(_ style: [String: Any]) -> [String] {
+            (style["sources"] as? [String: Any] ?? [:]).keys.sorted() + (style["imports"] as? [[String: Any]] ?? []).flatMap { ($0["data"] as? [String: Any]).map(all) ?? ["import " + ($0["id"] as? String ?? "?")] }
+        }
+        return all(root).joined(separator: ", ")
     }
 }
 
