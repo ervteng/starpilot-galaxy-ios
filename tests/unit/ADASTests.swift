@@ -1175,6 +1175,14 @@ final class ADASLaneTileTests: XCTestCase {
     }
     private func keys(_ tiles: [LaneDetailTile]) -> [String] { tiles.map { "\($0.x - corner.x),\($0.y - corner.y):\($0.pieces.count)" } }
 
+    func testTilesAhead() {
+        let from = place(0, 0, 0.9, 0.5), at = plane.point(latitude: from.latitude, longitude: from.longitude)
+        let keys = LaneDetailTiles.ahead(of: DrivePose(x: at.x, y: at.y, h: .pi / 2), on: plane, zoom: zoom) // east, and a tile is 305 m wide
+        XCTAssertEqual(keys, ["17/\(corner.x)/\(corner.y)", "17/\(corner.x + 1)/\(corner.y)"])
+        let known = LaneDetailTiles.split(road(0, 0, height: 2) + road(1, 0, height: 5), zooms: [zoom])
+        XCTAssertTrue(keys.isSubset(of: Set(known.map(\.key))), "the same names as the answers get")
+    }
+
     func testPiecesGoBackToTheirTiles() {
         let answer = road(0, 0, height: 2) + road(1, 0, height: 5) + road(1, 1, height: 9)
         XCTAssertEqual(keys(LaneDetailTiles.split(answer, zooms: [zoom])), ["0,0:6", "1,0:6", "1,1:6"])
@@ -1281,10 +1289,10 @@ final class ADASLaneTileTests: XCTestCase {
 
     func testCardsAtTheSideLeaveTheRestToTheRoad() {
         let map = CGRect(x: 0, y: 0, width: 874, height: 402)
-        let column = ADASCardColumn(card: CGRect(x: 74, y: 240, width: 310, height: 73), map: map)
+        let column = ADASCardColumn(column: CGRect(x: 74, y: 12, width: 310, height: 301), map: map)
         XCTAssertEqual(column.middle, (396 + 874) / 2, "between the cards and the edge")
         XCTAssertEqual(column.below, 77, "the tab bar")
-        XCTAssertEqual(ADASCardColumn(card: CGRect(x: 490, y: 240, width: 310, height: 73), map: map).middle, 478 / 2, "from right to left")
+        XCTAssertEqual(ADASCardColumn(column: CGRect(x: 490, y: 12, width: 310, height: 301), map: map).middle, 478 / 2, "from right to left")
     }
 
     /// Where a corner of a lifted shape shows on the ground behind it, for a camera there.

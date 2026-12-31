@@ -646,7 +646,7 @@ struct MapboxDriveMap: View {
         GeometryReader { geometry in
             let top = min(driving ? 190.0 : 90.0, geometry.size.height * 0.32)
             let bounds = geometry.frame(in: .global)
-            let column = areCardsBeside && !tripFrame.isEmpty ? ADASCardColumn(card: tripFrame, map: bounds) : nil
+            let column = areCardsBeside && !tripFrame.isEmpty ? ADASCardColumn(column: tripFrame, map: bounds) : nil
             let phoneInset = column?.below ?? (driving && !tripFrame.isEmpty ? min(bounds.height, max(0, bounds.maxY - tripFrame.minY)) : 0)
             let panel: CGFloat = carDisplay == nil ? max(phoneInset, plannerInsets.bottom) : min(65, geometry.size.height * 0.24)
             let headerInset = max(8, headerBottom - bounds.minY + 2)

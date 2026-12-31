@@ -80,6 +80,15 @@ enum LaneDetailTiles {
         return (place.longitude / 360 + 0.5, 0.5 - log((1 + s) / (1 - s)) / (4 * .pi))
     }
 
+    /// The tiles the car is on and will be on over the next 300 m, if it goes straight on.
+    static func ahead(of pose: DrivePose, on plane: ADASPlane, zoom: Int) -> Set<String> {
+        let n = pow(2, Double(zoom))
+        return Set(stride(from: 0.0, through: 300, by: 50).map { ahead in
+            let place = plane.coordinate(pose.place(ahead: ahead, left: 0)), at = world(.init(longitude: place.longitude, latitude: place.latitude))
+            return LaneDetailTile(zoom: zoom, x: Int((at.x * n).rounded(.down)), y: Int((at.y * n).rounded(.down)), pieces: []).key
+        })
+    }
+
     /// The smallest tile that holds all of these surfaces.
     private static func home(_ surfaces: [LaneDetailPiece], _ levels: [Int]) -> (zoom: Int, x: Int, y: Int)? {
         let places = surfaces.flatMap(\.places).map(world)

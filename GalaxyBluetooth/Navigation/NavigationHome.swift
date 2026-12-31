@@ -38,6 +38,8 @@ struct NavigationHome: View {
     @State private var markerPerspective = DriveMarkerPerspective()
     @State private var headerBottom: CGFloat = 0
     @State private var buttonBottom: CGFloat = 0
+    /// The side column with both cards, down to the tab bar.
+    @State private var columnFrame = CGRect.zero
     @State private var tripFrame = CGRect.zero
 
     var body: some View {
@@ -167,9 +169,10 @@ struct NavigationHome: View {
     }
 
     private var map: some View {
-        NavigationMapLayer(navigation: navigation, markerPerspective: markerPerspective,
-                           headerBottom: navigation.navigating && hasCardsBeside ? buttonBottom : headerBottom, tripFrame: navigation.navigating ? tripFrame : .zero,
-                           areCardsBeside: navigation.navigating && hasCardsBeside)
+        let isBeside = navigation.navigating && hasCardsBeside
+        return NavigationMapLayer(navigation: navigation, markerPerspective: markerPerspective,
+                                  headerBottom: isBeside ? buttonBottom : headerBottom,
+                                  tripFrame: !navigation.navigating ? .zero : isBeside ? columnFrame : tripFrame, areCardsBeside: isBeside)
     }
 
     private var connectionStatus: some View {
@@ -494,9 +497,10 @@ struct NavigationHome: View {
                     if hasCardsBeside {
                         VStack(spacing: 8) {
                             maneuver
-                            Spacer(minLength: 0)
                             tripCard
-                        }.frame(maxWidth: 310)
+                        }
+                        .frame(maxWidth: 280, maxHeight: .infinity, alignment: .top)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { columnFrame = $0 }
                     } else { maneuver.frame(maxWidth: 450) }
                     Spacer(minLength: 0)
                     mapViewButton
@@ -522,7 +526,7 @@ struct NavigationHome: View {
                         Text("Awaiting guidance").font(.headline)
                     } else {
                         let eta = Date().addingTimeInterval(navigation.remainingTime).formatted(date: .omitted, time: .shortened)
-                        Text("Arrive \(eta)").font(StarPilotTheme.title(22)).monospacedDigit().lineLimit(hasCardsBeside ? 1 : nil).minimumScaleFactor(hasCardsBeside ? 0.7 : 1)
+                        Text("Arrive \(eta)").font(StarPilotTheme.title(22)).monospacedDigit().lineLimit(hasCardsBeside ? 1 : nil).minimumScaleFactor(hasCardsBeside ? 0.6 : 1)
                         Text("\(NavigationDuration.text(navigation.remainingTime)) · \(units.text(navigation.remainingDistance))")
                             .font(.subheadline.weight(.medium)).foregroundStyle(.primary.opacity(0.82)).monospacedDigit()
                     }

@@ -173,8 +173,11 @@ final class MapboxLaneDetail {
         map.onSourceDataLoaded.observe { [weak self] event in
             MainActor.assumeIsolated {
                 guard let self, event.sourceId == Self.id else { return }
+                if let tile = event.tileId {
+                    self.zooms.insert(Int(tile.z))
+                    if self.detail?.has(tile: "\(tile.z)/\(tile.x)/\(tile.y)") == true { return } // it came back from memory
+                }
                 self.isStale = true
-                if let tile = event.tileId { self.zooms.insert(Int(tile.z)) }
             }
         }.store(in: &subscriptions)
         do {
@@ -195,6 +198,13 @@ final class MapboxLaneDetail {
         guard !isReading, now - readAt > 0.7, let plane = detail.plane, let place = telemetry.pose?.point else { return }
         // Tiles can also come from memory, which says nothing.
         guard isStale || now - readAt > 5 || readFrom.map({ $0.distance(to: place) > 40 }) ?? true else { return }
+        // An answer holds every lane of every loaded tile, thousands of shapes, and handing them over can cost the map a frame.
+        // On a freeway 40 m go by in a second or two, so don't ask for what is known already.
+        if !isStale, let pose = telemetry.pose, let zoom = zooms.max(), LaneDetailTiles.ahead(of: pose, on: plane, zoom: zoom).isSubset(of: detail.tileKeys) {
+            readAt = now
+            readFrom = place
+            return
+        }
         isReading = true
         isStale = false
         readAt = now

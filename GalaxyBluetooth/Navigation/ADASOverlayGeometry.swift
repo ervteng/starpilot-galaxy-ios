@@ -181,7 +181,7 @@ struct ADASOverlayGeometry {
     }
 }
 
-/// The turn and trip cards in one column at the side of a phone's map. The trip card is its lower end.
+/// The turn and trip cards in one column at the side of a phone's map. The column reaches down to the tab bar.
 struct ADASCardColumn: Equatable {
     /// The middle of the free part of the map, from its left edge.
     let middle: CGFloat
@@ -189,7 +189,7 @@ struct ADASCardColumn: Equatable {
     let below: CGFloat
     private static let margin: CGFloat = 12
 
-    init(card: CGRect, map: CGRect) {
+    init(column card: CGRect, map: CGRect) {
         let left = card.minX - map.minX, right = map.maxX - card.maxX // where text runs from the right, the cards are there
         middle = right >= left ? map.width - (right - Self.margin) / 2 : (left - Self.margin) / 2
         below = min(map.height, max(0, map.maxY - card.maxY - Self.margin))
