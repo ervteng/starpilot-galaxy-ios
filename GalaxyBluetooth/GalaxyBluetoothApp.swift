@@ -12,7 +12,19 @@ struct GalaxyBluetoothApp: App {
     @UIApplicationDelegateAdaptor(SentryAppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel.shared
     @AppStorage("galaxy.app.language") private var language = "en"
-    var body: some Scene { WindowGroup { GalaxyRootView(model: model).environment(\.locale, Locale(identifier: language)).onOpenURL { url in
+    @ViewBuilder private var root: some View {
+#if DEBUG && targetEnvironment(simulator)
+        if let link = ADASLink.shared {
+            Group {
+                if link.screen == .navigation { GalaxyRootView(model: model) }
+                else { ADASLinkScreen(link: link, navigation: model.navigationServices.navigation) }
+            }.onAppear { link.start(model) }
+        } else { GalaxyRootView(model: model) }
+#else
+        GalaxyRootView(model: model)
+#endif
+    }
+    var body: some Scene { WindowGroup { root.environment(\.locale, Locale(identifier: language)).onOpenURL { url in
         if HomeLinkStore.handles(url) { Task { if await HomeLinkStore.shared.link(url.absoluteString) { model.tab = .car } else { model.tab = .connections; model.showHomeLink = true } } }
         else { ShareInbox.shared.receive(url, model: model) }
     }.modifier(ShareNotice()) } }

@@ -113,6 +113,9 @@ final class MapboxLanes: @preconcurrency RoadLineSource {
 #if DEBUG
         // It follows the phone, and a replay is somewhere else. Directions still answers for the replay.
         if ADASStream.shared.replay != nil { return }
+#if targetEnvironment(simulator)
+        if ADASLink.shared != nil { return }
+#endif
 #endif
         if let started = graphStarted, now - started > 3600 { // Mapbox bills another trip each hour
             guard trips.spend(at: Date()) else { pause(); return }

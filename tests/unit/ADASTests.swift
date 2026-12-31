@@ -132,6 +132,24 @@ final class ADASPacketTests: XCTestCase {
         XCTAssertEqual(packet.data.count, 90 + 10 * packet.tracks.count, "the same size as before")
     }
 
+#if DEBUG
+    func testSimulatorLinkFrames() {
+        let packet = Data((0..<180).map { UInt8($0) }), key = Data(repeating: 7, count: 70), command = Data(#"{"do":"settle"}"#.utf8)
+        func message(_ kind: UInt8, _ data: Data) -> Data { Data([kind, UInt8(data.count & 255), UInt8(data.count >> 8)]) + data }
+        let bytes = message(1, key) + message(1, packet) + message(9, packet) + message(1, Data(count: 300)) + message(2, command) + message(1, packet)
+        let expected: [ADASLinkFrames.Message] = [.packet(key), .packet(packet), .command(command), .packet(packet)]
+        for size in [1, 2, 3, 7, 100, 181, 5000] { // however the network cuts it up
+            var frames = ADASLinkFrames(), out: [ADASLinkFrames.Message] = [], at = 0
+            while at < bytes.count {
+                let end = min(bytes.count, at + size)
+                out += frames.take(bytes[at..<end])
+                at = end
+            }
+            XCTAssertEqual(out, expected, "in pieces of \(size)")
+        }
+    }
+#endif
+
     func testBadPacketsAreRejected() {
         for length in 0..<Golden.packet.count { XCTAssertNil(ADASFrame(Golden.packet.prefix(length)), "\(length) bytes") }
         var other = Golden.packet; other[4] = 2

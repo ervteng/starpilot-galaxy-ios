@@ -44,6 +44,24 @@ final class ADASStream: ObservableObject {
     /// The clock for packets, fixes and frames.
     static var now: Double { ProcessInfo.processInfo.systemUptime }
 
+#if DEBUG
+    /// The simulator link can play a log faster, or hold one moment for a picture: rate 1 is real time and 0 stands still.
+    private var pace: (rate: Double, real: Double, shown: Double)?
+    /// The picture stands still. Packets keep arriving and are still read, so the stream stays live, but they no longer move anything.
+    var isHeld: Bool { pace?.rate == 0 }
+    func setPace(_ rate: Double) {
+        let real = Self.now
+        pace = (min(5, max(0, rate)), real, clock(real))
+    }
+#endif
+    /// The overlay's time for a real one. The same thing, except on the simulator link.
+    private func clock(_ time: Double) -> Double {
+#if DEBUG
+        if let pace { return pace.shown + (time - pace.real) * pace.rate }
+#endif
+        return time
+    }
+
     /// The pairing key of the verified connection, or nil when it closes.
     func use(pairingKey key: SymmetricKey?) {
         let reader = reader
@@ -56,7 +74,7 @@ final class ADASStream: ObservableObject {
 #if DEBUG
         guard replay == nil else { return }
 #endif
-        let now = Self.now, reader = reader
+        let now = clock(Self.now), reader = reader
         reader.queue.async { [weak self] in
             let frame = reader.opener.open(packet, at: now).flatMap { ADASFrame($0) }
             let isLocked = reader.opener.needsPairing(at: now), isData = packet.count == ADASStreamOpener.dataLength
@@ -79,6 +97,9 @@ final class ADASStream: ObservableObject {
         let real = Self.now
         if real - lastPacket > 60 { telemetry.reset() }
         lastPacket = real
+#if DEBUG
+        if isHeld { return }
+#endif
         // Mapbox is asked only while a map is really showing this.
         telemetry.roads = real - lastFrame < 5 ? roads : nil
         telemetry.take(frame, at: now)
@@ -98,7 +119,7 @@ final class ADASStream: ObservableObject {
         if let replay { return replay.time(for: time) }
 #endif
         take(fix)
-        return time
+        return clock(time)
     }
 
 #if DEBUG
@@ -116,7 +137,7 @@ final class ADASStream: ObservableObject {
     private func take(_ fix: CLLocation?) {
         guard let fix, fix.timestamp != lastFix, fix.horizontalAccuracy >= 0 else { return }
         lastFix = fix.timestamp
-        telemetry.take(ADASPhoneFix(time: Self.now + fix.timestamp.timeIntervalSinceNow, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude,
+        telemetry.take(ADASPhoneFix(time: clock(Self.now + fix.timestamp.timeIntervalSinceNow), latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude,
                                     heading: fix.course >= 0 ? fix.course * .pi / 180 : nil, speed: max(0, fix.speed), accuracy: fix.horizontalAccuracy))
     }
 

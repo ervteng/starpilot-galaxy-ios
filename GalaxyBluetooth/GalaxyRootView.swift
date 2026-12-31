@@ -191,6 +191,15 @@ struct GalaxyRootView: View {
             Text(model.pairingFailure)
         }
         .task(id: scenePhase) {
+#if DEBUG && targetEnvironment(simulator)
+            if ADASLink.shared != nil {
+                model.navigationEnabled = true
+                model.tab = .navigation
+                model.navigationServices.setEnabled(true)
+                model.navigationServices.setPhoneActive(scenePhase == .active)
+                return
+            }
+#endif
 #if targetEnvironment(simulator)
             if ProcessInfo.processInfo.arguments.contains("--preview-navigation-planner") {
                 model.navigationEnabled = true

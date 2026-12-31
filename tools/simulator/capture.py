@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Builds the app, runs it in an iOS Simulator, drives it from this Mac and takes the pictures.
+
+  python3 tools/simulator/capture.py check                                   what this Mac has, and what is missing
+  python3 tools/simulator/capture.py build --ios 27                          build and install only
+  python3 tools/simulator/capture.py drive ~/drives/mine.spadlog --ios 27    the overlay at the log's best moments
+  python3 tools/simulator/capture.py navigation --from LAT,LON --to LAT,LON  saved places, route preview and guidance
+  python3 tools/simulator/capture.py watch ~/drives/mine.spadlog             live, until you type quit
+
+Pictures go to captures/, which git ignores. Each one is checked, and captures.json says GOOD or BAD and why.
+See docs/simulator.md.
+"""
+import argparse
+import datetime
+import json
+import os
+import re
+import statistics
+import struct
+import subprocess
+import sys
+import time
+import zlib
+from pathlib import Path
+
+import comma as link
+import spad
+
+ROOT = Path(__file__).resolve().parents[2]
+TOKEN = Path.home() / ".config" / "starpilot" / "mapbox-token"
+BUILD = ROOT / "build" / "simulator"
+SHOWS_PLACES = "real map: roads, place names and buildings around the route"
+
+
+def run(*command, check=True, quiet=False, env=None):
+  if not quiet:
+    print("$", " ".join(map(str, command)), flush=True)
+  done = subprocess.run(list(map(str, command)), text=True, capture_output=quiet, env=env)
+  if check and done.returncode:
+    raise SystemExit(f"This step failed ({done.returncode}): {' '.join(map(str, command[:4]))}\n{(done.stderr or '')[-2000:]}")
+  return done
+
+
+def simctl(*command, **options):
+  return run("xcrun", "simctl", *command, **{"quiet": True, **options})
+
+
+def token():
+  """The Mapbox public token, which its owner put in a file. Never print it."""
+  text = TOKEN.read_text().strip() if TOKEN.is_file() else ""
+  return text if re.fullmatch(r"pk\.[A-Za-z0-9._-]{10,}", text) else None
+
+
+def runtimes():
+  """{26: [(version, udid, name, state)]}: the iPhones of each installed iOS."""
+  found = {}
+  for runtime, devices in json.loads(simctl("list", "devices", "available", "-j").stdout)["devices"].items():
+    match = re.search(r"\.iOS-(\d+)-(\d+)", runtime)
+    if match:
+      for device in devices:
+        if device["name"].startswith("iPhone"):
+          found.setdefault(int(match[1]), []).append(((int(match[1]), int(match[2])), device["udid"], device["name"], device["state"]))
+  return found
+
+
+def pick(args):
+  phones = runtimes()
+  if args.udid:
+    return next((phone for group in phones.values() for phone in group if phone[1] == args.udid), None) or sys.exit("No available iPhone simulator has this UDID")
+  if args.ios not in phones:
+    sys.exit(f"There is no iPhone simulator with iOS {args.ios}. Installed: {sorted(phones) or 'none'}. In Xcode: Settings > Components")
+  group = phones[args.ios]
+  # A plain Pro has a common size. Else whatever is there.
+  return max(group, key=lambda phone: (phone[3] == "Booted", bool(re.fullmatch(r"iPhone \d+ Pro", phone[2])), phone[0], phone[2]))
+
+
+def build(phone, args):
+  common = ["-project", ROOT / "GalaxyBluetooth.xcodeproj", "-scheme", "GalaxyBluetooth", "-derivedDataPath", BUILD]
+  app = BUILD / "Build" / "Products" / "Debug-iphonesimulator" / "GalaxyBluetooth.app"
+  if not args.no_build:
+    BUILD.mkdir(parents=True, exist_ok=True)
+    log = BUILD / "xcodebuild.log"
+    run("xcodebuild", "-resolvePackageDependencies", "-onlyUsePackageVersionsFromResolvedFile", *common)
+    print(f"Building. The whole log goes to {log.relative_to(ROOT)}", flush=True)
+    with log.open("w") as out:
+      done = subprocess.run(list(map(str, ["xcodebuild", *common, "-configuration", "Debug", "-destination", f"platform=iOS Simulator,id={phone[1]}", "build"])), stdout=out, stderr=subprocess.STDOUT)
+    if done.returncode:
+      lines = list(dict.fromkeys(line for line in log.read_text(errors="replace").splitlines() if re.search(r"\berror:", line)))
+      print("\n".join(lines[:40]))
+      raise SystemExit(f"The build failed with {len(lines)} errors. docs/simulator.md says how to fix them")
+  if not app.is_dir():
+    raise SystemExit("The app isn't built yet. Run this without --no-build")
+  simctl("bootstatus", phone[1], "-b", quiet=False)
+  simctl("install", phone[1], app)
+  bundle = run("/usr/libexec/PlistBuddy", "-c", "Print CFBundleIdentifier", app / "Info.plist", quiet=True).stdout.strip()
+  simctl("privacy", phone[1], "grant", "location-always", bundle)
+  simctl("status_bar", phone[1], "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100", "--cellularBars", "4", "--wifiBars", "3", check=False)
+  return bundle
+
+
+def launch(phone, bundle, comma, screen, look):
+  simctl("ui", phone[1], "appearance", look)
+  settings = {"adas-port": comma.port, "adas-screen": screen, "galaxy.app.appearance": look, "galaxy.app.navigationEnabled": "YES", "galaxy.app.language": "en",
+              "navigation.mapboxEnabled": "YES", "navigation.mapboxSetupSeen": "YES", "navigation.usePhoneOnlyDirections": "YES", "navigation.phoneRouter": "Automatic",
+              "navigation.calendar.promptHidden": "YES", "adas.enabled": "YES"}
+  while not comma.events.empty():
+    comma.events.get()
+  # The token travels in the environment, which this command doesn't print.
+  simctl("launch", "--terminate-running-process", phone[1], bundle, *(part for key, value in settings.items() for part in (f"-{key}", value)),
+         env={**os.environ, **({"SIMCTL_CHILD_ADAS_MAPBOX_TOKEN": token()} if token() else {})})
+  if comma.wait("hello", 40) is None:
+    raise SystemExit("The app started but never connected. Look for a crash: xcrun simctl spawn booted log show --last 2m --predicate 'process == \"GalaxyBluetooth\"'")
+  time.sleep(2)
+
+
+# Checking a picture
+
+def pixels(path):
+  """Rows of (r, g, b) from a small PNG, 8 or 16 bits deep."""
+  data = Path(path).read_bytes()
+  width, height, depth, kind, _, _, interlaced = struct.unpack(">IIBBBBB", data[16:29])
+  channels = {0: 1, 2: 3, 4: 2, 6: 4}.get(kind)
+  if data[:8] != b"\x89PNG\r\n\x1a\n" or channels is None or depth not in (8, 16) or interlaced:
+    raise ValueError("a PNG of another kind")
+  at, packed = 8, b""
+  while at < len(data):
+    size, name = struct.unpack(">I4s", data[at:at + 8])
+    if name == b"IDAT":
+      packed += data[at + 8:at + 8 + size]
+    at += 12 + size
+  raw, step = zlib.decompress(packed), channels * depth // 8
+  length, last, rows = width * step, bytearray(width * step), []
+  for y in range(height):
+    way, line = raw[y * (length + 1)], bytearray(raw[y * (length + 1) + 1:(y + 1) * (length + 1)])
+    for i in range(length):
+      left, up, corner = line[i - step] if i >= step else 0, last[i], last[i - step] if i >= step else 0
+      if way == 1:
+        line[i] = line[i] + left & 255
+      elif way == 2:
+        line[i] = line[i] + up & 255
+      elif way == 3:
+        line[i] = line[i] + (left + up) // 2 & 255
+      elif way == 4:
+        guess = left + up - corner
+        a, b, c = abs(guess - left), abs(guess - up), abs(guess - corner)
+        line[i] = line[i] + (left if a <= b and a <= c else up if b <= c else corner) & 255
+    last = line
+    size = depth // 8
+    rows.append([tuple(line[x * step + (k if channels > 2 else 0) * size] for k in range(3)) for x in range(width)])
+  return rows
+
+
+def is_blank(rows):
+  """One flat colour nearly everywhere: no map, or a black screen."""
+  points = [point for row in rows for point in row]
+  light = [sum(point) / 3 for point in points]
+  steps = [tuple(value // 12 for value in point) for point in points]
+  return statistics.pstdev(light) < 5 or max(steps.count(colour) for colour in set(steps)) / len(steps) > .96
+
+
+def picture(phone, path, state, screen):
+  bad = link.problems(state, screen)
+  shot = simctl("io", phone[1], "screenshot", "--type=png", path, check=False)
+  if shot.returncode or not path.is_file():
+    return bad + ["the screenshot failed"]
+  if screen == "car-map" and state and state["map"][2] > 0:         # the map is in the middle, so a centred cut is enough
+    run("sips", "--cropToHeightWidth", state["map"][3], state["map"][2], path, quiet=True, check=False)
+  small = path.with_suffix(".small.png")
+  run("sips", "-Z", "120", path, "--out", small, quiet=True, check=False)
+  try:
+    if is_blank(pixels(small)):
+      bad.append("the picture is one flat colour")
+  except (OSError, ValueError, zlib.error) as error:
+    bad.append(f"the picture could not be checked ({error}): look at it")
+  small.unlink(missing_ok=True)
+  return bad
+
+
+class Album:
+  def __init__(self, args, phone, invented=False):
+    self.folder = args.out or ROOT / "captures" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    self.folder.mkdir(parents=True, exist_ok=True)
+    self.ios, self.name, self.places, self.shots = ".".join(map(str, phone[0])), phone[2], "invented road, nothing real" if invented else SHOWS_PLACES, []
+
+  def add(self, path, about, bad, state):
+    self.shots.append({"file": path.name, "about": about, "verdict": "BAD" if bad else "GOOD", "why": bad, "shows": self.places, "ios": self.ios, "simulator": self.name, "app": state})
+    print(f"{'BAD ' if bad else 'GOOD'} {path.name}: {'; '.join(bad) or about}", flush=True)
+
+  def close(self):
+    path = self.folder / "captures.json"
+    old = json.loads(path.read_text()) if path.is_file() else []
+    path.write_text(json.dumps(old + self.shots, indent=1))
+    bad = sum(shot["verdict"] == "BAD" for shot in self.shots)
+    print(f"\n{len(self.shots) - bad} good, {bad} bad, in {self.folder}\nThey show: {self.places}. The app's owner decides which of them leave this Mac.")
+    return 1 if bad or not self.shots else 0
+
+
+def drive(args):
+  phone, log = pick(args), spad.load(args.log, args.plugin, args.starpilot, args.lamp)
+  moments = [spad.Moment(at, "chosen", "Chosen moment") for at in args.at] or spad.moments(log)
+  if not token():
+    print(f"There is no Mapbox token in {TOKEN}, so the map will be empty. docs/simulator.md says how its owner adds one.")
+  bundle, comma, album = build(phone, args), link.Comma(args.port, phone[1]), Album(args, phone, "invented" in Path(args.log[0]).name)
+  for look in args.look.split(","):
+    for screen in args.screen.split(","):
+      launch(phone, bundle, comma, screen, look)
+      for moment in moments:
+        path, bad, state = album.folder / f"ios{phone[0][0]}-{screen}-{look}-{moment.time:05.1f}s-{moment.name}.png", ["not taken"], None
+        for attempt in range(2):                                    # map tiles are often there the second time
+          comma.seek(log, moment.time)
+          comma.hold()
+          state = comma.ready()
+          bad = picture(phone, path, state, screen)
+          if not bad or state is None:
+            break
+        album.add(path, moment.why, bad, state)
+  comma.close()
+  return album.close()
+
+
+def along(points, metres):
+  """The place this far along a line."""
+  for a, b in zip(points, points[1:]):
+    step = spad.metres(a, b)
+    if step >= metres and step > 0:
+      return tuple(p + (q - p) * metres / step for p, q in zip(a, b))
+    metres -= step
+  return tuple(points[-1])
+
+
+def navigation(args):
+  phone, start, end = pick(args), args.start, args.end
+  if args.log:
+    drives = [(at, spad.Packet(data)) for at, data in spad.load(args.log, args.plugin, args.starpilot, args.lamp)]
+    placed = [(p.latitude, p.longitude) for _, p in drives if p.has_position]
+    start, end = start or placed[0], end or placed[-1]
+  if not (start and end):
+    sys.exit("Give --from and --to, or a log whose first and last places to use")
+  bundle, comma, album = build(phone, args), link.Comma(args.port, phone[1]), Album(args, phone)
+  near = lambda north, east: {"latitude": start[0] + north / 111132, "longitude": start[1] + east / 90000}
+  places = [{"name": "Coffee shop", "address": "Saved place", **near(900, 700)}, {"name": "Climbing gym", "address": "Saved place", **near(-1300, 1100)}, {"name": "Library", "address": "Saved place", **near(1500, -1200)}]
+  for look in args.look.split(","):
+    comma.phone.move(start)
+    launch(phone, bundle, comma, "navigation", look)
+
+    def shoot(name, about, needs=lambda state: []):
+      comma.phone.move(here[0])
+      state = comma.ready()
+      path = album.folder / f"ios{phone[0][0]}-navigation-{look}-{name}.png"
+      bad = picture(phone, path, state, "navigation")
+      album.add(path, about, bad + (needs(state) if state else []), state)
+
+    here = [start]
+    comma.command("places", places=places)
+    time.sleep(4)                                                   # the first location and the map
+    shoot("1-saved-places", "Saved places, with invented names", lambda state: [] if state["hasLocation"] else ["the simulated location did not arrive"])
+    comma.command("destination", place={"name": args.name, "address": "Destination", "latitude": end[0], "longitude": end[1]})
+    route = comma.wait("route", 40)
+    time.sleep(2)
+    shoot("2-route-preview", "Route preview with time and distance", lambda state: [] if state["routes"] else ["no route was found"])
+    if not route:
+      continue
+    comma.command("go")
+    time.sleep(3)
+    points, speed, done = [tuple(point) for point in route["points"]], args.speed, 0
+    length = sum(spad.metres(a, b) for a, b in zip(points, points[1:]))
+    for number, share in enumerate((.12, .3, .5), 3):
+      target = min(length * share, done + 700)                       # not longer than a minute between two pictures
+      while done < target:                                          # a second at a time, like a phone's GPS
+        step = min(speed, target - done)
+        comma.phone.move(along(points, done), along(points, done + step), step)
+        time.sleep(1)
+        done += step
+      here[0] = along(points, done)
+      shoot(f"{number}-guidance", "Turn-by-turn guidance", lambda state: [] if state["navigating"] else ["guidance is not running"])
+    comma.command("end")
+  comma.close()
+  return album.close()
+
+
+def watch(args):
+  phone = pick(args)
+  bundle = build(phone, args)
+  comma = [sys.executable, str(Path(link.__file__)), *args.log, "--port", str(args.port), "--udid", phone[1], "--from", str(args.at[0] if args.at else 0)]
+  for name in ("plugin", "starpilot", "lamp"):
+    if getattr(args, name):
+      comma += [f"--{name}", str(getattr(args, name))]
+  # The sender runs on its own, so that what you type reaches it. The app looks for it until it is there.
+  waiting = type("Waiting", (), {"port": args.port, "events": link.queue.Queue(), "wait": lambda *_: {}})()
+  launch(phone, bundle, waiting, args.screen.split(",")[0], args.look.split(",")[0])
+  return subprocess.run(comma).returncode
+
+
+def check(args):
+  ok = True
+
+  def line(good, text):
+    nonlocal ok
+    ok = ok and good
+    print(("ok   " if good else "MISSING ") + text)
+
+  xcode = run("xcodebuild", "-version", quiet=True, check=False)
+  line(xcode.returncode == 0, "Xcode: " + (xcode.stdout.replace("\n", " ").strip() or "run `sudo xcode-select -s /Applications/Xcode.app`, which is for this Mac's owner to do"))
+  phones = runtimes() if xcode.returncode == 0 else {}
+  for ios in (26, 27):
+    line(ios in phones, f"iPhone simulators with iOS {ios}: {len(phones.get(ios, []))}")
+  line(token() is not None, f"Mapbox token in {TOKEN}" + ("" if token() else ": its owner adds it, see docs/simulator.md"))
+  if TOKEN.is_file():
+    line(TOKEN.stat().st_mode & 0o077 == 0, "The token file is readable by its owner only (chmod 600)")
+  line(run("git", "-C", ROOT, "check-ignore", "-q", "captures/x.png", quiet=True, check=False).returncode == 0, "git ignores captures/")
+  return 0 if ok else 1
+
+
+def place(text):
+  lat, lon = map(float, text.split(","))
+  if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+    raise argparse.ArgumentTypeError("LATITUDE,LONGITUDE")
+  return lat, lon
+
+
+def main():
+  parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+  tasks = parser.add_subparsers(dest="task", required=True)
+  phone = argparse.ArgumentParser(add_help=False)
+  phone.add_argument("--ios", type=int, default=27)
+  phone.add_argument("--udid")
+  phone.add_argument("--no-build", action="store_true", help="use the app from the last build")
+  common = argparse.ArgumentParser(add_help=False, parents=[phone])
+  common.add_argument("--look", default="light,dark")
+  common.add_argument("--port", type=int, default=link.PORT)
+  common.add_argument("--out", type=Path, help="another folder for the pictures")
+  tasks.add_parser("check")
+  tasks.add_parser("build", parents=[phone])
+  for name in ("drive", "watch"):
+    task = tasks.add_parser(name, parents=[common])
+    link.add_log_options(task)
+    task.add_argument("--at", type=float, action="append", default=[], metavar="SECONDS", help="a moment of your own, and again for more. Otherwise the best ones are found")
+    task.add_argument("--screen", default="drive-map,car-map" if name == "drive" else "drive-map")
+  task = tasks.add_parser("navigation", parents=[common])
+  link.add_log_options(task)
+  next(action for action in task._actions if action.dest == "log").nargs = "*"
+  task.add_argument("--from", dest="start", type=place)
+  task.add_argument("--to", dest="end", type=place)
+  task.add_argument("--name", default="Destination")
+  task.add_argument("--speed", type=float, default=14, help="metres a second")
+  args = parser.parse_args()
+  if args.task == "build":
+    build(pick(args), args)
+    return 0
+  return {"check": check, "drive": drive, "watch": watch, "navigation": navigation}[args.task](args)
+
+
+if __name__ == "__main__":
+  sys.exit(main())

@@ -10,8 +10,8 @@ This code was written on Linux, without Xcode.
 
 | | |
 | :--- | :--- |
-| Packets, decryption, position, lane choice, road and overlay shapes | Compiled on Linux. 48 unit tests pass, and results match the plan's browser demo |
-| Mapbox lanes, stream, map drawing, replay player | Compiled only against hand-written stand-ins for Apple's and Mapbox's frameworks |
+| Packets, decryption, position, lane choice, road and overlay shapes | Compiled on Linux. 49 unit tests pass, and results match the plan's browser demo |
+| Mapbox lanes, stream, map drawing, replay player, simulator link | Compiled only against hand-written stand-ins for Apple's and Mapbox's frameworks |
 | Bluetooth changes, CarPlay screens, settings, replay screen, project file | Checked for syntax at most. **Never compiled** |
 | Car models | Checked in a small renderer of our own. **Never loaded by Mapbox on iOS**, so their direction and brightness are unconfirmed |
 | **All of it in Xcode, on an iPhone, in CarPlay, with a comma or in a car** | **Never** |
@@ -21,6 +21,8 @@ Expect to fix a few compile errors first.
 ## Try it
 
 ### On an iPhone or in the Simulator, without CarPlay
+
+**Fastest: [simulator.md](simulator.md).** One command builds the app, plays a log from the Mac as Bluetooth packets and takes pictures. The steps below are the manual way.
 
 The whole overlay shows on the phone's own screen. It needs no CarPlay entitlement, comma or Bluetooth.
 
@@ -32,10 +34,7 @@ The whole overlay shows on the phone's own screen. It needs no CarPlay entitleme
 
 ### In CarPlay
 
-Apple's `carplay-maps` entitlement has to be in your provisioning profile. Without it the app doesn't appear, in a car or in CarPlay Simulator.
-
-- **iOS 27 and later:** connect a real iPhone to the Mac, run the app on it and open **CarPlay Simulator** from Device Hub. See Apple's [Testing your app in CarPlay Simulator](https://developer.apple.com/documentation/carplay/testing-your-app-in-carplay-simulator).
-- **Xcode 26 and earlier:** the iOS Simulator can also show a car screen, under **I/O → External Displays → CarPlay**.
+Apple's `carplay-maps` entitlement has to be in your provisioning profile. Without it the app doesn't appear, in a car or in CarPlay Simulator. With Xcode 27, CarPlay Simulator needs a real iPhone on a USB cable. [What Apple says, and what to try](simulator.md#carplay)
 
 Open **Drive Map** in CarPlay. The car button on the map shows or hides the overlay.
 
@@ -59,6 +58,7 @@ All in `GalaxyBluetooth/Navigation`.
 | `ADASRoadSurface`, `ADASOverlayGeometry` | The shapes to draw |
 | `ADASMapDriver` | Draws them on the Mapbox map, each frame |
 | `ADASReplayPlayer` | Replay and tuning, in debug builds only |
+| `ADASLink`, `ADASLinkFrames` | Packets from a Mac in place of Bluetooth, in debug builds for the simulator only |
 
 If the stream stops, the overlay fades within about a second and the usual map returns after three.
 

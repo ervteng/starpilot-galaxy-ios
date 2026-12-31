@@ -39,6 +39,9 @@ final class ADASMapDriver: ObservableObject {
     private var isDrawn = false
     private var isRoadPainted = false
     private var hasModels = false
+#if DEBUG
+    private var heldFrames = 0
+#endif
     private var hadRoute = false
     private var checkedRoute = 0.0
     private(set) var framesPerSecond = 0.0
@@ -53,6 +56,11 @@ final class ADASMapDriver: ObservableObject {
     func frame(on next: MapboxMap?, at now: Double, fix: CLLocation?, screen: Screen) {
         guard let next else { return }
         attach(next)
+#if DEBUG
+        // Held for a picture: a few more frames of the same moment, then none, so that the map can finish loading and come to rest.
+        heldFrames = stream.isHeld ? heldFrames + 1 : 0
+        if heldFrames > 30 { return }
+#endif
         let now = stream.willDraw(at: now, fix: fix)
         let telemetry = stream.telemetry, dt = last.map { min(0.1, max(0, now - $0)) } ?? 0
         if dt > 0 { framesPerSecond += (1 / dt - framesPerSecond) * 0.05 }

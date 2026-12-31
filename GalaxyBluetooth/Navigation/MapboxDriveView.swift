@@ -800,6 +800,16 @@ struct MapboxDriveMap: View {
     }
 
     @ViewBuilder private func adasClock(_ proxy: MapProxy, size: CGSize, anchor: CGPoint) -> some View {
+#if DEBUG && targetEnvironment(simulator)
+        if let link = ADASLink.shared {
+            Color.clear.allowsHitTesting(false).task {
+                while !Task.isCancelled {
+                    if let map = proxy.map { link.watch(map); return }
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+            }
+        }
+#endif
         if adas {
             ADASFrameClock(framesPerSecond: carDisplay?.maximumFPS ?? 60) { time in
                 adasDriver.frame(on: proxy.map, at: time, fix: navigation.goodLocation, screen: adasScreen(size, anchor: anchor))

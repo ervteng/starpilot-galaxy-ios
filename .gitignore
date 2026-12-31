@@ -1,0 +1,12 @@
+# Real drives hold the places you drove. Only the invented one is shared
+*.spadlog
+!/tests/Fixtures/invented-road.spadlog
+rlog*
+qlog*
+*.gpx
+# Pictures and builds from tools/simulator
+/captures/
+/build/
+__pycache__/
+.DS_Store
+xcuserdata/
