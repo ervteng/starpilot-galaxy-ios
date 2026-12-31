@@ -1279,6 +1279,14 @@ final class ADASLaneTileTests: XCTestCase {
         }
     }
 
+    func testCardsAtTheSideLeaveTheRestToTheRoad() {
+        let map = CGRect(x: 0, y: 0, width: 874, height: 402)
+        let column = ADASCardColumn(card: CGRect(x: 74, y: 240, width: 310, height: 73), map: map)
+        XCTAssertEqual(column.middle, (396 + 874) / 2, "between the cards and the edge")
+        XCTAssertEqual(column.below, 77, "the tab bar")
+        XCTAssertEqual(ADASCardColumn(card: CGRect(x: 490, y: 240, width: 310, height: 73), map: map).middle, 478 / 2, "from right to left")
+    }
+
     /// Where a corner of a lifted shape shows on the ground behind it, for a camera there.
     private func seen(_ p: ADASPoint, _ shape: ADASShape, _ eye: ADASEye) -> ADASPoint {
         let share = eye.height / (eye.height - (shape.height ?? 0))

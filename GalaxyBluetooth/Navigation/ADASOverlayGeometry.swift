@@ -181,6 +181,21 @@ struct ADASOverlayGeometry {
     }
 }
 
+/// The turn and trip cards in one column at the side of a phone's map. The trip card is its lower end.
+struct ADASCardColumn: Equatable {
+    /// The middle of the free part of the map, from its left edge.
+    let middle: CGFloat
+    /// What is covered below, by the tab bar.
+    let below: CGFloat
+    private static let margin: CGFloat = 12
+
+    init(card: CGRect, map: CGRect) {
+        let left = card.minX - map.minX, right = map.maxX - card.maxX // where text runs from the right, the cards are there
+        middle = right >= left ? map.width - (right - Self.margin) / 2 : (left - Self.margin) / 2
+        below = min(map.height, max(0, map.maxY - card.maxY - Self.margin))
+    }
+}
+
 /// A plain car made of stacked shapes, for when no model can be shown. Each layer is a flat outline raised from one height to another.
 enum ADASCarBody {
     struct Layer: Equatable { let ring: [ADASPoint]; let base, top: Double; let color: ADASColor }

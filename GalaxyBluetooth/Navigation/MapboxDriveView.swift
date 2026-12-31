@@ -552,6 +552,7 @@ struct MapboxDriveMap: View {
     let headerBottom: CGFloat
     let tripFrame: CGRect
     let plannerInsets: SwiftUI.EdgeInsets
+    let areCardsBeside: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("navigation.standardOptions") private var styleData = Data()
@@ -584,13 +585,14 @@ struct MapboxDriveMap: View {
     private var following: Bool { carDisplay.map { !$0.overview } ?? navigation.followsUser }
     private var anchored: Bool { driving && following && cameraFix != nil }
 
-    init(navigation: NavigationModel, token: String, markerPerspective: DriveMarkerPerspective, tripFrame: CGRect, headerBottom: CGFloat = 0, plannerInsets: SwiftUI.EdgeInsets = SwiftUI.EdgeInsets(), carDisplay: CarDisplayMapOptions? = nil) {
+    init(navigation: NavigationModel, token: String, markerPerspective: DriveMarkerPerspective, tripFrame: CGRect, headerBottom: CGFloat = 0, plannerInsets: SwiftUI.EdgeInsets = SwiftUI.EdgeInsets(), areCardsBeside: Bool = false, carDisplay: CarDisplayMapOptions? = nil) {
         self.navigation = navigation
         self.markerPerspective = markerPerspective
         self.carDisplay = carDisplay
         self.headerBottom = headerBottom
         self.tripFrame = tripFrame
         self.plannerInsets = plannerInsets
+        self.areCardsBeside = areCardsBeside
         if MapboxOptions.accessToken != token { MapboxOptions.accessToken = token }
         let center = navigation.usingComma ? navigation.commaPosition : navigation.location?.coordinate
         _viewport = State(initialValue: .camera(center: center, zoom: center == nil ? 1 : 16.8, pitch: 55))
@@ -644,15 +646,18 @@ struct MapboxDriveMap: View {
         GeometryReader { geometry in
             let top = min(driving ? 190.0 : 90.0, geometry.size.height * 0.32)
             let bounds = geometry.frame(in: .global)
-            let phoneInset = driving && !tripFrame.isEmpty ? min(bounds.height, max(0, bounds.maxY - tripFrame.minY)) : 0
+            let column = areCardsBeside && !tripFrame.isEmpty ? ADASCardColumn(card: tripFrame, map: bounds) : nil
+            let phoneInset = column?.below ?? (driving && !tripFrame.isEmpty ? min(bounds.height, max(0, bounds.maxY - tripFrame.minY)) : 0)
             let panel: CGFloat = carDisplay == nil ? max(phoneInset, plannerInsets.bottom) : min(65, geometry.size.height * 0.24)
             let headerInset = max(8, headerBottom - bounds.minY + 2)
             let rtl = layoutDirection == .rightToLeft
             let carFrame = CGRect(x: rtl ? insets.trailing : insets.leading, y: 0,
                                   width: max(0, bounds.width - insets.leading - insets.trailing),
                                   height: bounds.height)
+            let overCard: CGFloat = tripFrame.isEmpty ? bounds.width / 2 : min(bounds.width * 0.9, max(bounds.width * 0.1, tripFrame.midX - bounds.minX))
+            let phoneX: CGFloat = column?.middle ?? overCard
             let anchor = CGPoint(
-                x: carDisplay == nil ? (tripFrame.isEmpty ? bounds.width / 2 : min(bounds.width * 0.9, max(bounds.width * 0.1, tripFrame.midX - bounds.minX))) :
+                x: carDisplay == nil ? phoneX :
                     CarDisplayMapOptions.followX(in: carFrame, dashboard: carDisplay?.dashboard == true, rightToLeft: rtl),
                 y: carDisplay.map { CarDisplayMapOptions.followY(height: bounds.height, bottomInset: insets.bottom, dashboard: $0.dashboard) }
                     ?? max(bounds.height * 0.35, bounds.height - panel - DrivePositionMarker.barClearance - DrivePositionMarker.diameter / 2))
@@ -708,7 +713,7 @@ struct MapboxDriveMap: View {
                 .mapStyle(basemap == .studio ? MapboxMaps.MapStyle(uri: GalaxyBasemap.studioURI(studioStyle) ?? .standard) : styleOptions.style(basemap: basemap, dark: colorScheme == .dark, labels: labels, places: showPlaces, driving: driving, adas: adas, mapboxLanes: adasEnabled && stream.telemetry.tuning.road == .automatic))
                 .frameRate(range: carDisplay.map { min(30, $0.maximumFPS)...$0.maximumFPS }, preferred: carDisplay?.maximumFPS)
                 .usesSafeAreaInsetsAsPadding(!anchored)
-                .ornamentOptions(mapOrnaments(headerInset: headerInset, panel: panel, trailingInset: insets.trailing))
+                .ornamentOptions(mapOrnaments(headerInset: headerInset, panel: panel, trailingInset: insets.trailing, cards: column == nil ? 0 : tripFrame.width + 12))
                 .onCameraChanged { event in
                     if carDisplay == nil && driving && following { markerPerspective.update(Double(event.cameraState.pitch)) }
                 }
@@ -717,7 +722,7 @@ struct MapboxDriveMap: View {
                         navigation.notice = "Mapbox couldn’t load. Check your internet connection and public token in Navigation map settings."
                     }
                 }
-                .overlay { adasClock(proxy, size: bounds.size, anchor: anchor, header: max(0, headerBottom - bounds.minY)) }
+                .overlay { adasClock(proxy, size: bounds.size, anchor: anchor, header: column == nil ? max(0, headerBottom - bounds.minY) : 0) }
                 }
             }
             .overlay(alignment: .topLeading) {
@@ -780,7 +785,7 @@ struct MapboxDriveMap: View {
         }
     }
 
-    private func mapOrnaments(headerInset: CGFloat, panel: CGFloat, trailingInset: CGFloat) -> OrnamentOptions {
+    private func mapOrnaments(headerInset: CGFloat, panel: CGFloat, trailingInset: CGFloat, cards: CGFloat) -> OrnamentOptions {
         var options = OrnamentOptions()
         options.scaleBar.visibility = .hidden
         if let carDisplay {
@@ -794,7 +799,7 @@ struct MapboxDriveMap: View {
             options.logo.margins = CGPoint(x: inset + 34, y: y)
         } else {
             options.compass.margins = CGPoint(x: 12, y: headerInset)
-            options.logo.margins = CGPoint(x: plannerInsets.leading + 8, y: panel + 6)
+            options.logo.margins = CGPoint(x: plannerInsets.leading + cards + 8, y: panel + 6)
             options.attributionButton.margins = CGPoint(x: 8, y: panel + 6)
         }
         return options

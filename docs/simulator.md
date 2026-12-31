@@ -133,6 +133,8 @@ The invented road isn't on any map, so its directions are made from the log. `--
 
 The route is a wide band under the path. It starts in the car's own lane and joins the router's line about 120 m ahead.
 
+With the phone on its side, the turn card and the arrival card stand in one column at the left, and the car in the middle of the rest. That is only while the overlay shows. Upright, and when you move the map yourself, they are where they always were.
+
 ### Navigation pages
 
 ```sh

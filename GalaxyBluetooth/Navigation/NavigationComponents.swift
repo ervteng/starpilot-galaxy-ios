@@ -8,13 +8,15 @@ struct NavigationMapLayer: View {
     let headerBottom: CGFloat
     let tripFrame: CGRect
     var plannerInsets = EdgeInsets()
+    /// The turn and trip cards stand in one column at the side of the map.
+    var areCardsBeside = false
     @AppStorage(NavigationMapPreference.enabledKey) private var useMapbox = true
     @AppStorage(NavigationMapPreference.tokenKey) private var token = ""
 
     var body: some View {
         Group {
             if useMapbox && token.hasPrefix("pk.") {
-                MapboxDriveMap(navigation: navigation, token: token, markerPerspective: markerPerspective, tripFrame: tripFrame, headerBottom: headerBottom, plannerInsets: plannerInsets)
+                MapboxDriveMap(navigation: navigation, token: token, markerPerspective: markerPerspective, tripFrame: tripFrame, headerBottom: headerBottom, plannerInsets: plannerInsets, areCardsBeside: areCardsBeside)
                     .ignoresSafeArea(.container, edges: navigation.navigating ? .top : [])
                     .id(token)
             } else if navigation.navigating && navigation.usingComma {

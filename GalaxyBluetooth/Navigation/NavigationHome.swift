@@ -12,6 +12,9 @@ struct NavigationHome: View {
     @AppStorage(NavigationDistanceUnits.key) private var units = NavigationDistanceUnits.system
     @AppStorage("navigation.phoneRouter") private var router = "Automatic"
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSize
+    @ObservedObject private var stream = ADASStream.shared
+    @AppStorage(ADASStream.enabledKey) private var adasEnabled = true
     @Environment(\.reduceGalacticalMotion) private var reduceMotion
     @AppStorage(NavigationMapPreference.enabledKey) private var mapboxEnabled = true
     @AppStorage(NavigationMapPreference.tokenKey) private var publicToken = ""
@@ -34,6 +37,7 @@ struct NavigationHome: View {
     @State private var auxiliarySearch: PlaceSearchPurpose?
     @State private var markerPerspective = DriveMarkerPerspective()
     @State private var headerBottom: CGFloat = 0
+    @State private var buttonBottom: CGFloat = 0
     @State private var tripFrame = CGRect.zero
 
     var body: some View {
@@ -164,7 +168,8 @@ struct NavigationHome: View {
 
     private var map: some View {
         NavigationMapLayer(navigation: navigation, markerPerspective: markerPerspective,
-                           headerBottom: headerBottom, tripFrame: navigation.navigating ? tripFrame : .zero)
+                           headerBottom: navigation.navigating && hasCardsBeside ? buttonBottom : headerBottom, tripFrame: navigation.navigating ? tripFrame : .zero,
+                           areCardsBeside: navigation.navigating && hasCardsBeside)
     }
 
     private var connectionStatus: some View {
@@ -476,55 +481,72 @@ struct NavigationHome: View {
         }
     }
 
+    /// A phone on its side is so low that the turn card covers the end of openpilot's path and the trip card the road behind the car.
+    /// While the map shows them, both cards go to one side, and the car to the middle of the rest.
+    private var hasCardsBeside: Bool {
+        verticalSize == .compact && !typeSize.isAccessibilitySize && adasEnabled && stream.isLive && navigation.followsUser && mapboxEnabled && publicToken.hasPrefix("pk.")
+    }
+
     private var drive: some View {
         map.ignoresSafeArea(.container)
             .overlay(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .top, spacing: 8) {
-                        maneuver.frame(maxWidth: 450)
-                        Spacer(minLength: 0)
-                        mapViewButton
-                    }
+                HStack(alignment: .top, spacing: 8) {
+                    if hasCardsBeside {
+                        VStack(spacing: 8) {
+                            maneuver
+                            Spacer(minLength: 0)
+                            tripCard
+                        }.frame(maxWidth: 310)
+                    } else { maneuver.frame(maxWidth: 450) }
+                    Spacer(minLength: 0)
+                    mapViewButton
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY + 12 } action: { buttonBottom = $0 }
                 }
                 .padding(12)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { headerBottom = $0 }
             }
             .overlay(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            if navigation.usingComma && !navigation.commaFeedReady {
-                                Text("Awaiting guidance").font(.headline)
-                            } else {
-                                let eta = Date().addingTimeInterval(navigation.remainingTime).formatted(date: .omitted, time: .shortened)
-                                Text("Arrive \(eta)").font(StarPilotTheme.title(22)).monospacedDigit()
-                                Text("\(NavigationDuration.text(navigation.remainingTime)) · \(units.text(navigation.remainingDistance))")
-                                    .font(.subheadline.weight(.medium)).foregroundStyle(.primary.opacity(0.82)).monospacedDigit()
-                            }
-                        }.accessibilityElement(children: .combine)
-                        Spacer(minLength: 0)
-                        if navigation.usingComma {
-                            Button { showCommaRoutes = true } label: {
-                                Image(systemName: "arrow.triangle.branch").frame(minWidth: 36, minHeight: 44)
-                            }.accessibilityLabel("Comma route options")
-                        }
-                        Button { Task { await navigation.end(connection: connection) } } label: {
-                            Text(navigation.endingRoute ? "Ending…" : "End")
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(.red)
-                                .padding(.horizontal, 15).frame(minHeight: 44)
-                                .background(.red.opacity(0.10), in: Capsule())
-                        }.disabled(navigation.busy).accessibilityLabel(navigation.endingRoute ? "Ending route" : "End route")
-                        options
-                    }
-                    alerts
-                    messages
+                if !hasCardsBeside {
+                    tripCard
+                        .overlay(alignment: .top) { TripBarFollowMarker(markerPerspective: markerPerspective, navigation: navigation) }
+                        .padding(12)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: 440)
-                .modifier(NavigationMapGlass(radius: 24))
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tripFrame = $0 }
-                .overlay(alignment: .top) { TripBarFollowMarker(markerPerspective: markerPerspective, navigation: navigation) }
-                .padding(12)
             }
+    }
+
+    private var tripCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    if navigation.usingComma && !navigation.commaFeedReady {
+                        Text("Awaiting guidance").font(.headline)
+                    } else {
+                        let eta = Date().addingTimeInterval(navigation.remainingTime).formatted(date: .omitted, time: .shortened)
+                        Text("Arrive \(eta)").font(StarPilotTheme.title(22)).monospacedDigit().lineLimit(hasCardsBeside ? 1 : nil).minimumScaleFactor(hasCardsBeside ? 0.7 : 1)
+                        Text("\(NavigationDuration.text(navigation.remainingTime)) · \(units.text(navigation.remainingDistance))")
+                            .font(.subheadline.weight(.medium)).foregroundStyle(.primary.opacity(0.82)).monospacedDigit()
+                    }
+                }.accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                if navigation.usingComma {
+                    Button { showCommaRoutes = true } label: {
+                        Image(systemName: "arrow.triangle.branch").frame(minWidth: 36, minHeight: 44)
+                    }.accessibilityLabel("Comma route options")
+                }
+                Button { Task { await navigation.end(connection: connection) } } label: {
+                    Text(navigation.endingRoute ? "Ending…" : "End")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.red)
+                        .padding(.horizontal, 15).frame(minHeight: 44)
+                        .background(.red.opacity(0.10), in: Capsule())
+                }.disabled(navigation.busy).accessibilityLabel(navigation.endingRoute ? "Ending route" : "End route")
+                options
+            }
+            alerts
+            messages
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: 440)
+        .modifier(NavigationMapGlass(radius: 24))
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tripFrame = $0 }
     }
 
     private var maneuver: some View {
