@@ -12,7 +12,7 @@ This code was written on Linux, without Xcode.
 | :--- | :--- |
 | Packets, decryption, position, lane choice, road and overlay shapes | Compiled on Linux. 46 unit tests pass, and results match the plan's browser demo |
 | Mapbox lanes, stream, map drawing, replay player | Compiled only against hand-written stand-ins for Apple's and Mapbox's frameworks |
-| Bluetooth changes, CarPlay screens, settings, tuning screen, project file | Checked for syntax at most. **Never compiled** |
+| Bluetooth changes, CarPlay screens, settings, replay screen, project file | Checked for syntax at most. **Never compiled** |
 | Car models | Checked in a small renderer of our own. **Never loaded by Mapbox on iOS**, so their direction and brightness are unconfirmed |
 | **All of it in Xcode, on an iPhone, in CarPlay, with a comma or in a car** | **Never** |
 
@@ -20,12 +20,28 @@ Expect to fix a few compile errors first.
 
 ## Try it
 
-1. Open `GalaxyBluetooth.xcodeproj` and set your own team, bundle identifiers and app group. CarPlay's map screens need Apple's `carplay-maps` entitlement in your provisioning profile. Without it, use the CarPlay simulator.
+### On an iPhone or in the Simulator, without CarPlay
+
+The whole overlay shows on the phone's own screen. It needs no CarPlay entitlement, comma or Bluetooth.
+
+1. Open `GalaxyBluetooth.xcodeproj`, choose an iOS Simulator and run it. A real iPhone also needs your own team, bundle identifiers and app group. If your profile has no CarPlay entitlement, take the two `carplay` lines out of `CarPlay.entitlements` in your local copy.
 2. Run the unit tests (**Product → Test**).
-3. In **Navigation settings**, turn on the Mapbox display map, then **Show path, lanes and cars**.
-4. In a debug build, **Replay and tuning** plays a `.spadlog` file with no comma. `tools/rlog_to_spad.py` in the plugin's repository makes one from your own logs. Keep those files out of this repository: they contain where you drove.
-5. Pair the phone with the comma, install the plugin, and use its **Parked Test Pattern** to check Bluetooth while parked.
-6. In CarPlay, open **Drive Map**. The car button on the map shows or hides the overlay.
+3. In **Navigation settings → Map appearance**, choose the Mapbox display map and save your public token. Leave **Show path, lanes and cars** on.
+4. Put a `.spadlog` file in the Files app. In the Simulator, drag it onto the window. `tools/rlog_to_spad.py` in the plugin's repository makes one from your own logs. Keep those files out of this repository: they contain where you drove.
+5. In a debug build, open **Map appearance → Replay and tuning** and open the file. The map on top is the same view that CarPlay shows. **Full map** hides the controls.
+
+### In CarPlay
+
+Apple's `carplay-maps` entitlement has to be in your provisioning profile. Without it the app doesn't appear, in a car or in CarPlay Simulator.
+
+- **iOS 27 and later:** connect a real iPhone to the Mac, run the app on it and open **CarPlay Simulator** from Device Hub. See Apple's [Testing your app in CarPlay Simulator](https://developer.apple.com/documentation/carplay/testing-your-app-in-carplay-simulator).
+- **Xcode 26 and earlier:** the iOS Simulator can also show a car screen, under **I/O → External Displays → CarPlay**.
+
+Open **Drive Map** in CarPlay. The car button on the map shows or hides the overlay.
+
+### With the comma
+
+Pair the phone with the comma and install the plugin. While parked, use its **Parked Test Pattern** to check that Bluetooth works. The pattern has no position, so the phone's own position places it on the map.
 
 ## Where things are
 

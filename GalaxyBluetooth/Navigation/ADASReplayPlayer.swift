@@ -125,7 +125,58 @@ final class ADASReplayPlayer: ObservableObject {
     }
 }
 
-/// Replay controls, tuning and what the map is working from. Open it on the phone while the CarPlay simulator shows the map.
+/// The CarPlay Drive Map on the phone's or simulator's own screen, with the replay under it. It needs no CarPlay, comma or Bluetooth.
+/// The map is the same view that CarPlay shows, in the shape of a common car screen.
+struct ADASReplayScreen: View {
+    let navigation: NavigationModel
+    @ObservedObject private var player = ADASReplayPlayer.shared
+    @StateObject private var markerPerspective = DriveMarkerPerspective()
+    @AppStorage(ADASStream.enabledKey) private var isEnabled = true
+    @State private var isLarge = false
+
+    init(navigation: NavigationModel) { self.navigation = navigation }
+
+    var body: some View {
+        GeometryReader { screen in
+            let isWide = screen.size.width > screen.size.height
+            let layout = isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            let width = isWide && !isLarge ? screen.size.width * 0.6 : screen.size.width
+            let height = isWide || isLarge ? screen.size.height : width * 0.6
+            layout {
+                map(height: height, phoneHeight: max(screen.size.width, screen.size.height))
+                    .frame(width: width, height: height)
+                    .clipped()
+                if !isLarge { Form { ADASTuningView() } }
+            }
+        }
+        .navigationTitle("Replay and tuning").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button(isLarge ? "Show controls" : "Full map", systemImage: isLarge ? "slider.horizontal.3" : "arrow.up.left.and.arrow.down.right") { isLarge.toggle() }
+            }
+        }
+    }
+
+    @ViewBuilder private func map(height: CGFloat, phoneHeight: CGFloat) -> some View {
+        if !isEnabled {
+            hint("Turn on “Show path, lanes and cars” first.")
+        } else if let token = NavigationMapPreference.activeToken {
+            MapboxDriveMap(navigation: navigation, token: token, markerPerspective: markerPerspective, tripFrame: .zero,
+                           carDisplay: CarDisplayMapOptions(overview: false, zoomFactor: 1, dashboard: false, phoneMapHeight: phoneHeight, mapHeight: height, maximumFPS: 60, freeDrive: true))
+                .overlay { if player.log == nil { hint("Open a .spadlog to play a drive.") } }
+        } else {
+            hint("Turn on the Mapbox display map and add your public token first.")
+        }
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text).font(.footnote.weight(.semibold)).multilineTextAlignment(.center).padding(12)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)).padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Replay controls, tuning and what the map is working from.
 struct ADASTuningView: View {
     @ObservedObject private var player = ADASReplayPlayer.shared
     @ObservedObject private var stream = ADASStream.shared

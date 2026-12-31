@@ -450,7 +450,7 @@ struct NavigationMapSettings: View {
                 Toggle("Use Mapbox lane counts", isOn: $mapboxLanes).disabled(!adas)
                 Text("Shows what openpilot sees while your comma’s ADAS stream plugin is running and this iPhone is paired with it over Bluetooth. It is a picture of openpilot’s plan, not a collision warning. Mapbox lane counts use your token’s free requests and stop well before they run out; other apps on the same token count too.").font(.footnote)
 #if DEBUG
-                NavigationLink("Replay and tuning") { Form { ADASTuningView() }.navigationTitle("Replay and tuning") }
+                NavigationLink("Replay and tuning") { ADASReplayScreen(navigation: model.navigationServices.navigation) }
 #endif
             }
             Section("Mapbox driving camera") {
