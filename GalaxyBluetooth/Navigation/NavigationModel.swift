@@ -41,6 +41,13 @@ struct PhoneRoute {
         let geometry_index: Int?
         let location: [Double]?
         let stop_sign, traffic_signal, yield_sign, railway_crossing: Bool?
+        /// Only how many there are. A list in a form this app doesn't know counts as none, and never stops the rest from decoding.
+        struct Count: Decodable {
+            private struct Item: Decodable { init(from decoder: Decoder) {} }
+            let count: Int
+            init(from decoder: Decoder) { count = (try? decoder.singleValueContainer().decode([Item].self))?.count ?? 0 }
+        }
+        let lanes, bearings: Count?
 
         var labels: [String] {
             var result: [String] = []
@@ -56,6 +63,13 @@ struct PhoneRoute {
         let index: Int
         let labels: String
         let point: MKMapPoint
+    }
+
+    /// Lanes in our direction as they reach an intersection, 0 when Mapbox lists none, and where that is along the route.
+    struct LaneStop: Equatable {
+        let index: Int
+        let lanes: Int
+        let isJunction: Bool
     }
 
     struct JunctionObservation: Equatable {
@@ -78,6 +92,7 @@ struct PhoneRoute {
     let steps: [Step]
     var commaPreview: Data? = nil
     var junctions: [MappedJunction] = []
+    var laneStops: [LaneStop] = []
 
     func upcomingJunction(at fix: CLLocation) -> JunctionObservation? {
         guard fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= 15,
@@ -305,12 +320,20 @@ extension PhoneRoute {
                     labelsByIndex[index, default: []].formUnion(feature.labels)
                 }
             }
+            var laneStops: [LaneStop] = []
+            if route.legs.count == 1 {
+                for stop in segments.flatMap(\.intersections) {
+                    guard let index = stop.geometry_index, index >= 0, index < line.pointCount, let location = stop.location, location.count == 2,
+                          location == route.geometry.coordinates[index] else { continue }
+                    laneStops.append(LaneStop(index: index, lanes: stop.lanes?.count ?? 0, isJunction: stop.bearings.map { $0.count != 2 } ?? true))
+                }
+            }
             let junctions = labelsByIndex.map { index, labels in
                 MappedJunction(index: index, labels: labels.sorted().joined(separator: ", "), point: line.points()[index])
             }.sorted { $0.index < $1.index }
             return PhoneRoute(directionsProvider: traffic ? "Mapbox Traffic" : "Mapbox Driving",
                              name: route.legs.map(\.summary).joined(separator: ", "), distance: route.distance,
-                             expectedTravelTime: route.duration, polyline: line, steps: steps, commaPreview: preview, junctions: junctions)
+                             expectedTravelTime: route.duration, polyline: line, steps: steps, commaPreview: preview, junctions: junctions, laneStops: laneStops)
         }
     }
 }

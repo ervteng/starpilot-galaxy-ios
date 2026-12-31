@@ -1,0 +1,324 @@
+import SwiftUI
+import CoreLocation
+@_spi(Experimental) import MapboxMaps // for the car models
+
+/// Draws the overlay on one Mapbox map and moves its camera, once for every frame of that screen.
+///
+/// The sources and layers are added here and not in the SwiftUI map content, because rebuilding that content for every frame would be too slow.
+/// Everything is in real metres on the ground: filled shapes for the road, path and lane lines, and models for the cars.
+@MainActor
+final class ADASMapDriver: ObservableObject {
+    struct Screen: Equatable {
+        var size = CGSize.zero
+        /// Puts the car where it belongs on screen.
+        var padding = UIEdgeInsets.zero
+        var zoomFactor = 1.0
+        var zoomAdjustment = 0.0
+        var distanceToTurn = 0.0
+        /// The Standard style's own road colour and brightness, so that the paint matches. Nil where our paint wouldn't fit the map.
+        var roadColor: String?
+        var brightness = 0.4
+    }
+
+    static let roadColor = "#B9BFD4"
+    private enum ID {
+        static let road = "adas-road-source", path = "adas-path-source", models = "adas-leads-source", blocks = "adas-blocks-source", labels = "adas-labels-source"
+        static let roadLayer = "adas-road", marks = "adas-marks", ground = "adas-ground", modelLayer = "adas-cars", blockLayer = "adas-car-blocks", label = "adas-labels"
+        static let route = "galaxy-selected-route"
+    }
+
+    /// The two car files in Models. tools/pack_car_models.py makes them, and says how to swap one.
+    private enum Car: String, CaseIterable { case own = "own-car", other = "other-car" }
+
+    let stream = ADASStream.shared
+    private weak var map: MapboxMap?
+    private var subscriptions = Set<AnyCancelable>()
+    private var painter = ADASRoadPainter()
+    private var last: Double?
+    private var zoom: Double?
+    private var isDrawn = false
+    private var isRoadPainted = false
+    private var hasModels = false
+    private var hadRoute = false
+    private var checkedRoute = 0.0
+    private(set) var framesPerSecond = 0.0
+
+    /// Everything off this map again. The camera goes back to the app.
+    func stop() {
+        if let map, isReady(map) { clear(map) }
+        last = nil
+        zoom = nil
+    }
+
+    func frame(on next: MapboxMap?, at now: Double, fix: CLLocation?, screen: Screen) {
+        guard let next else { return }
+        attach(next)
+        let now = stream.willDraw(at: now, fix: fix)
+        let telemetry = stream.telemetry, dt = last.map { min(0.1, max(0, now - $0)) } ?? 0
+        if dt > 0 { framesPerSecond += (1 / dt - framesPerSecond) * 0.05 }
+        last = now
+        telemetry.step(to: now)
+        guard let pose = telemetry.drawn, let plane = telemetry.plane, screen.size.height > 0 else { return }
+
+        // The app's own zoom for this speed, moved in, and eased over 2 s.
+        let speed = telemetry.smoothed?.speed ?? telemetry.filter.speed
+        let wide = 0.65 * min(1, speed / 10) * (screen.distanceToTurn > 0 ? min(1, screen.distanceToTurn / 180) : 1)
+        let wanted = 18 - 0.8 * log2(NavigationMapMotion.cameraDistance(speed: speed, distanceToTurn: screen.distanceToTurn) / 1200) - wide
+        let eased = zoom.map { $0 + (wanted - $0) * (1 - exp(-dt / 2)) } ?? wanted
+        zoom = eased
+        let shown = eased + telemetry.tuning.cameraCloser + screen.zoomAdjustment - log2(screen.zoomFactor)
+        let place = plane.coordinate(pose.point)
+        // Small screens show the same stretch of road as large ones.
+        next.setCamera(to: CameraOptions(center: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude), padding: screen.padding,
+                                         zoom: CGFloat(shown + log2(Double(screen.size.height) / 240)), bearing: degrees(pose.h), pitch: CGFloat(telemetry.tuning.cameraPitch)))
+        guard isReady(next) else { return }
+        arrange(next, at: now)
+        draw(next, telemetry, pose: pose, plane: plane, zoom: shown, screen: screen, dt: dt)
+    }
+
+    private func degrees(_ radians: Double) -> Double { (radians * 180 / .pi).truncatingRemainder(dividingBy: 360) + (radians < 0 ? 360 : 0) }
+
+    // MARK: Drawing
+
+    private func draw(_ map: MapboxMap, _ telemetry: ADASTelemetry, pose: DrivePose, plane: ADASPlane, zoom: Double, screen: Screen, dt: Double) {
+        func ring(_ points: [ADASPoint]) -> Geometry {
+            var corners = points.map { point in
+                let place = plane.coordinate(point)
+                return CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)
+            }
+            if let first = corners.first { corners.append(first) }
+            return .polygon(Polygon([corners]))
+        }
+        func feature(_ shape: ADASShape) -> Feature {
+            var feature = Feature(geometry: ring(shape.ring))
+            feature.properties = ["kind": .string(shape.kind.rawValue), "opacity": .number(shape.opacity)]
+            if let color = shape.color { feature.properties?["color"] = .string(color.css) }
+            return feature
+        }
+        // The road is fixed to the ground, so it is sent again only when something about it changed.
+        if let color = screen.roadColor {
+            if let shapes = painter.paint(ADASRoadSurface(telemetry), at: pose.point, dt: dt) {
+                set(map, ID.road, shapes.map(feature))
+                isRoadPainted = !shapes.isEmpty
+            }
+            if isRoadPainted, paint != Paint(color: color, brightness: screen.brightness) {
+                paint = Paint(color: color, brightness: screen.brightness)
+                try? map.updateLayer(withId: ID.roadLayer, type: FillLayer.self) { layer in
+                    layer.fillColor = .constant(StyleColor(rawValue: color))
+                    layer.fillEmissiveStrength = .constant(screen.brightness)
+                }
+                try? map.updateLayer(withId: ID.marks, type: FillLayer.self) { $0.fillEmissiveStrength = .constant(screen.brightness) }
+            }
+        } else if isRoadPainted {
+            painter.reset()
+            set(map, ID.road, [])
+            isRoadPainted = false
+        }
+
+        let geometry = ADASOverlayGeometry(telemetry, scale: .init(latitude: plane.coordinate(pose.point).latitude, zoom: zoom, pitch: telemetry.tuning.cameraPitch, height: 240))
+        set(map, ID.path, geometry.shapes.map(feature))
+        var models: [Feature] = [], blocks: [Feature] = [], labels: [Feature] = []
+        let usesModels = hasModels && telemetry.tuning.carStyle == .models
+        func add(_ car: Car, _ place: DrivePose, _ color: ADASColor, tint: Double, size: Double) {
+            guard usesModels else {
+                for layer in ADASCarBody.layers(at: place, color: color, rise: size) {
+                    var block = Feature(geometry: ring(layer.ring))
+                    block.properties = ["base": .number(layer.base), "top": .number(layer.top), "color": .string(layer.color.css)]
+                    blocks.append(block)
+                }
+                return
+            }
+            let middle = plane.coordinate(place.point)
+            var model = Feature(geometry: .point(Point(CLLocationCoordinate2D(latitude: middle.latitude, longitude: middle.longitude))))
+            model.properties = ["model": .string(car.rawValue), "color": .string(color.css), "tint": .number(tint),
+                                "rotation": .array([.number(0), .number(0), .number(degrees(place.h))]), "scale": .array([.number(size), .number(size), .number(size)])]
+            models.append(model)
+        }
+        for car in geometry.cars {
+            add(.other, DrivePose(x: car.place.x, y: car.place.y, h: car.heading), car.color, tint: car.tint, size: car.size)
+            guard let distance = car.distance else { continue }
+            let above = plane.coordinate(car.place)
+            var label = Feature(geometry: .point(Point(CLLocationCoordinate2D(latitude: above.latitude, longitude: above.longitude))))
+            label.properties = ["text": .string(Self.text(distance))]
+            labels.append(label)
+        }
+        let middle = pose.place(ahead: ADASCarBody.ownMiddle, left: 0)
+        add(.own, DrivePose(x: middle.x, y: middle.y, h: pose.h), ADASOverlayGeometry.white, tint: 0, size: 1)
+        set(map, ID.models, models)
+        set(map, ID.blocks, blocks)
+        set(map, ID.labels, labels)
+        isDrawn = true
+    }
+
+    private static func text(_ meters: Double) -> String {
+        let units = NavigationDistanceUnits(rawValue: UserDefaults.standard.string(forKey: NavigationDistanceUnits.key) ?? "") ?? .system
+        let shown = units.measurement(meters), step: Double = shown.unit == .feet ? 5 : 1
+        return Measurement(value: (shown.value / step).rounded() * step, unit: shown.unit)
+            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
+    }
+
+    private func set(_ map: MapboxMap, _ id: String, _ features: [Feature]) {
+        map.updateGeoJSONSource(withId: id, geoJSON: .featureCollection(FeatureCollection(features: features)))
+    }
+
+    private func clear(_ map: MapboxMap) {
+        guard isDrawn || isRoadPainted else { return }
+        for id in [ID.road, ID.path, ID.models, ID.blocks, ID.labels] { set(map, id, []) }
+        painter.reset()
+        isDrawn = false
+        isRoadPainted = false
+    }
+
+    // MARK: Layers
+
+    private struct Paint: Equatable { let color: String; let brightness: Double }
+    private var paint: Paint?
+
+    private func isReady(_ map: MapboxMap) -> Bool { map.sourceExists(withId: ID.path) }
+
+    private func attach(_ next: MapboxMap) {
+        guard map !== next else { return }
+        subscriptions.removeAll()
+        map = next
+        // A style that loads again has lost everything that was added to it.
+        next.onStyleLoaded.observe { [weak self] _ in MainActor.assumeIsolated { self?.addLayers() } }.store(in: &subscriptions)
+        if next.isStyleLoaded { addLayers() }
+    }
+
+    private func addLayers() {
+        guard let map, !isReady(map) else { return }
+        painter.reset()
+        paint = nil
+        isDrawn = false
+        isRoadPainted = false
+        hadRoute = false
+        do {
+            for id in [ID.road, ID.path, ID.models, ID.blocks, ID.labels] {
+                var source = GeoJSONSource(id: id)
+                source.data = .featureCollection(FeatureCollection(features: []))
+                source.tolerance = 0 // keep thin shapes as they are
+                source.maxzoom = 20
+                try map.addSource(source)
+            }
+            var road = FillLayer(id: ID.roadLayer, source: ID.road)
+            road.slot = .middle
+            road.filter = Exp(.eq) { Exp(.get) { "kind" }; ADASShape.Kind.road.rawValue }
+            road.fillColor = .constant(StyleColor(rawValue: Self.roadColor))
+            road.fillOpacity = .expression(Exp(.get) { "opacity" })
+            road.fillAntialias = .constant(false) // no seams between the pieces
+            try map.addLayer(road)
+
+            var marks = FillLayer(id: ID.marks, source: ID.road)
+            marks.slot = .middle
+            marks.filter = Exp(.eq) { Exp(.get) { "kind" }; ADASShape.Kind.mark.rawValue }
+            marks.fillColor = .constant(StyleColor(.white))
+            marks.fillOpacity = .constant(0.75)
+            try map.addLayer(marks)
+
+            var ground = FillLayer(id: ID.ground, source: ID.path)
+            ground.slot = .middle
+            ground.fillColor = .expression(Exp(.toColor) { Exp(.get) { "color" } })
+            ground.fillOpacity = .expression(Exp(.get) { "opacity" })
+            ground.fillAntialias = .constant(false)
+            ground.fillEmissiveStrength = .constant(1)
+            try map.addLayer(ground)
+
+            var blocks = FillExtrusionLayer(id: ID.blockLayer, source: ID.blocks)
+            blocks.slot = .middle
+            blocks.fillExtrusionColor = .expression(Exp(.toColor) { Exp(.get) { "color" } })
+            blocks.fillExtrusionBase = .expression(Exp(.get) { "base" })
+            blocks.fillExtrusionHeight = .expression(Exp(.get) { "top" })
+            blocks.fillExtrusionEmissiveStrength = .constant(0.6)
+            try map.addLayer(blocks)
+
+            var label = SymbolLayer(id: ID.label, source: ID.labels)
+            label.slot = .top
+            label.textField = .expression(Exp(.get) { "text" })
+            label.textSize = .constant(14)
+            label.textColor = .constant(StyleColor(.white))
+            label.textHaloColor = .constant(StyleColor(.black))
+            label.textHaloWidth = .constant(1.2)
+            label.textEmissiveStrength = .constant(1)
+            label.textAnchor = .constant(.bottom)
+            label.textOffset = .constant([0, -2.2])
+            label.textAllowOverlap = .constant(true)
+            label.textIgnorePlacement = .constant(true)
+            try map.addLayer(label)
+        } catch { stream.onEvent?("ADAS layers could not be added: \(error)") }
+        // On its own, so that a problem with the models leaves everything else, with blocks for cars.
+        hasModels = false
+        do {
+            for car in Car.allCases {
+                guard let url = Bundle.main.url(forResource: car.rawValue, withExtension: "glb") else { throw CocoaError(.fileNoSuchFile) }
+                if !map.hasStyleModel(modelId: car.rawValue) { try map.addStyleModel(modelId: car.rawValue, modelUri: url.absoluteString) }
+            }
+            var cars = ModelLayer(id: ID.modelLayer, source: ID.models)
+            cars.slot = .middle
+            cars.modelId = .expression(Exp(.get) { "model" })
+            cars.modelType = .constant(.common3d)
+            cars.modelRotation = .expression(Exp(.get) { "rotation" })
+            cars.modelScale = .expression(Exp(.get) { "scale" })
+            cars.modelColor = .expression(Exp(.toColor) { Exp(.get) { "color" } })
+            cars.modelColorMixIntensity = .expression(Exp(.get) { "tint" })
+            cars.modelEmissiveStrength = .constant(0.35) // so they stay readable at dusk
+            cars.modelCastShadows = .constant(false) // the overlay draws its own under each car
+            try map.addLayer(cars)
+            hasModels = true
+        } catch { stream.onEvent?("ADAS car models could not be loaded, showing blocks: \(error)") }
+    }
+
+    /// The painted road goes under the app's route line, and the path over it. The route line comes and goes with a trip.
+    private func arrange(_ map: MapboxMap, at now: Double) {
+        guard now - checkedRoute > 1 else { return }
+        checkedRoute = now
+        let hasRoute = map.layerExists(withId: ID.route)
+        defer { hadRoute = hasRoute }
+        guard hasRoute, !hadRoute else { return }
+        try? map.moveLayer(withId: ID.roadLayer, to: .below(ID.route))
+        try? map.moveLayer(withId: ID.marks, to: .below(ID.route))
+        try? map.moveLayer(withId: ID.ground, to: .above(ID.route))
+    }
+}
+
+/// Calls back once for every frame of the screen it is on. The phone's own display link stops when the phone locks, and CarPlay goes on.
+struct ADASFrameClock: UIViewRepresentable {
+    let framesPerSecond: Float
+    let onFrame: @MainActor (Double) -> Void
+
+    final class ClockView: UIView {
+        var onFrame: (@MainActor (Double) -> Void)?
+        var framesPerSecond: Float = 60 { didSet { if framesPerSecond != oldValue { setRate() } } }
+        private var link: CADisplayLink?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            stop()
+            guard let screen = window?.screen, let link = screen.displayLink(withTarget: self, selector: #selector(tick)) else { return }
+            self.link = link
+            setRate()
+            link.add(to: .main, forMode: .common)
+        }
+        func stop() {
+            link?.invalidate()
+            link = nil
+        }
+        private func setRate() {
+            link?.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, framesPerSecond), maximum: framesPerSecond, preferred: framesPerSecond)
+        }
+        @objc private func tick(_ link: CADisplayLink) { onFrame?(link.targetTimestamp) }
+    }
+
+    func makeUIView(context: Context) -> ClockView {
+        let view = ClockView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        update(view)
+        return view
+    }
+    func updateUIView(_ view: ClockView, context: Context) { update(view) }
+    static func dismantleUIView(_ view: ClockView, coordinator: ()) { view.stop() }
+    private func update(_ view: ClockView) {
+        view.onFrame = onFrame
+        view.framesPerSecond = framesPerSecond
+    }
+}

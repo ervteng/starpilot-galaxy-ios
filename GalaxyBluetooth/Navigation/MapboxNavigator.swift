@@ -19,6 +19,8 @@ enum GalaxyNavigationSDK {
         let units = prefs.string(forKey: NavigationDistanceUnits.key)
         let config = CoreConfig(credentials: .init(accessToken: token), routingConfig: routing,
                                 unitOfMeasurement: units == "metric" ? .metric : units == "imperial" ? .imperial : .auto,
+                                // Only used after startUpdatingEHorizon(), which MapboxLanes calls for the road ahead.
+                                electronicHorizonConfig: ElectronicHorizonConfig(length: 500, expansionLevel: 1, branchLength: 50, minTimeDeltaBetweenUpdates: nil),
                                 ttsConfig: prefs.bool(forKey: "navigation.sdkLocalVoice") ? .localOnly : .default)
         if let saved {
             if saved.coreConfig != config { saved.apply(coreConfig: config) }

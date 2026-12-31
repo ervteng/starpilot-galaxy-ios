@@ -440,8 +440,19 @@ struct NavigationMapSettings: View {
         }
     }
 
+    @AppStorage(ADASStream.enabledKey) private var adas = true
+    @AppStorage(ADASStream.mapboxLanesKey) private var mapboxLanes = true
+
     @ViewBuilder private var camera: some View {
         if enabled {
+            Section("openpilot on the CarPlay map") {
+                Toggle("Show path, lanes and cars", isOn: $adas)
+                Toggle("Use Mapbox lane counts", isOn: $mapboxLanes).disabled(!adas)
+                Text("Shows what openpilot sees while your comma’s ADAS stream plugin is running and this iPhone is paired with it over Bluetooth. It is a picture of openpilot’s plan, not a collision warning. Mapbox lane counts use your token’s free requests and stop well before they run out; other apps on the same token count too.").font(.footnote)
+#if DEBUG
+                NavigationLink("Replay and tuning") { Form { ADASTuningView() }.navigationTitle("Replay and tuning") }
+#endif
+            }
             Section("Mapbox driving camera") {
                 Stepper("Cruising tilt · \(Int(pitch))°", value: $pitch, in: 0...80, step: 2)
                 Stepper("Zoom adjustment · \(zoom.formatted())", value: $zoom, in: -2...2, step: 0.25)
@@ -484,6 +495,8 @@ struct CarDisplayMapOptions: Equatable {
     let phoneMapHeight: CGFloat
     let mapHeight: CGFloat
     let maximumFPS: Float
+    /// Following the car with no trip.
+    var freeDrive = false
 
     static func followY(height: CGFloat, bottomInset: CGFloat, dashboard: Bool) -> CGFloat {
         if dashboard {
@@ -560,7 +573,12 @@ struct MapboxDriveMap: View {
     @State private var cameraBearing = 0.0
     @State private var cameraZoom = 16.8
     @State private var cameraPitch = 68.0
+    @ObservedObject private var stream = ADASStream.shared
+    @StateObject private var adasDriver = ADASMapDriver()
+    @AppStorage(ADASStream.enabledKey) private var adasEnabled = true
 
+    /// The comma's driving data moves this map, for every frame. Without it the map works as before.
+    private var adas: Bool { adasEnabled && stream.isLive && driving && following && carDisplay?.dashboard == false }
     private var following: Bool { carDisplay.map { !$0.overview } ?? navigation.followsUser }
     private var anchored: Bool { driving && following && cameraFix != nil }
 
@@ -576,11 +594,11 @@ struct MapboxDriveMap: View {
         _viewport = State(initialValue: .camera(center: center, zoom: center == nil ? 1 : 16.8, pitch: 55))
     }
 
-    private var driving: Bool { navigation.navigating }
-    private var commaTrip: Bool { driving && navigation.usingComma }
+    private var driving: Bool { navigation.navigating || carDisplay?.freeDrive == true }
+    private var commaTrip: Bool { navigation.navigating && navigation.usingComma }
     private var route: MKPolyline? {
         if commaTrip { return navigation.commaPolyline }
-        return navigation.sendToComma && !driving ? nil : navigation.route?.polyline
+        return !navigation.navigating && (navigation.sendToComma || driving) ? nil : navigation.route?.polyline
     }
 
     private func position(at date: Date) -> CLLocationCoordinate2D? {
@@ -613,6 +631,8 @@ struct MapboxDriveMap: View {
             mapContent(insets: screen.safeAreaInsets)
                 .ignoresSafeArea(.container, edges: carDisplay == nil ? [] : .all)
         }
+        .onChange(of: adas, initial: true) { _, isOn in setADAS(isOn) }
+        .onDisappear { if carDisplay?.dashboard == false { adasDriver.stop(); stream.roads = nil } }
     }
 
     private func mapContent(insets: EdgeInsets) -> some View {
@@ -635,6 +655,7 @@ struct MapboxDriveMap: View {
             let padding = driving ? EdgeInsets(top: max(0, dy), leading: max(0, dx), bottom: max(0, -dy), trailing: max(0, -dx))
                                   : EdgeInsets(top: top, leading: plannerInsets.leading, bottom: panel, trailing: 0)
             TimelineView(.animation(minimumInterval: 1, paused: driving && following)) { clock in
+                MapReader { proxy in
                 MapboxMaps.Map(viewport: $viewport) {
                     if showTraffic {
                         VectorSource(id: "galaxy-traffic").url("mapbox://mapbox.mapbox-traffic-v1")
@@ -678,7 +699,7 @@ struct MapboxDriveMap: View {
                         }
                     }
                 }
-                .mapStyle(basemap == .studio ? MapboxMaps.MapStyle(uri: GalaxyBasemap.studioURI(studioStyle) ?? .standard) : styleOptions.style(basemap: basemap, dark: colorScheme == .dark, labels: labels, places: showPlaces, driving: driving))
+                .mapStyle(basemap == .studio ? MapboxMaps.MapStyle(uri: GalaxyBasemap.studioURI(studioStyle) ?? .standard) : styleOptions.style(basemap: basemap, dark: colorScheme == .dark, labels: labels, places: showPlaces, driving: driving, adas: adas))
                 .frameRate(range: carDisplay.map { min(30, $0.maximumFPS)...$0.maximumFPS }, preferred: carDisplay?.maximumFPS)
                 .usesSafeAreaInsetsAsPadding(!anchored)
                 .ornamentOptions(mapOrnaments(headerInset: headerInset, panel: panel, trailingInset: insets.trailing))
@@ -690,9 +711,12 @@ struct MapboxDriveMap: View {
                         navigation.notice = "Mapbox couldn’t load. Check your internet connection and public token in Navigation map settings."
                     }
                 }
+                .overlay { adasClock(proxy, size: bounds.size, anchor: anchor) }
+                }
             }
             .overlay(alignment: .topLeading) {
-                if carDisplay != nil, driving && following {
+                adasNote
+                if carDisplay != nil, driving && following, !adas {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         if position(at: .now) != nil {
                             Image(uiImage: Self.carArrow)
@@ -728,7 +752,7 @@ struct MapboxDriveMap: View {
                 if options.overview { overview(top: top, bottom: panel) }
                 else { follow(padding: padding, layoutChanged: true) }
             }
-            .onChange(of: following) { _, _ in cameraFix = nil; follow(padding: padding) }
+            .onChange(of: following && !adas) { _, _ in cameraFix = nil; follow(padding: padding) }
             .onChange(of: navigation.commaPositionSampleDate) { _, _ in
                 if commaTrip { updateCommaSpeed() }
             }
@@ -767,6 +791,44 @@ struct MapboxDriveMap: View {
         return options
     }
 
+    private func setADAS(_ isOn: Bool) {
+        guard isOn else { adasDriver.stop(); return }
+        viewport = .idle // stops the app's own camera animation
+        if stream.roads == nil, let token = NavigationMapPreference.activeToken {
+            stream.roads = MapboxLanes(token: token) { [weak navigation] in navigation?.navigating == true ? navigation?.route : nil }
+        }
+    }
+
+    @ViewBuilder private func adasClock(_ proxy: MapProxy, size: CGSize, anchor: CGPoint) -> some View {
+        if adas {
+            ADASFrameClock(framesPerSecond: carDisplay?.maximumFPS ?? 60) { time in
+                adasDriver.frame(on: proxy.map, at: time, fix: navigation.goodLocation, screen: adasScreen(size, anchor: anchor))
+            }
+        }
+    }
+
+    @ViewBuilder private var adasNote: some View {
+        if adas, stream.driverSteers { note("You steer") }
+        else if !adas, adasEnabled, stream.needsPairing, carDisplay?.dashboard == false { note("Pair this phone again to see lanes") }
+    }
+
+    private func note(_ text: LocalizedStringKey) -> some View {
+        Text(text).font(.caption.weight(.semibold)).foregroundStyle(.white)
+            .padding(.horizontal, 10).padding(.vertical, 5).background(.black.opacity(0.6), in: Capsule())
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 10)
+            .allowsHitTesting(false)
+    }
+
+    /// The car sits 80% down. With no trip there are no turn cards to keep clear of, so it is in the middle.
+    private func adasScreen(_ size: CGSize, anchor: CGPoint) -> ADASMapDriver.Screen {
+        let x = navigation.navigating ? anchor.x : size.width / 2, y = min(anchor.y, size.height * stream.telemetry.tuning.carDown)
+        let dx = 2 * x - size.width, dy = 2 * y - size.height
+        return .init(size: size, padding: UIEdgeInsets(top: max(0, dy), left: max(0, dx), bottom: max(0, -dy), right: max(0, -dx)),
+                     zoomFactor: carDisplay?.zoomFactor ?? 1, zoomAdjustment: zoomAdjustment,
+                     distanceToTurn: navigation.navigating ? navigation.distanceToTurn : 0,
+                     roadColor: basemap == .standard ? styleOptions.colors["Roads"] ?? ADASMapDriver.roadColor : nil, brightness: styleOptions.brightness)
+    }
+
     private func destinationFeature(_ destination: NavigationPlace) -> Feature {
         var feature = Feature(geometry: .point(Point(destination.coordinate)))
         feature.properties = ["name": .string(destination.name)]
@@ -774,12 +836,12 @@ struct MapboxDriveMap: View {
     }
 
     private func aligned(_ coordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
-        guard driving else { return coordinate }
+        guard navigation.navigating else { return coordinate }
         return NavigationMapMotion.alignedCoordinate(coordinate, route: routePoints)
     }
 
     private func follow(padding: EdgeInsets, layoutChanged: Bool = false) {
-        guard following, carDisplay == nil || driving || navigation.destination == nil,
+        guard following, !adas, carDisplay == nil || driving || navigation.destination == nil,
               let fix = cameraLocation else { return }
         let point = fix.coordinate, stamp = fix.timestamp
         let previous = cameraFix
@@ -788,7 +850,8 @@ struct MapboxDriveMap: View {
         let displacement = previous.map { fix.distance(from: $0) } ?? 0
         let continuous = previous != nil && dt >= 0 && dt <= 4 && displacement < 250
         let speed = max(0, fix.speed >= 0 ? fix.speed : (commaTrip ? commaSpeed : 0))
-        let distance = NavigationMapMotion.cameraDistance(speed: speed, distanceToTurn: navigation.distanceToTurn)
+        let distanceToTurn = navigation.navigating ? navigation.distanceToTurn : 0
+        let distance = NavigationMapMotion.cameraDistance(speed: speed, distanceToTurn: distanceToTurn)
         // Restrict the guide camera to street-level detail while keeping lookahead on faster roads.
         let zoom = driving ? 18.0 + zoomAdjustment - 0.8 * log2(distance / 1200) : 16.8
         let measuredBearing = fix.course >= 0 ? fix.course : (commaTrip ? navigation.commaHeading : -1)
@@ -817,7 +880,7 @@ struct MapboxDriveMap: View {
         // A short CarPlay screen otherwise shows only a narrow band of detailed ground.
         // Pull back while cruising and restore the close view as the turn approaches.
         let lookAheadZoom = driving && carDisplay != nil
-            ? 0.65 * min(1, max(0, speed / 10)) * (navigation.distanceToTurn > 0 ? min(1, navigation.distanceToTurn / 180) : 1)
+            ? 0.65 * min(1, max(0, speed / 10)) * (distanceToTurn > 0 ? min(1, distanceToTurn / 180) : 1)
             : 0
         let camera = Viewport.camera(center: center, zoom: CGFloat(cameraZoom - lookAheadZoom - log2(carDisplay?.zoomFactor ?? 1)), bearing: cameraBearing,
                                      pitch: CGFloat(cameraPitch))
@@ -879,29 +942,31 @@ private struct BasemapOptions: Codable, Equatable {
         (try? JSONDecoder().decode(Self.self, from: data)) ?? Self()
     }
     var showRoadsAndTransit = true
-    func style(basemap: GalaxyBasemap, dark: Bool, labels: PointLabels, places: Bool, driving: Bool) -> MapboxMaps.MapStyle {
+    func style(basemap: GalaxyBasemap, dark: Bool, labels: PointLabels, places: Bool, driving: Bool, adas: Bool = false) -> MapboxMaps.MapStyle {
+        // Night is nearly black this close up, so ADAS mode uses dusk. One road colour for all, so that the painted road matches.
+        let night = adas ? "dusk" : "night", roads = adas ? colors["Roads"] ?? ADASMapDriver.roadColor : nil
         if basemap == .standardSatellite {
-            return .standardSatellite(lightPreset: .init(rawValue: light == "automatic" ? (dark ? "night" : "day") : light),
+            return .standardSatellite(lightPreset: .init(rawValue: light == "automatic" ? (dark ? night : "day") : light),
             font: .init(rawValue: font), showPointOfInterestLabels: labels.visible(driving: driving),
             showTransitLabels: showTransitLabels, showPlaceLabels: places, showRoadLabels: showRoadLabels,
             showRoadsAndTransit: showRoadsAndTransit, showPedestrianRoads: showPedestrianRoads,
             backgroundPointOfInterestLabels: .init(rawValue: back),
             colorAdminBoundaries: colors["AdminBoundaries"].map { StyleColor(rawValue: $0) },
             colorModePointOfInterestLabels: .init(rawValue: mode),
-            colorMotorways: colors["Motorways"].map { StyleColor(rawValue: $0) },
+            colorMotorways: (roads ?? colors["Motorways"]).map { StyleColor(rawValue: $0) },
             colorPlaceLabelHighlight: colors["PlaceLabelHighlight"].map { StyleColor(rawValue: $0) },
             colorPlaceLabels: colors["PlaceLabels"].map { StyleColor(rawValue: $0) },
             colorPlaceLabelSelect: colors["PlaceLabelSelect"].map { StyleColor(rawValue: $0) },
             colorPointOfInterestLabels: colors["PointOfInterestLabels"].map { StyleColor(rawValue: $0) },
             colorRoadLabels: colors["RoadLabels"].map { StyleColor(rawValue: $0) },
-            colorRoads: colors["Roads"].map { StyleColor(rawValue: $0) },
-            colorTrunks: colors["Trunks"].map { StyleColor(rawValue: $0) },
+            colorRoads: (roads ?? colors["Roads"]).map { StyleColor(rawValue: $0) },
+            colorTrunks: (roads ?? colors["Trunks"]).map { StyleColor(rawValue: $0) },
             densityPointOfInterestLabels: labels == .automatic && driving ? min(1, density) : density,
             roadsBrightness: brightness, showAdminBoundaries: showAdminBoundaries)
         }
         guard basemap == .standard else { return MapboxMaps.MapStyle(uri: basemap.uri) }
         return .standard(theme: .init(rawValue: theme),
-            lightPreset: .init(rawValue: light == "automatic" ? (dark ? "night" : "day") : light),
+            lightPreset: .init(rawValue: light == "automatic" ? (dark ? night : "day") : light),
             font: .init(rawValue: font), showPointOfInterestLabels: labels.visible(driving: driving),
             showTransitLabels: showTransitLabels, showPlaceLabels: places, showRoadLabels: showRoadLabels,
             showPedestrianRoads: showPedestrianRoads, show3dObjects: show3dObjects,
@@ -911,14 +976,14 @@ private struct BasemapOptions: Codable, Equatable {
             colorBuildingSelect: colors["BuildingSelect"].map { StyleColor(rawValue: $0) },
             colorGreenspace: colors["Greenspace"].map { StyleColor(rawValue: $0) },
             colorModePointOfInterestLabels: .init(rawValue: mode),
-            colorMotorways: colors["Motorways"].map { StyleColor(rawValue: $0) },
+            colorMotorways: (roads ?? colors["Motorways"]).map { StyleColor(rawValue: $0) },
             colorPlaceLabelHighlight: colors["PlaceLabelHighlight"].map { StyleColor(rawValue: $0) },
             colorPlaceLabels: colors["PlaceLabels"].map { StyleColor(rawValue: $0) },
             colorPlaceLabelSelect: colors["PlaceLabelSelect"].map { StyleColor(rawValue: $0) },
             colorPointOfInterestLabels: colors["PointOfInterestLabels"].map { StyleColor(rawValue: $0) },
             colorRoadLabels: colors["RoadLabels"].map { StyleColor(rawValue: $0) },
-            colorRoads: colors["Roads"].map { StyleColor(rawValue: $0) },
-            colorTrunks: colors["Trunks"].map { StyleColor(rawValue: $0) },
+            colorRoads: (roads ?? colors["Roads"]).map { StyleColor(rawValue: $0) },
+            colorTrunks: (roads ?? colors["Trunks"]).map { StyleColor(rawValue: $0) },
             colorWater: colors["Water"].map { StyleColor(rawValue: $0) },
             densityPointOfInterestLabels: labels == .automatic && driving ? min(1, density) : density,
             roadsBrightness: brightness, showAdminBoundaries: showAdminBoundaries,

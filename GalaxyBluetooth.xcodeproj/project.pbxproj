@@ -20,8 +20,10 @@ CAFE0000000000000000004A = {isa = PBXContainerItemProxy; containerPortal = 24421
 CAFE0000000000000000004B = {isa = PBXTargetDependency; target = 34A04005BCAF206EEC990BD9; targetProxy = CAFE0000000000000000004A; };
 CAFE00000000000000000050 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "tests/unit/GalaxyCoreTests.swift"; sourceTree = "<group>"; };
 CAFE00000000000000000051 = {isa = PBXBuildFile; fileRef = CAFE00000000000000000050; };
+ADA500000000000000000F01 = {isa = PBXBuildFile; fileRef = ADA500000000000000000F02; };
+ADA500000000000000000F02 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "tests/unit/ADASTests.swift"; sourceTree = "<group>"; };
 CAFE00000000000000000052 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = GalaxyBluetoothTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-CAFE00000000000000000053 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (CAFE00000000000000000051); runOnlyForDeploymentPostprocessing = 0; };
+CAFE00000000000000000053 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (CAFE00000000000000000051,ADA500000000000000000F01); runOnlyForDeploymentPostprocessing = 0; };
 CAFE00000000000000000054 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 CAFE00000000000000000055 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 CAFE00000000000000000056 = {isa = PBXNativeTarget; buildConfigurationList = CAFE00000000000000000057; buildPhases = (CAFE00000000000000000053,CAFE00000000000000000054,CAFE00000000000000000055); buildRules = (); dependencies = (CAFE0000000000000000005B); name = GalaxyBluetoothTests; productName = GalaxyBluetoothTests; productReference = CAFE00000000000000000052; productType = "com.apple.product-type.bundle.unit-test"; };
@@ -75,6 +77,8 @@ D15C00000000000000000901 = {isa = PBXBuildFile; fileRef = D15C000000000000000009
 		C0AA00000000000000000007 /* Lucide-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0AA00000000000000000008 /* Lucide-LICENSE.txt */; };
 		C0AA00000000000000000005 /* Sora-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0AA00000000000000000006 /* Sora-OFL.txt */; };
 		C0AA00000000000000000003 /* Sora.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0AA00000000000000000004 /* Sora.ttf */; };
+		ADA500000000000000000C01 /* own-car.glb in Resources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000C02 /* own-car.glb */; };
+		ADA500000000000000000C03 /* other-car.glb in Resources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000C04 /* other-car.glb */; };
 		C0AA00000000000000000001 /* ConnectionSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0AA00000000000000000002 /* ConnectionSettingsView.swift */; };
 		D92135C445C249E6A5DC0011 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D92135C445C249E6A5DC0012 /* PrivacyInfo.xcprivacy */; };
 		140107256F4F4DF2910BED61 /* BluetoothTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = D47658A09FCC6A6C73D1A1A3 /* BluetoothTransport.swift */; };
@@ -114,6 +118,19 @@ D15C00000000000000000901 = {isa = PBXBuildFile; fileRef = D15C000000000000000009
 		AB3100000000000000000001 /* MapboxDriveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB3100000000000000000002; };
 		AB3300000000000000000001 /* OfflineNavigationAreas.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB3300000000000000000002; };
 		AB3200000000000000000001 /* MapboxNavigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB3200000000000000000002; };
+		ADA500000000000000000001 /* ADASPacket.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000002; };
+		ADA500000000000000000003 /* ADASStreamOpener.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000004; };
+		ADA500000000000000000005 /* ADASPose.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000006; };
+		ADA500000000000000000007 /* LaneChooser.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000008; };
+		ADA500000000000000000009 /* ADASLaneDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA50000000000000000000A; };
+		ADA50000000000000000000B /* ADASRoadLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA50000000000000000000C; };
+		ADA50000000000000000000D /* ADASTelemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA50000000000000000000E; };
+		ADA50000000000000000000F /* ADASRoadSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000010; };
+		ADA500000000000000000011 /* ADASOverlayGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000012; };
+		ADA500000000000000000013 /* ADASStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000014; };
+		ADA500000000000000000015 /* MapboxLanes.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000016; };
+		ADA500000000000000000017 /* ADASMapDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA500000000000000000018; };
+		ADA500000000000000000019 /* ADASReplayPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA50000000000000000001A; };
 		4994D0716059596B93F04DB7 /* NavigationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECDD51524FB27A32FE6286D0; };
 		24EED77FB94A76A9CEAB95FA /* NavigationServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E45C5C9C0E3BB85F24EC135; };
 		CE0869EFD87FE76E6A08F5C1 /* PlaceSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87016C010CD9EEEBEF2028D7; };
@@ -144,6 +161,8 @@ D15C00000000000000000902 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		C0AA00000000000000000008 /* Lucide-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Lucide-LICENSE.txt; sourceTree = "<group>"; };
 		C0AA00000000000000000006 /* Sora-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Sora-OFL.txt; sourceTree = "<group>"; };
 		C0AA00000000000000000004 /* Sora.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Resources/Sora.ttf; sourceTree = "<group>"; };
+		ADA500000000000000000C02 /* own-car.glb */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Models/own-car.glb"; sourceTree = "<group>"; };
+		ADA500000000000000000C04 /* other-car.glb */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Models/other-car.glb"; sourceTree = "<group>"; };
 		C0AA00000000000000000002 /* ConnectionSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionSettingsView.swift; sourceTree = "<group>"; };
 		D92135C445C249E6A5DC0012 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		114E3D37646B3A8626A8A232 /* NetworkTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkTransport.swift; sourceTree = "<group>"; };
@@ -185,6 +204,19 @@ D15C00000000000000000902 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		AB3100000000000000000002 /* MapboxDriveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/MapboxDriveView.swift; sourceTree = "<group>"; };
 		AB3300000000000000000002 /* OfflineNavigationAreas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/OfflineNavigationAreas.swift; sourceTree = "<group>"; };
 		AB3200000000000000000002 /* MapboxNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/MapboxNavigator.swift; sourceTree = "<group>"; };
+		ADA500000000000000000002 /* ADASPacket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASPacket.swift; sourceTree = "<group>"; };
+		ADA500000000000000000004 /* ADASStreamOpener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASStreamOpener.swift; sourceTree = "<group>"; };
+		ADA500000000000000000006 /* ADASPose.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASPose.swift; sourceTree = "<group>"; };
+		ADA500000000000000000008 /* LaneChooser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/LaneChooser.swift; sourceTree = "<group>"; };
+		ADA50000000000000000000A /* ADASLaneDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASLaneDetail.swift; sourceTree = "<group>"; };
+		ADA50000000000000000000C /* ADASRoadLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASRoadLine.swift; sourceTree = "<group>"; };
+		ADA50000000000000000000E /* ADASTelemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASTelemetry.swift; sourceTree = "<group>"; };
+		ADA500000000000000000010 /* ADASRoadSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASRoadSurface.swift; sourceTree = "<group>"; };
+		ADA500000000000000000012 /* ADASOverlayGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASOverlayGeometry.swift; sourceTree = "<group>"; };
+		ADA500000000000000000014 /* ADASStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASStream.swift; sourceTree = "<group>"; };
+		ADA500000000000000000016 /* MapboxLanes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/MapboxLanes.swift; sourceTree = "<group>"; };
+		ADA500000000000000000018 /* ADASMapDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASMapDriver.swift; sourceTree = "<group>"; };
+		ADA50000000000000000001A /* ADASReplayPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/ADASReplayPlayer.swift; sourceTree = "<group>"; };
 		ECDD51524FB27A32FE6286D0 /* NavigationModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/NavigationModel.swift; sourceTree = "<group>"; };
 		6E45C5C9C0E3BB85F24EC135 /* NavigationServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/NavigationServices.swift; sourceTree = "<group>"; };
 		87016C010CD9EEEBEF2028D7 /* PlaceSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigation/PlaceSearch.swift; sourceTree = "<group>"; };
@@ -265,6 +297,19 @@ AB3400000000000000000005 = {isa = PBXBuildFile; productRef = AB34000000000000000
                 AB3100000000000000000002 /* MapboxDriveView.swift */,
                 AB3300000000000000000002 /* OfflineNavigationAreas.swift */,
                 AB3200000000000000000002 /* MapboxNavigator.swift */,
+                ADA500000000000000000002 /* ADASPacket.swift */,
+                ADA500000000000000000004 /* ADASStreamOpener.swift */,
+                ADA500000000000000000006 /* ADASPose.swift */,
+                ADA500000000000000000008 /* LaneChooser.swift */,
+                ADA50000000000000000000A /* ADASLaneDetail.swift */,
+                ADA50000000000000000000C /* ADASRoadLine.swift */,
+                ADA50000000000000000000E /* ADASTelemetry.swift */,
+                ADA500000000000000000010 /* ADASRoadSurface.swift */,
+                ADA500000000000000000012 /* ADASOverlayGeometry.swift */,
+                ADA500000000000000000014 /* ADASStream.swift */,
+                ADA500000000000000000016 /* MapboxLanes.swift */,
+                ADA500000000000000000018 /* ADASMapDriver.swift */,
+                ADA50000000000000000001A /* ADASReplayPlayer.swift */,
                 1842FB43E7B0D2259DDFC3D3 /* NavigationHome.swift */,
                 F37281887CF941DC90B78635 /* NavigationComponents.swift */,
                 F962EF42C081AC9DB676EE93 /* NavigationContract.swift */,
@@ -286,6 +331,8 @@ D15C00000000000000000902 /* DiscordReports.swift */,
                 A19E00000000000000000002 /* Localizable.xcstrings */,
                 A19E00000000000000000004 /* InfoPlist.xcstrings */,
 				C0AA00000000000000000004 /* Sora.ttf */,
+				ADA500000000000000000C02 /* own-car.glb */,
+				ADA500000000000000000C04 /* other-car.glb */,
 				C0AA00000000000000000006 /* Sora-OFL.txt */,
 				C0AA00000000000000000008 /* Lucide-LICENSE.txt */,
 				80D0F5CDB02B33E408C75D8C /* GalaxyRequestTransport.swift */,
@@ -311,6 +358,7 @@ D15C00000000000000000902 /* DiscordReports.swift */,
 			children = (
 				CAFE00000000000000000040,
 				CAFE00000000000000000050,
+				ADA500000000000000000F02,
                 9E61AFF607A3704A97803240 /* GalaxyBluetooth */,
 				5A4E00000000000000000017 /* StarPilotShare */,
 				5E1700000000000000000005 /* SentryNotification */,
@@ -387,6 +435,8 @@ D15C00000000000000000902 /* DiscordReports.swift */,
                 A19E00000000000000000003 /* InfoPlist.xcstrings in Resources */,
 				606A672A792903E98EFFC2D9 /* Resources/Branding.xcassets in Resources */,
 				C0AA00000000000000000003 /* Sora.ttf in Resources */,
+				ADA500000000000000000C01 /* own-car.glb in Resources */,
+				ADA500000000000000000C03 /* other-car.glb in Resources */,
 				C0AA00000000000000000005 /* Sora-OFL.txt in Resources */,
 				C0AA00000000000000000007 /* Lucide-LICENSE.txt in Resources */,
 			);
@@ -427,6 +477,19 @@ D15C00000000000000000902 /* DiscordReports.swift */,
                 AB3100000000000000000001 /* MapboxDriveView.swift in Sources */,
                 AB3300000000000000000001 /* OfflineNavigationAreas.swift in Sources */,
                 AB3200000000000000000001 /* MapboxNavigator.swift in Sources */,
+                ADA500000000000000000001 /* ADASPacket.swift in Sources */,
+                ADA500000000000000000003 /* ADASStreamOpener.swift in Sources */,
+                ADA500000000000000000005 /* ADASPose.swift in Sources */,
+                ADA500000000000000000007 /* LaneChooser.swift in Sources */,
+                ADA500000000000000000009 /* ADASLaneDetail.swift in Sources */,
+                ADA50000000000000000000B /* ADASRoadLine.swift in Sources */,
+                ADA50000000000000000000D /* ADASTelemetry.swift in Sources */,
+                ADA50000000000000000000F /* ADASRoadSurface.swift in Sources */,
+                ADA500000000000000000011 /* ADASOverlayGeometry.swift in Sources */,
+                ADA500000000000000000013 /* ADASStream.swift in Sources */,
+                ADA500000000000000000015 /* MapboxLanes.swift in Sources */,
+                ADA500000000000000000017 /* ADASMapDriver.swift in Sources */,
+                ADA500000000000000000019 /* ADASReplayPlayer.swift in Sources */,
                 80049B7930CCB4368B92E86E /* NavigationHome.swift in Sources */,
                 341E83A458484ECF8D020281 /* NavigationComponents.swift in Sources */,
                 9F51D8D745A80C4F3F7455CA /* NavigationContract.swift in Sources */,

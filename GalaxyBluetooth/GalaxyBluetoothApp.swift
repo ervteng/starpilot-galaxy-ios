@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import QuartzCore
 import CoreImage
 import Network
@@ -395,6 +396,7 @@ final class AppModel: ObservableObject {
     @Published var loadingLegacyURL = false
     @Published var legacyMessage = ""
     @Published var legacyURL: URL?
+    private var startedDriving: AnyCancellable?
     let bluetooth: BluetoothTransport
     let lan: LANTransport
     let tunnel: TunnelTransport
@@ -572,6 +574,12 @@ final class AppModel: ObservableObject {
             self.logConnection(reason)
         }
         bluetooth.onEvent = { [weak self] reason in self?.logConnection(reason) }
+        ADASStream.shared.onEvent = { [weak self] reason in self?.connectionLog.record(reason) }
+        bluetooth.onADAS = { ADASStream.shared.receive($0) }
+        bluetooth.onADASKey = { ADASStream.shared.use(pairingKey: $0) }
+        // In case iOS doesn't say that the comma's services changed when the car started.
+        startedDriving = CarStore.shared.$status.map { $0?.driving == true }.removeDuplicates().filter { $0 }
+            .receive(on: RunLoop.main).sink { [weak bluetooth] _ in bluetooth?.findADAS() }
         claimer.onEvent = { [weak self] reason in
             guard let self else { return }
             self.connectionLog.record(reason)

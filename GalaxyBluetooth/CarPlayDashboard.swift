@@ -79,6 +79,8 @@ final class CompanionCarPlayMap: UIViewController, MKMapViewDelegate {
     private let destinationPin = MKPointAnnotation()
     private var showingDestination = false
     var dashboard = false
+    /// Follow the car with no trip.
+    var freeDrive = false
     var showingOverview = false { didSet { showingDestination = false } }
     private var zoomFactor = 1.0
     private var routePoints: [RoutePoint] = []
@@ -162,7 +164,8 @@ final class CompanionCarPlayMap: UIViewController, MKMapViewDelegate {
             let height = view.bounds.height
             let options = CarDisplayMapOptions(overview: showingOverview, zoomFactor: zoomFactor, dashboard: dashboard,
                 phoneMapHeight: phoneScene?.coordinateSpace.bounds.height ?? height, mapHeight: height,
-                maximumFPS: Float(max(1, min(60, view.window?.screen.maximumFramesPerSecond ?? 60))))
+                maximumFPS: Float(max(1, min(60, view.window?.screen.maximumFramesPerSecond ?? 60))),
+                freeDrive: freeDrive && !navigation.navigating)
             if lastMapboxToken != token || lastMapboxOptions != options {
                 let screen = MapboxDriveMap(navigation: navigation, token: token,
                                            markerPerspective: markerPerspective, tripFrame: .zero, carDisplay: options)

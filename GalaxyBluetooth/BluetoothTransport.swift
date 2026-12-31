@@ -92,6 +92,14 @@ final class BluetoothTransport: NSObject, ObservableObject, GalaxyRequestTranspo
     private var tx: CBCharacteristic?
     private var notify: CBCharacteristic?
     private var bond: CBCharacteristic?
+    /// Read-only driving data from the comma's optional plugin. It has its own service, and nothing about it may ever end the bridge connection.
+    private var adas: CBCharacteristic?
+    private var adasFallback: CBCharacteristic?
+    /// One notification of that stream, still encrypted.
+    var onADAS: ((Data) -> Void)?
+    /// The pairing key once the comma has verified it, then nil when the connection ends.
+    var onADASKey: ((SymmetricKey?) -> Void)?
+    var hasADAS: Bool { adas != nil }
     private var bondRead: CheckedContinuation<Void, Error>?
     private var bondReadID: UUID?
     private var bondReadSent = false
@@ -279,6 +287,9 @@ final class BluetoothTransport: NSObject, ObservableObject, GalaxyRequestTranspo
         tx = nil
         notify = nil
         bond = nil
+        adas = nil
+        adasFallback = nil
+        if pairingVerified { onADASKey?(nil) }
         healthNotificationBond = false
         session = ""
         counter = 0
@@ -588,7 +599,7 @@ final class BluetoothTransport: NSObject, ObservableObject, GalaxyRequestTranspo
         beginConnectionPhase("services")
         onEvent?("Bluetooth link established; discovering Galaxy service; notifications authorized=\(peripheral.ancsAuthorized)")
         peripheral.readRSSI()
-        peripheral.discoverServices([CBUUID(string: Wire.service)])
+        peripheral.discoverServices([CBUUID(string: Wire.service), CBUUID(string: Wire.adasService)])
     }
 
     func centralManager(_ central: CBCentralManager, didUpdateANCSAuthorizationFor peripheral: CBPeripheral) {
@@ -626,21 +637,53 @@ final class BluetoothTransport: NSObject, ObservableObject, GalaxyRequestTranspo
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard peripheral == self.peripheral else { return }
+        // A later look for the ADAS service must not start the bridge's handshake again.
+        if connected { openADAS(); return }
+        guard connectionPhase == "services" else { return }
         guard error == nil, let service = peripheral.services?.first(where: { $0.uuid == CBUUID(string: Wire.service) }) else {
             failConnection("Bluetooth operation failed: service discovery; \(error.map { LANTransport.failureCode($0) } ?? "required service missing")"); return
         }
         beginConnectionPhase("characteristics")
         onEvent?("Bluetooth Galaxy service found; discovering characteristics")
-        peripheral.discoverCharacteristics([CBUUID(string: Wire.rx), CBUUID(string: Wire.tx), CBUUID(string: Wire.info), CBUUID(string: Wire.notify), CBUUID(string: Wire.bond)], for: service)
+        peripheral.discoverCharacteristics([CBUUID(string: Wire.rx), CBUUID(string: Wire.tx), CBUUID(string: Wire.info), CBUUID(string: Wire.notify), CBUUID(string: Wire.bond), CBUUID(string: Wire.adasFallbackNotify)], for: service)
+    }
+
+    /// Looks for the ADAS service again. It is there only while the comma's plugin runs, which is normally while driving.
+    func findADAS() {
+        guard connected, adas == nil, let peripheral else { return }
+        peripheral.discoverServices([CBUUID(string: Wire.adasService)])
+    }
+
+    private func openADAS() {
+        guard connected, adas == nil, let peripheral else { return }
+        if let service = peripheral.services?.first(where: { $0.uuid == CBUUID(string: Wire.adasService) }) {
+            peripheral.discoverCharacteristics([CBUUID(string: Wire.adasNotify)], for: service)
+        } else if let adasFallback, !adasFallback.isNotifying {
+            peripheral.setNotifyValue(true, for: adasFallback)
+        }
+    }
+
+    private func isADAS(_ characteristic: CBCharacteristic) -> Bool {
+        characteristic.uuid == CBUUID(string: Wire.adasNotify) || characteristic.uuid == CBUUID(string: Wire.adasFallbackNotify)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         guard peripheral == self.peripheral else { return }
+        if service.uuid == CBUUID(string: Wire.adasService) {
+            guard error == nil, let found = service.characteristics?.first(where: { $0.uuid == CBUUID(string: Wire.adasNotify) }) else {
+                onEvent?("ADAS service without a readable stream: \(error.map { LANTransport.failureCode($0) } ?? "characteristic missing")"); return
+            }
+            adas = found
+            peripheral.setNotifyValue(true, for: found)
+            return
+        }
+        guard connectionPhase == "characteristics" else { return }
         guard error == nil else { failConnection("Bluetooth operation failed: characteristics; \(LANTransport.failureCode(error!))"); return }
         rx = service.characteristics?.first { $0.uuid == CBUUID(string: Wire.rx) }
         tx = service.characteristics?.first { $0.uuid == CBUUID(string: Wire.tx) }
         notify = service.characteristics?.first { $0.uuid == CBUUID(string: Wire.notify) }
         bond = service.characteristics?.first { $0.uuid == CBUUID(string: Wire.bond) }
+        adasFallback = service.characteristics?.first { $0.uuid == CBUUID(string: Wire.adasFallbackNotify) }
         guard rx != nil, tx != nil, let info = service.characteristics?.first(where: { $0.uuid == CBUUID(string: Wire.info) }) else {
             failConnection("The comma bridge has incompatible Bluetooth characteristics."); return
         }
@@ -672,6 +715,11 @@ final class BluetoothTransport: NSObject, ObservableObject, GalaxyRequestTranspo
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard peripheral == self.peripheral else { return }
+        if isADAS(characteristic) {
+            // Before every other check: an error here must never close the bridge.
+            if error == nil, let data = characteristic.value, data.count <= 180 { onADAS?(data) }
+            return
+        }
         if characteristic.uuid == CBUUID(string: Wire.bond) {
             if let error {
                 onEvent?("Notification bond read error: \(LANTransport.failureCode(error))")
@@ -768,9 +816,16 @@ final class BluetoothTransport: NSObject, ObservableObject, GalaxyRequestTranspo
         connecting = false
         status = supportsNotifications ? "Connected with fast Bluetooth transfers" : "Connected over Bluetooth"
         onEvent?("Bluetooth encrypted handshake completed; attempt=\(connectionAttempt); elapsed=\(String(format: "%.2f", ProcessInfo.processInfo.systemUptime - connectionStarted))s")
+        if pairingVerified { onADASKey?(key) }
+        findADAS() // again, because the plugin may have started during the handshake
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        if peripheral == self.peripheral, isADAS(characteristic) {
+            onEvent?("ADAS stream subscription: notifying=\(characteristic.isNotifying); result=\(error.map { LANTransport.failureCode($0) } ?? "ok")")
+            if !characteristic.isNotifying, characteristic.uuid == adas?.uuid { adas = nil }
+            return
+        }
         guard peripheral == self.peripheral, characteristic.uuid == CBUUID(string: Wire.notify), pairingVerified else { return }
         onEvent?("Bluetooth notification subscription: notifying=\(characteristic.isNotifying); active request=\(active != nil); result=\(error.map { LANTransport.failureCode($0) } ?? "ok")")
         guard error == nil, characteristic.isNotifying else {
@@ -789,8 +844,14 @@ final class BluetoothTransport: NSObject, ObservableObject, GalaxyRequestTranspo
     }
 
     func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
-        guard peripheral == self.peripheral, invalidatedServices.contains(where: { $0.uuid == CBUUID(string: Wire.service) }) else { return }
-        failConnection("The bridge's Bluetooth services changed. Scan and reconnect.")
+        guard peripheral == self.peripheral else { return }
+        if invalidatedServices.contains(where: { $0.uuid == CBUUID(string: Wire.service) }) {
+            failConnection("The bridge's Bluetooth services changed. Scan and reconnect.")
+            return
+        }
+        // The comma's plugin started or stopped.
+        if invalidatedServices.contains(where: { $0.uuid == CBUUID(string: Wire.adasService) }) { adas = nil }
+        findADAS()
     }
 
     private func receiveNotification(_ data: Data) {

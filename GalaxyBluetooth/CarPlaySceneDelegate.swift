@@ -57,7 +57,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
     private var navigationTabs: CPTabBarTemplate?
     private var navigationMenu: CPListTemplate?
     private enum NavigationAction: Equatable {
-        case info, map, start(UUID), directions, place(SavedPlace)
+        case info, map, freeDrive, start(UUID), directions, place(SavedPlace)
     }
     private struct NavigationRow: Equatable {
         let title: String
@@ -67,6 +67,8 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
     }
     private var navigationRows: [NavigationRow] = []
     private var presentedDestination: UUID?
+    /// The map was opened with no trip, from the Drive Map row.
+    private var freeDriving = false
     private var tabsReady = false
     private var navigationSession: CPNavigationSession?
     private var trip: CPTrip?
@@ -117,6 +119,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
         guard alphaMode != alpha else { return }
         alphaMode = alpha
         presentedDestination = nil
+        freeDriving = false
         tabsReady = false
         settingsRead?.cancel()
         settingsRead = nil
@@ -165,6 +168,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
     private func openNavigation() {
         guard tabsReady, let controller, window != nil, mapTemplate == nil, AppModel.shared.navigationEnabled else { return }
         let map = CompanionCarPlayMap()
+        map.freeDrive = freeDriving
         mapController = map
         window?.rootViewController = map
         let template = CPMapTemplate()
@@ -194,7 +198,17 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
             button.image = UIImage(systemName: symbol)
             return button
         }
-        template.mapButtons = [overview] + zoomButtons
+        var buttons = [overview] + zoomButtons
+        if NavigationMapPreference.activeToken != nil {
+            let overlay = CPMapButton { button in
+                let isOn = !ADASStream.isEnabled
+                UserDefaults.standard.set(isOn, forKey: ADASStream.enabledKey)
+                button.image = UIImage(systemName: isOn ? "car.fill" : "car")
+            }
+            overlay.image = UIImage(systemName: ADASStream.isEnabled ? "car.fill" : "car")
+            buttons.append(overlay)
+        }
+        template.mapButtons = buttons
         presentedDestination = AppModel.shared.navigationServices.navigation.destination?.id
         mapTemplate = template
         controller.setRootTemplate(template, animated: false) { [weak self, weak template] success, _ in
@@ -206,6 +220,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
 
     private func returnFromMap() {
         guard let tabs = navigationTabs else { return }
+        freeDriving = false
         stopGuidance()
         mapTemplate = nil; mapController = nil
         window?.rootViewController = UIViewController()
@@ -260,6 +275,9 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
                 rows.append(.init(title: "Choose a destination", detail: "Search in Nav on iPhone. Saved and recent places appear here.", icon: "magnifyingglass", action: .info))
             }
         }
+        if !nav.navigating, window != nil {
+            rows.append(.init(title: "Drive Map", detail: "Follow your car with no destination", icon: "car.fill", action: .freeDrive))
+        }
         guard rows != navigationRows else { return }
         navigationRows = rows
         let items = rows.map { row in
@@ -275,6 +293,10 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
                     case .info: break
                     case .map:
                         self.openNavigation()
+                    case .freeDrive:
+                        self.freeDriving = true
+                        self.openNavigation()
+                        if self.mapTemplate == nil { self.freeDriving = false }
                     case .start(let destinationID):
                         Task { @MainActor in
                             guard nav.destination?.id == destinationID else { return }
@@ -321,7 +343,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
         guard let template = mapTemplate, controller?.rootTemplate === template else { return }
         nav.checkCommaFreshness()
         mapController?.update(nav)
-        let status: String? = !nav.navigating ? "Trip ended" :
+        let status: String? = !nav.navigating ? (!freeDriving ? "Trip ended" : nav.goodLocation == nil && !ADASStream.shared.isLive ? "Waiting for GPS" : nil) :
             nav.reroutingPhoneTrip && !nav.commaFeedReady ? "Rerouting…" :
             nav.usingComma && !nav.commaFeedReady ? "Waiting for comma" :
             (nav.usingComma ? nav.commaPosition == nil : nav.goodLocation == nil) ? "Waiting for GPS" : nil
@@ -417,7 +439,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, 
         work?.cancel(); work = nil
         settingsRead?.cancel(); settingsRead = nil
         stopGuidance()
-        window?.rootViewController = nil; window = nil; mapController = nil; mapTemplate = nil; alphaMode = nil
+        window?.rootViewController = nil; window = nil; mapController = nil; mapTemplate = nil; alphaMode = nil; freeDriving = false
         navigationMenu = nil; navigationTabs = nil; navigationRows = []
         controller = nil
         sessionConfiguration?.delegate = nil; sessionConfiguration = nil

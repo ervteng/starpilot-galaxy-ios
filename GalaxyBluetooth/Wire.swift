@@ -59,6 +59,10 @@ enum Wire {
     static let info = "bd490004-6dc1-4de7-a7d0-6cdb441f7650"
     static let notify = "bd490005-6dc1-4de7-a7d0-6cdb441f7650"
     static let bond = "bd490006-6dc1-4de7-a7d0-6cdb441f7650"
+    /// Driving data for the map, from the comma's optional ZeroG plugin. The fallback is for a System package, which would put it in the bridge's own service.
+    static let adasService = "bd491001-6dc1-4de7-a7d0-6cdb441f7650"
+    static let adasNotify = "bd491002-6dc1-4de7-a7d0-6cdb441f7650"
+    static let adasFallbackNotify = "bd490007-6dc1-4de7-a7d0-6cdb441f7650"
     static let notificationWindow = 8
     static let maxFrame = 2 * 1024 * 1024
     static let maxBody = 1024 * 1024
